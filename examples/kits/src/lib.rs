@@ -1,5 +1,6 @@
 //! The same page in three kits, and what a few tokens do to each.
 
+mod catalog;
 pub mod icons;
 pub mod page;
 pub mod settings;
@@ -7,13 +8,36 @@ pub mod settings;
 use earkeep_apple::{SearchField, Stepper};
 use earkeep_fluent::{Checkbox, Expander};
 use earkeep_framework::prelude::*;
+use earkeep_gallery::Kit;
 use earkeep_material::{Chip, Fab};
 use page::{LINE, WIDE};
 use settings::Settings;
 
-page::page!(apple, earkeep_apple, "Apple", AppleExtras);
-page::page!(material, earkeep_material, "Material", MaterialExtras);
-page::page!(fluent, earkeep_fluent, "Windows", WindowsExtras);
+page::page!(apple, earkeep_apple, "Apple", "Apple/Pages", AppleExtras);
+page::page!(material, earkeep_material, "Material", "Material/Pages", MaterialExtras);
+page::page!(fluent, earkeep_fluent, "Windows", "Windows/Pages", WindowsExtras);
+
+/// For the switch in the gallery.
+pub static KITS: [Kit; 3] = [
+    Kit {
+        name: "Apple",
+        light: earkeep_apple::token::light,
+        dark: earkeep_apple::token::dark,
+        find: earkeep_apple::token::find,
+    },
+    Kit {
+        name: "Material",
+        light: earkeep_material::token::light,
+        dark: earkeep_material::token::dark,
+        find: earkeep_material::token::find,
+    },
+    Kit {
+        name: "Windows",
+        light: earkeep_fluent::token::light,
+        dark: earkeep_fluent::token::dark,
+        find: earkeep_fluent::token::find,
+    },
+];
 
 pub struct AppleExtras {
     copies: Value<i32>,

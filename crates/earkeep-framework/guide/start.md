@@ -1,6 +1,6 @@
 # Getting started
 
-You need Rust 1.96 or newer. On Linux you also need the headers that `winit` and `wgpu` build with; on Debian and Ubuntu these are `libxkbcommon-dev`, `libwayland-dev` and `libx11-dev`.
+You need Rust 1.96 or newer. On Linux you also need the headers that `winit` and `wgpu` build with; on Debian and Ubuntu these are `libxkbcommon-dev`, `libwayland-dev`, `libx11-dev` and `libfontconfig1-dev`.
 
 It is not on crates.io yet, so take it from its repository:
 

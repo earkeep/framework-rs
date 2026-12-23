@@ -10,6 +10,6 @@ The first version.
 - CSS on elements without the cascade: flexbox, grid, gradients, shadows, transforms, transitions, media queries. Styles follow while the app runs.
 - Tokens and themes; tokens can be derived from others and extended.
 - Drawing with wgpu; text with parley and swash; SVG.
-- Stories, a gallery with comments, tests without a window, checks for contrast, size and names.
+- Stories, a gallery with comments and a switch between UI kits, tests without a window, checks for contrast, size and names.
 - UI kits: `earkeep-apple`, `earkeep-material`, `earkeep-fluent`, and `earkeep-kit` to make others.
 - Examples: todos, a markdown editor, a disk map, the kits side by side.

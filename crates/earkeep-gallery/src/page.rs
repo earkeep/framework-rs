@@ -16,7 +16,7 @@ use crate::{
     vm::{CanvasRow, GalleryViewModel, Look, StoryRef},
 };
 
-const SHORTCUTS: [(&[&str], &str); 16] = [
+const SHORTCUTS: [(&[&str], &str); 17] = [
     (&["v"], "Move: pan, zoom and use the stories"),
     (&["c"], "Comment on an element, for the agent"),
     (&["Drag"], "Pan"),
@@ -32,6 +32,7 @@ const SHORTCUTS: [(&[&str], &str); 16] = [
     (&["Double-click"], "Enter a story to use it"),
     (&["Esc"], "Close a comment, leave comment mode or the story, clear the selection"),
     (&["d"], "Flip light and dark"),
+    (&["k"], "The next UI kit, if there are several"),
     (&["?"], "Show or hide this help"),
 ];
 
@@ -96,6 +97,7 @@ impl Gallery {
             "/" => self.searching.set(true),
             "?" => self.help.toggle(),
             "d" => vm.flip(),
+            "k" if !vm.kits().is_empty() => vm.set_kit((vm.kit() + 1) % vm.kits().len()),
             "[" => vm.step(-1),
             "]" => vm.step(1),
             // The index has no camera.
@@ -211,15 +213,25 @@ impl Gallery {
             <box style={BAR_AT}><box style={BAR} ref={this.bar} role="group" label="Gallery" on:resize={|_| this.look_at(&*stage)}>
                 <button style={LOGO} label="All canvases" on:click={|_| vm.go(None)}><icon src={icons::mark()} style={MARK} /></button>
                 <Select
-                    label="Canvas" choices={canvases.clone()} value={vm.title()} width={240.0}
+                    label="Canvas" choices={canvases.clone()} value={vm.title()} width={if vm.kits().is_empty() { 240.0_f32 } else { 180.0_f32 }}
                     on:pick={|title: String| vm.go(Some(title.clone()).filter(|t| !t.is_empty()))}
                 />
                 {vm.canvas().map(|_| view! {
                     <Select
-                        label="Story" choices={stage.choices()} width={320.0}
+                        label="Story" choices={stage.choices()} width={if vm.kits().is_empty() { 320.0_f32 } else { 220.0_f32 }}
                         value={stage.selected().map(|s| s.0.name.to_owned()).unwrap_or_default()}
                         on:pick={|name: String| stage.pick(&name)}
                     />
+                })}
+                {(!vm.kits().is_empty()).then(|| view! {
+                    <box style={PILLS} role="group" label="UI kit">
+                        {vm.kits().into_iter().enumerate().map(|(i, name)| view! {
+                            <button
+                                style={[PILL, if vm.kit() == i { CHOSEN } else { Style::NONE }]}
+                                checked={vm.kit() == i} on:click={|_| vm.set_kit(i)}
+                            >{name}</button>
+                        }).collect::<Vec<_>>()}
+                    </box>
                 })}
                 <box style={PILLS} role="group" label="Appearance">
                     {[(Look::System, "System", icons::system()), (Look::Light, "Light", icons::sun()), (Look::Dark, "Dark", icons::moon())]

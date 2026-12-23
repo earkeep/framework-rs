@@ -33,3 +33,7 @@ Stories in no row come last.
 Press `c` or the Comment button, then click any element of a story and write what should change. For a piece of text you can also propose another one. Cmd+Enter saves, Escape cancels.
 
 Each comment is a file in `.gallery/annotations` that names the story, the view, and the file and line of the element, for whoever makes the change: a person or a coding agent ("resolve the comments in `.gallery/annotations`"). Deleting the file resolves the comment, and its pin goes. The folder is not in git; `GALLERY_COMMENTS` moves it.
+
+## UI kits
+
+`earkeep_gallery::run_kits(&KITS)` adds a switch between kits, also on the key `k`. A `Kit` is a name and its themes. Its canvases are those in the group of that name: `Apple/Buttons` and `Material/Buttons` are one canvas in two kits. Changing the kit keeps the camera and the selected story, so that the two can be compared. `cargo run -p kits --bin kits-gallery` shows it, with every component of the three kits.

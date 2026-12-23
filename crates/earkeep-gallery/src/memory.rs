@@ -13,6 +13,7 @@ pub struct Picks {
     /// The canvas on show, if it is not the index.
     pub canvas: Option<String>,
     pub look: Look,
+    pub kit: Option<String>,
     pub narrow: bool,
     pub cameras: BTreeMap<String, Camera>,
 }

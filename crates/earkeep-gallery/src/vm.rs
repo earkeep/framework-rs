@@ -6,6 +6,7 @@ use crate::{
 use earkeep_framework::{
     prelude::*,
     stories::{self, Entry, Titled},
+    style::AnyToken,
 };
 use serde::{Deserialize, Serialize};
 
@@ -16,8 +17,19 @@ pub struct Themes {
     /// Whether the system is dark now.
     pub system_is_dark: Value<bool>,
     pub look: Value<Look>,
-    /// What the titles of the stories on show start with.
-    pub titled: &'static str,
+    /// Those one can switch between, if there are any. They come before `light` and `dark`.
+    pub kits: &'static [Kit],
+    pub kit: Value<usize>,
+}
+
+/// A set of components that has the same stories as others, with its own looks. Its canvases are
+/// those in the group of its name, such as `Apple/Buttons`.
+#[derive(Clone, Copy)]
+pub struct Kit {
+    pub name: &'static str,
+    pub light: fn() -> Theme,
+    pub dark: fn() -> Theme,
+    pub find: fn(&str) -> Option<AnyToken>,
 }
 
 impl Default for Themes {
@@ -34,13 +46,22 @@ impl Themes {
 }
 impl Themes {
     pub fn of(light: fn() -> Theme, dark: fn() -> Theme) -> Self {
-        Self { light, dark, system_is_dark: Value::default(), look: Value::default(), titled: "" }
+        Self { light, dark, system_is_dark: Value::default(), look: Value::default(), kits: &[], kit: Value::default() }
     }
     pub fn is_dark(&self) -> bool {
         match self.look.get() {
             Look::System => self.system_is_dark.get(),
             look => look == Look::Dark,
         }
+    }
+    fn theme(&self) -> Theme {
+        let (light, dark) = self.kits.get(self.kit.get()).map_or((self.light, self.dark), |k| (k.light, k.dark));
+        if self.is_dark() { dark() } else { light() }
+    }
+    /// Whether a canvas is that of a kit which is not the chosen one.
+    fn hides(&self, title: &str) -> bool {
+        let group = parts(title).0;
+        self.kits.iter().position(|k| k.name == group).is_some_and(|i| i != self.kit.get())
     }
 }
 
@@ -114,6 +135,11 @@ pub trait GalleryViewModel {
     fn narrow(&self) -> &Value<bool>;
     /// What the stories are drawn with.
     fn theme(&self) -> Theme;
+    /// The names of the kits to switch between.
+    fn kits(&self) -> Vec<&'static str>;
+    fn kit(&self) -> usize;
+    /// To the same canvas of another kit.
+    fn set_kit(&self, kit: usize);
 
     /// A click on a story comments on what is there.
     fn commenting(&self) -> bool;
@@ -155,7 +181,6 @@ pub struct GalleryVm {
 impl GalleryVm {
     pub fn new(themes: Rc<Themes>, store: Rc<dyn CommentStore>, memory: Rc<dyn Memory>) -> Self {
         let mut all = stories::all();
-        all.retain(|t| t.title.starts_with(themes.titled));
         // As one reads an app: its screens, the dialogs over them, then what they are made of.
         let order = ["Screens", "Dialogs", "Components"];
         all.sort_by_key(|t| {
@@ -164,8 +189,11 @@ impl GalleryVm {
         });
         let picks = memory.read();
         themes.look.set(picks.look);
+        themes.kit.set(themes.kits.iter().position(|k| Some(k.name) == picks.kit.as_deref()).unwrap_or(0));
         Self {
-            chosen: Value::new(picks.canvas.and_then(|c| all.iter().position(|t| t.title == c))),
+            chosen: Value::new(
+                picks.canvas.and_then(|c| all.iter().position(|t| t.title == c && !themes.hides(&t.title))),
+            ),
             // What is linked into the program does not change while it runs.
             all: Vec::leak(all),
             narrow: Value::new(picks.narrow),
@@ -185,7 +213,8 @@ impl GalleryVm {
         let this = self.clone();
         life.effect(move || {
             let (canvas, look, narrow) = (this.canvas().map(|t| t.title.clone()), this.look().get(), this.narrow.get());
-            remember(&*this.memory, |p| (p.canvas, p.look, p.narrow) = (canvas, look, narrow));
+            let kit = this.themes.kits.get(this.kit()).map(|k| k.name.to_owned());
+            remember(&*this.memory, |p| (p.canvas, p.look, p.narrow, p.kit) = (canvas, look, narrow, kit));
         });
         life.every(LOOK_EVERY, move || self.look_for_comments());
     }
@@ -230,7 +259,7 @@ impl GalleryViewModel for GalleryVm {
             rows: t.rows.iter().map(|(label, _)| *label).collect(),
             comments: comments.iter().filter(|c| c.canvas == t.title).count(),
         };
-        self.all.iter().map(row).collect()
+        self.all.iter().filter(|t| !self.themes.hides(&t.title)).map(row).collect()
     }
     fn canvas(&self) -> Option<&'static Titled> {
         self.all.get(self.chosen.get()?)
@@ -253,11 +282,12 @@ impl GalleryViewModel for GalleryVm {
         self.chosen.set(to);
     }
     fn step(&self, by: isize) {
-        let count = self.all.len() as isize;
-        if count > 0 {
+        let shown: Vec<_> = self.all.iter().filter(|t| !self.themes.hides(&t.title)).map(|t| &t.title).collect();
+        if !shown.is_empty() {
+            let here = self.title();
             // From the index, forwards to the first and backwards to the last.
-            let at = self.chosen.get().map_or(if by > 0 { -1 } else { 0 }, |i| i as isize);
-            self.go(Some(self.all[(at + by).rem_euclid(count) as usize].title.clone()));
+            let at = shown.iter().position(|t| **t == here).map_or(if by > 0 { -1 } else { 0 }, |i| i as isize);
+            self.go(Some(shown[(at + by).rem_euclid(shown.len() as isize) as usize].clone()));
         }
     }
 
@@ -271,7 +301,23 @@ impl GalleryViewModel for GalleryVm {
         &self.narrow
     }
     fn theme(&self) -> Theme {
-        if self.themes.is_dark() { (self.themes.dark)() } else { (self.themes.light)() }
+        self.themes.theme()
+    }
+    fn kits(&self) -> Vec<&'static str> {
+        self.themes.kits.iter().map(|k| k.name).collect()
+    }
+    fn kit(&self) -> usize {
+        self.themes.kit.get()
+    }
+    fn set_kit(&self, kit: usize) {
+        let Some(to) = self.themes.kits.get(kit).filter(|_| kit != self.kit()) else { return };
+        let title = self.title();
+        let of_kit = self.themes.kits.iter().any(|k| k.name == parts(&title).0);
+        self.show(None);
+        self.themes.kit.set(kit);
+        if of_kit {
+            self.go(Some(format!("{}/{}", to.name, parts(&title).1)));
+        }
     }
 
     fn commenting(&self) -> bool {

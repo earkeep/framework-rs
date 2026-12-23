@@ -2,7 +2,7 @@
 
 /// Views of a page made with the components of one kit. What is only in that kit goes in `extras`.
 macro_rules! page {
-    ($kit:ident, $components:ident, $title:literal, $extras:ident) => {
+    ($kit:ident, $components:ident, $title:literal, $canvas:literal, $extras:ident) => {
         pub mod $kit {
             use $components::*;
             use earkeep_framework::prelude::*;
@@ -232,7 +232,10 @@ macro_rules! page {
                 }
             }
 
-            stories! { title: $title }
+            stories! {
+                title: $canvas,
+                rows: { "Whole": [page], "Parts": [controls, forms, messages], "Short": [lists, only_here] }
+            }
 
             /// The whole window.
             #[story]
@@ -254,6 +257,11 @@ macro_rules! page {
             #[story]
             fn lists() -> Story<Framed> {
                 framed(|| view! { <Lists /> }, 260.0)
+            }
+            /// What the other kits do not have.
+            #[story]
+            fn only_here() -> Story<Framed> {
+                framed(|| view! { <crate::$extras /> }, 200.0)
             }
         }
     };
@@ -278,6 +286,11 @@ impl View for Framed {
 }
 pub fn framed(f: impl Fn() -> Template + 'static, height: f32) -> Story<Framed> {
     Story::plain(FramedProps { children: Children::new(f) }).size(640.0, height)
+}
+
+/// The same for one component.
+pub fn small(f: impl Fn() -> Template + 'static, height: f32) -> Story<Framed> {
+    framed(f, height).size(500.0, height)
 }
 
 pub const WINDOW: Style = css! { display: flex; height: 100%; background: $paper; };

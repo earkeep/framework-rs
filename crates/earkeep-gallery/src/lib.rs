@@ -20,7 +20,9 @@ pub use camera::{Camera, Sight};
 pub use page::Gallery;
 pub use stage::{StageStub, StageViewModel, StageVm};
 pub use theme::token::{dark, light};
-pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Look, Themes};
+pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Kit, Look, Themes};
+
+use std::sync::OnceLock;
 
 use comments::{CommentStore, Folder};
 use earkeep_framework::{prelude::*, style::AnyToken};
@@ -43,12 +45,21 @@ struct Outside {
 
 /// Opens the gallery with the app's themes: `run(token::light, token::dark, token::find)`.
 pub fn run(light: fn() -> Theme, dark: fn() -> Theme, find: fn(&str) -> Option<AnyToken>) {
-    run_titled("", light, dark, find);
+    open(Themes::of(light, dark), find);
 }
 
-/// [`run`] with only the stories whose title starts with `titled`.
-pub fn run_titled(titled: &'static str, light: fn() -> Theme, dark: fn() -> Theme, find: fn(&str) -> Option<AnyToken>) {
-    let themes = Rc::new(Themes { titled, ..Themes::of(light, dark) });
+static KITS: OnceLock<&'static [Kit]> = OnceLock::new();
+
+/// Opens the gallery with a switch between UI kits. The canvases of a kit are those in the group of
+/// its name: `Apple/Buttons` and `Material/Buttons` are the same canvas in two kits.
+pub fn run_kits(kits: &'static [Kit]) {
+    let kits = *KITS.get_or_init(|| kits);
+    let find = |name: &str| KITS.get()?.iter().find_map(|k| (k.find)(name));
+    open(Themes { kits, ..Themes::new() }, find);
+}
+
+fn open(themes: Themes, find: fn(&str) -> Option<AnyToken>) {
+    let themes = Rc::new(themes);
     // The gallery around the stories is light or dark as they are.
     let look = |system_is_dark: bool| {
         let themes = themes.clone();

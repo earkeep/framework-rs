@@ -159,8 +159,16 @@ impl StageVm {
         }
         let (gallery, this) = (self.gallery.clone(), self.clone());
         life.watch(
-            move || gallery.title(),
-            move |_, _| {
+            move || (gallery.title(), gallery.kit()),
+            move |(title, kit), (_, old_kit)| {
+                if kit != old_kit && !title.is_empty() && this.first.get().is_none() {
+                    // The same stories in the same places, so that one can compare them.
+                    let same = |old: StoryRef| this.gallery.canvas()?.stories.iter().find(|s| s.name == old.0.name);
+                    let selected = this.selected.get().and_then(same).map(|s| StoryRef(s));
+                    this.entered.set(None);
+                    this.selected.set(selected);
+                    return;
+                }
                 this.selected.set(None);
                 this.entered.set(None);
                 if this.first.get().is_none() {
