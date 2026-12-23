@@ -123,10 +123,11 @@ impl PageVm {
         let mode = self.mode();
         let goal = self.goal.take();
         let step = |by| {
-            if m.cmd() {
-                Stride::Block
-            } else if m.word() {
+            // On Windows and Linux both are Ctrl, and there it goes by words.
+            if m.word() {
                 Stride::Word
+            } else if m.cmd() {
+                Stride::Block
             } else {
                 by
             }
@@ -154,6 +155,9 @@ impl PageVm {
             "ArrowLeft" | "ArrowRight" => {
                 let forward = key == "ArrowRight";
                 model.change(|e| e.sideways(step(Stride::Letter), forward, m.shift));
+            }
+            "Home" | "End" if m.cmd() => {
+                model.change(|e| e.to_edge(key == "End", m.shift));
             }
             "Home" | "End" => {
                 model.change(|e| e.sideways(Stride::Block, key == "End", m.shift));

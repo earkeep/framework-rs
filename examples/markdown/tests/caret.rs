@@ -234,8 +234,21 @@ mod on_one_line {
 mod moving {
     use super::*;
 
+    /// The key that does the same on this system, from its name on a Mac.
+    fn native(key: &str) -> &str {
+        match key {
+            _ if cfg!(target_vendor = "apple") => key,
+            "alt+ArrowLeft" => "ctrl+ArrowLeft",
+            "alt+ArrowRight" => "ctrl+ArrowRight",
+            "shift+alt+ArrowRight" => "shift+ctrl+ArrowRight",
+            "cmd+ArrowRight" => "End",
+            "cmd+ArrowUp" => "ctrl+Home",
+            "cmd+ArrowDown" => "ctrl+End",
+            other => other,
+        }
+    }
     fn walk(d: &Desk, key: &str) -> (usize, String) {
-        d.press(key);
+        d.press(native(key));
         d.caret().expect("there is a caret")
     }
     fn at(line: usize, before: &str) -> (usize, String) {
@@ -312,7 +325,7 @@ mod moving {
     fn shift_selects() {
         let d = open("One two.\n\nThree.\n", Mode::Edit);
         d.caret_in_line(0, 4);
-        d.press("shift+alt+ArrowRight");
+        d.press(native("shift+alt+ArrowRight"));
         assert_eq!(d.selected(), "two");
         d.press("shift+ArrowDown");
         assert!(d.selected().starts_with("two.\nThree"), "{}", d.selected());
