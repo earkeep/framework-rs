@@ -7,11 +7,11 @@ use std::{
 
 use earkeep_lifecycle::clock;
 use earkeep_scene::{Point, Rect};
-use earkeep_style::{Cursor, Decl, State, Style, Theme};
+use earkeep_style::{Cursor, Decl, State, Str, Style, Theme};
 use slotmap::SlotMap;
 
 use crate::{
-    Attr, AttrKind, EventKind, Handler, Next, NodeId, On, Tag,
+    Attr, AttrKind, EventKind, Handler, Next, NodeId, On, Origin, Tag,
     node::{Node, States},
 };
 
@@ -487,6 +487,20 @@ impl Tree {
         })
     }
 
+    #[doc(hidden)]
+    pub fn set_origin(&self, id: NodeId, origin: Origin) {
+        if let Some(node) = self.0.state.borrow_mut().nodes.get_mut(id) {
+            node.origin = origin;
+        }
+    }
+    pub fn origin(&self, id: NodeId) -> Origin {
+        self.read(|s| s.nodes.get(id).map(|n| n.origin)).unwrap_or_default()
+    }
+    /// The `label` of an element.
+    pub fn label_of(&self, id: NodeId) -> Option<Str> {
+        self.read(|s| s.nodes.get(id)?.attrs.label.clone())
+    }
+
     /// The strings in an element, joined.
     pub fn text_of(&self, id: NodeId) -> String {
         self.read(|s| {
@@ -725,6 +739,10 @@ impl ElementRef {
         if let Some((tree, id)) = self.get() {
             tree.scroll_into_view(id);
         }
+    }
+    /// The size of the window it is in.
+    pub fn window(&self) -> Option<(f32, f32)> {
+        self.get().map(|(tree, _)| tree.size())
     }
     /// Where it was drawn in the last frame.
     pub fn bounds(&self) -> Option<Rect> {

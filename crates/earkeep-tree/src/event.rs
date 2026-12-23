@@ -3,7 +3,7 @@ use std::{cell::Cell, fmt, rc::Rc};
 use earkeep_scene::{Point, Rect};
 use earkeep_style::Str;
 
-use crate::{NodeId, Tree};
+use crate::{NodeId, Tag, Tree};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EventKind {
@@ -184,6 +184,10 @@ impl Event {
     /// The element whose handler is running.
     pub fn current(&self) -> NodeId {
         self.current.get()
+    }
+    /// Whether the key goes to a field that takes text.
+    pub fn is_typing(&self) -> bool {
+        self.tree.exists(self.target) && matches!(self.tree.tag(self.target), Tag::Input | Tag::TextArea)
     }
     /// Where the current element is, in the window.
     pub fn bounds(&self) -> Rect {

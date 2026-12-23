@@ -1,5 +1,5 @@
 use std::{
-    any::{Any, TypeId},
+    any::{Any, TypeId, type_name},
     rc::Rc,
 };
 
@@ -122,7 +122,7 @@ impl<V: View> AnyView for ViewNode<V> {
             let (view, vm, props) = (view.clone(), vm.clone(), props.clone());
             move || view.clone().render(vm.clone(), props.clone())
         };
-        let cx = Cx { store, life: life.clone(), ..cx.clone() };
+        let cx = Cx { store, life: life.clone(), view: type_name::<V>(), ..cx.clone() };
         let Template::Dynamic(render) = dynamic(render) else { unreachable!() };
         let part = Part::mount(&cx, host, render);
         untracked(|| view.connected(vm, life.child()));

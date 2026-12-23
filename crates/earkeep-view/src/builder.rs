@@ -14,6 +14,7 @@ pub struct El {
     pub(crate) handlers: Vec<Handler>,
     pub(crate) children: Vec<Template>,
     pub(crate) reference: Option<ElementRef>,
+    pub(crate) place: Option<(&'static str, u32)>,
 }
 
 pub(crate) enum AttrPart {
@@ -22,7 +23,7 @@ pub(crate) enum AttrPart {
 }
 
 pub fn el(tag: Tag) -> El {
-    El { tag, attrs: vec![], handlers: vec![], children: vec![], reference: None }
+    El { tag, attrs: vec![], handlers: vec![], children: vec![], reference: None, place: None }
 }
 
 /// A value that is worked out again when something it read changes.
@@ -119,6 +120,12 @@ impl El {
     /// Ties the text of an input, or the state of a checkbox, to a [`Value`], both ways.
     pub fn bind(self, value: impl Bind) -> Self {
         value.bind(self)
+    }
+
+    /// The file and line it is written in. `view!` says so itself.
+    pub fn at(mut self, file: &'static str, line: u32) -> Self {
+        self.place = Some((file, line));
+        self
     }
 
     pub(crate) fn fixed(mut self, attr: Attr) -> Self {

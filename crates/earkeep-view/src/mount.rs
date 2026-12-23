@@ -7,7 +7,7 @@ use std::{
 use earkeep_container::Store;
 use earkeep_lifecycle::Life;
 use earkeep_reactive::{Effect, effect, untracked};
-use earkeep_tree::{Attr, AttrKind, ElementRef, NodeId, Tag, Tree};
+use earkeep_tree::{Attr, AttrKind, ElementRef, NodeId, Origin, Tag, Tree};
 
 use crate::{El, Key, Template, View, builder::AttrPart, component, view::MountedView};
 
@@ -17,6 +17,8 @@ pub struct Cx {
     pub tree: Tree,
     pub store: Rc<Store>,
     pub life: Life,
+    /// The view that is being drawn.
+    pub view: &'static str,
 }
 
 /// An element whose children come from templates.
@@ -219,6 +221,7 @@ impl Part {
 
 impl Element {
     fn apply(&mut self, el: El, cx: &Cx) {
+        cx.tree.set_origin(self.id, Origin { view: cx.view, place: el.place });
         let (tree, id) = (&cx.tree, self.id);
         self.effects.clear();
         let kinds: Vec<_> = el.attrs.iter().map(|(kind, _)| *kind).collect();
@@ -302,7 +305,7 @@ pub fn mount<V: View>(tree: &Tree, store: &Rc<Store>, props: V::Props) -> Root {
 impl Root {
     pub fn new(tree: &Tree, store: &Rc<Store>, template: Template) -> Self {
         let life = store.life().child();
-        let cx = Cx { tree: tree.clone(), store: store.clone(), life: life.clone() };
+        let cx = Cx { tree: tree.clone(), store: store.clone(), life: life.clone(), view: "" };
         let host = Host::new(tree, tree.root());
         untracked(|| {
             host.change(|| {

@@ -1,6 +1,6 @@
 use earkeep_framework::prelude::*;
 
-use crate::{GalleryContainer, frame::StoryFrame, vm::GalleryViewModel};
+use crate::{GalleryContainer, card::BUTTON, frame::StoryFrame, vm::GalleryViewModel};
 
 #[derive(Default)]
 pub struct Gallery;
@@ -11,7 +11,18 @@ impl View for Gallery {
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
         view! {
-            <box style={PAGE}>
+            <box style={PAGE} on:keydown$window={|e| {
+                let m = e.modifiers;
+                let plain = !(m.ctrl || m.alt || m.meta || e.is_typing());
+                let did = match &*e.key.key {
+                    "c" if plain => { vm.toggle_commenting(); true }
+                    "Escape" => vm.escape(),
+                    _ => false,
+                };
+                if did {
+                    e.prevent_default();
+                }
+            }}>
                 <box style={SIDE} role="navigation" label="Stories">
                     <input label="Search" placeholder="Search" bind={vm.search()} shortcut="cmd+k" />
                     <box style={GROUPS} role="list" label="Groups">
@@ -21,6 +32,9 @@ impl View for Gallery {
                                 on:click={|_| vm.choose(g.index)}
                             >
                                 <text style={GROUP_TITLE}>{g.title}</text>
+                                {(g.comments > 0).then(|| view! {
+                                    <text style={OPEN}>{g.comments}</text>
+                                })}
                                 <text style={COUNT}>{g.count}</text>
                             </button>
                         })}
@@ -37,6 +51,14 @@ impl View for Gallery {
                             <checkbox label="Narrow" bind={vm.narrow()} />
                             <text>"Narrow"</text>
                         </box>
+                        <button
+                            style={[BUTTON, if vm.commenting() { ON } else { Style::NONE }]}
+                            checked={vm.commenting()}
+                            on:click={vm.toggle_commenting}
+                        >
+                            "Comment (C)"
+                            {(vm.count() > 0).then(|| view! { <text style={OPEN}>{vm.count()}</text> })}
+                        </button>
                     </box>
                     <box style={FRAMES}>
                         {repeat(vm.stories(), |s| (s.0.module, s.0.name), |s| view! { <StoryFrame story={s} /> })}
@@ -65,6 +87,10 @@ const MAIN: Style = css! { display: flex; flex-direction: column; min-width: 0; 
 const BAR: Style = css! {
     display: flex; gap: 18px; align-items: center; padding: 14px 20px; border-bottom: 1px solid $border;
 };
+const OPEN: Style = css! {
+    padding: 0 6px; border-radius: 9px; background: $accent; color: $on-accent; font-size: 11px; line-height: 18px;
+};
+const ON: Style = css! { background: $accent-soft; border-color: $accent; &:hover { background: $accent-soft; } };
 const TITLE: Style = css! { flex: 1; font-size: 18px; font-weight: 600; };
 const OPTION: Style = css! { display: flex; gap: 7px; align-items: center; };
 const FRAMES: Style = css! {

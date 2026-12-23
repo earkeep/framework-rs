@@ -202,7 +202,8 @@ impl Tree {
         }
     }
 
-    fn wheel_scrolls(&self, p: Point, delta: Point, modifiers: Modifiers) -> bool {
+    /// As [`Tree::wheel`], and returns whether anything scrolled.
+    pub fn wheel_scrolls(&self, p: Point, delta: Point, modifiers: Modifiers) -> bool {
         let before = self.read(|s| s.nodes.values().map(|n| n.scroll.x + n.scroll.y).sum::<f32>());
         self.wheel(p, delta, modifiers);
         before != self.read(|s| s.nodes.values().map(|n| n.scroll.x + n.scroll.y).sum::<f32>())

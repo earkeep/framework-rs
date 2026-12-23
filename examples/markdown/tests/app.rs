@@ -6,7 +6,10 @@ use earkeep_framework::{
     prelude::*,
     testing::{check_all_stories, mount},
 };
-use earkeep_gallery::{Gallery, Themes};
+use earkeep_gallery::{
+    Gallery, Themes,
+    comments::{CommentStore, InMemory},
+};
 use markdown::{
     editor::Mode,
     files::{Disk, Files},
@@ -14,7 +17,7 @@ use markdown::{
     theme::token,
 };
 
-container! { Outside { provides: [Themes] } }
+container! { Outside { provides: [Themes, InMemory => dyn CommentStore] } }
 
 #[test]
 fn every_story_is_sound() {

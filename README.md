@@ -42,6 +42,12 @@ const ROW: Style = css! { display: flex; gap: 8px; padding: 16px; };
 
 A larger one, with ViewModels, a container, storage, stories and tests, is `examples/todos`. Start with `app.rs`.
 
+## Comments in the gallery
+
+Press `C` or the Comment button, then click any element of a story and write what should change. For a piece of text you can also propose another one. Cmd+Enter saves, Escape cancels.
+
+Each comment is a file in `.gallery/annotations` that names the story, the view, and the file and line of the element, for whoever makes the change: a person or a coding agent ("resolve the comments in `.gallery/annotations`"). Deleting the file resolves the comment, and its pin goes. The folder is not in git; `GALLERY_COMMENTS` moves it.
+
 ## The markdown editor
 
 `examples/markdown` is Earkeep's document editor on this framework. Without a file it opens a copy of its sample.

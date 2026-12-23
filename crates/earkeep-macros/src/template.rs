@@ -134,7 +134,8 @@ fn element(name: &Path, attrs: &[Attr], children: &[Node]) -> Result<TokenStream
     }
 
     let tag = Ident::new(tag, name.span());
-    let mut out = quote!(#rt::view::el(#rt::tree::Tag::#tag));
+    let line = quote_spanned!(name.span()=> ::core::line!());
+    let mut out = quote!(#rt::view::el(#rt::tree::Tag::#tag).at(::core::file!(), #line));
     let mut seen: Vec<&str> = Vec::new();
     for attr in attrs {
         if attr.event.is_none() && seen.contains(&&*attr.name) {

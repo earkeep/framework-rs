@@ -168,8 +168,18 @@ impl Default for Placed {
     }
 }
 
+/// Where an element comes from. For tools, such as the gallery's comments.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Origin {
+    /// The view that drew it, with its path; empty outside of views.
+    pub view: &'static str,
+    /// Where it is written, if `view!` made it.
+    pub place: Option<(&'static str, u32)>,
+}
+
 pub(crate) struct Node {
     pub tag: Tag,
+    pub origin: Origin,
     pub parent: Option<NodeId>,
     pub children: Vec<NodeId>,
     pub attrs: Attrs,
@@ -217,6 +227,7 @@ impl Node {
     pub fn new(tag: Tag) -> Self {
         Self {
             tag,
+            origin: Origin::default(),
             parent: None,
             children: vec![],
             attrs: Attrs::default(),
