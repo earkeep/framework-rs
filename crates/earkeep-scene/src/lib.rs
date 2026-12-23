@@ -6,9 +6,11 @@
 
 mod geometry;
 mod image;
+mod svg;
 
 pub use geometry::{Affine, Point, Rect};
 pub use image::{Image, ImageError};
+pub use svg::{Picture, Svg};
 
 use std::{fmt, fmt::Write, sync::Arc};
 
@@ -30,6 +32,9 @@ pub struct Prim {
     pub transform: Affine,
     pub clip: Clip,
     pub opacity: f32,
+    /// Its transform changes from frame to frame: drawing it fast matters more than drawing it
+    /// sharp. From `will-change: transform`.
+    pub moving: bool,
 }
 
 /// A rounded rectangle in window coordinates, outside of which nothing is drawn.
@@ -44,31 +49,27 @@ impl Clip {
         Self { rect, radii: [0.0; 4] }
     }
 
-    /// Both clips. Where two rounded ones meet, the inner one's corners are kept.
+    /// The clip of something that is drawn with `transform`, around what it cuts.
+    pub fn through(&self, transform: &Affine) -> Self {
+        let zoom = transform.zoom();
+        Self { rect: transform.bounds(self.rect), radii: self.radii.map(|r| r * zoom) }
+    }
+
+    /// Both clips. A corner that they share is as round as the rounder one's.
     pub fn and(&self, other: Clip) -> Clip {
         let rect = self.rect.intersect(other.rect);
-        let radii = if rect == other.rect {
-            other.radii
-        } else if rect == self.rect {
-            self.radii
-        } else {
-            let corner = |i: usize, x: fn(&Rect) -> f32, y: fn(&Rect) -> f32| {
-                let at = |clip: &Clip| x(&clip.rect) == x(&rect) && y(&clip.rect) == y(&rect);
-                if at(&other) {
-                    other.radii[i]
-                } else if at(self) {
-                    self.radii[i]
-                } else {
-                    0.0
-                }
-            };
-            [
-                corner(0, |r| r.x, |r| r.y),
-                corner(1, Rect::right, |r| r.y),
-                corner(2, Rect::right, Rect::bottom),
-                corner(3, |r| r.x, Rect::bottom),
-            ]
+        let corner = |i: usize, x: fn(&Rect) -> f32, y: fn(&Rect) -> f32| {
+            // The same place, computed in two ways.
+            let meets = |a: f32, b: f32| (a - b).abs() < 0.01;
+            let at = |clip: &Clip| meets(x(&clip.rect), x(&rect)) && meets(y(&clip.rect), y(&rect));
+            [self, &other].into_iter().filter(|c| at(c)).map(|c| c.radii[i]).fold(0.0, f32::max)
         };
+        let radii = [
+            corner(0, |r| r.x, |r| r.y),
+            corner(1, Rect::right, |r| r.y),
+            corner(2, Rect::right, Rect::bottom),
+            corner(3, |r| r.x, Rect::bottom),
+        ];
         Clip { rect, radii }
     }
 }
@@ -107,6 +108,25 @@ pub enum Shape {
         rect: Rect,
         view_box: f32,
         stroke: Option<f32>,
+        color: Color,
+    },
+    /// A grid of dots without an end, seen through `rect`.
+    Dots {
+        rect: Rect,
+        /// Where one of the dots is.
+        at: Point,
+        /// From one to the next, both ways.
+        step: f32,
+        radius: f32,
+        color: Color,
+    },
+    Svg {
+        svg: Svg,
+        rect: Rect,
+        /// Which part of the drawing, from 0 to 1.
+        source: Rect,
+        radii: [f32; 4],
+        /// What `currentColor` is in it.
         color: Color,
     },
     Image {
@@ -186,6 +206,16 @@ impl Scene {
                     write!(out, "text {},{} {:?} {}px {}", n(x), n(y), run.text, n(run.size), run.color).unwrap();
                 }
                 Shape::Icon { path, rect, color, .. } => write!(out, "icon {} {color} {path:?}", at(rect)).unwrap(),
+                Shape::Dots { rect, step, radius, color, .. } => {
+                    write!(out, "dots {} every {} radius {} {color}", at(rect), n(*step), n(*radius)).unwrap();
+                }
+                Shape::Svg { svg, rect, color, .. } => {
+                    let (w, h) = svg.size();
+                    write!(out, "svg {} of {}x{}", at(rect), n(w), n(h)).unwrap();
+                    if svg.is_tinted() {
+                        write!(out, " {color}").unwrap();
+                    }
+                }
                 Shape::Image { image, rect, .. } => {
                     write!(out, "image {} of {}x{}", at(rect), image.width(), image.height()).unwrap();
                 }

@@ -61,13 +61,13 @@ fn takes_nothing_else_for_it() {
     }
 }
 
-const SRC: &str = "Body.\n\n---\ncomments:\n  c1:\n    by: Jakub # a trailing comment\n    at: \"2026-08-03T09:40:00.000Z\"\n    body: |\n      a multi-line\n      reply body\nsuggestions:\n  s1:\n    by: AI\n    unknown_key: kept\n";
+const SRC: &str = "Body.\n\n---\ncomments:\n  c1:\n    by: Robin # a trailing comment\n    at: \"2026-08-03T09:40:00.000Z\"\n    body: |\n      a multi-line\n      reply body\nsuggestions:\n  s1:\n    by: AI\n    unknown_key: kept\n";
 
 #[test]
 fn an_entry_changes_nothing_else() {
     let mut metadata = ok(SRC);
-    metadata.upsert(SUGGESTIONS, "s2", &[("by", "Jakub"), ("at", "2026-08-03T10:00:00.000Z")]);
-    let added = "  s2:\n    by: Jakub\n    at: 2026-08-03T10:00:00.000Z\n";
+    metadata.upsert(SUGGESTIONS, "s2", &[("by", "Robin"), ("at", "2026-08-03T10:00:00.000Z")]);
+    let added = "  s2:\n    by: Robin\n    at: 2026-08-03T10:00:00.000Z\n";
     assert_eq!(written(&metadata, SRC), format!("{SRC}{added}"));
     let long = "x".repeat(200);
     metadata.upsert(COMMENTS, "c2", &[("by", "AI"), ("body", &long), ("re", "c1")]);
@@ -118,7 +118,7 @@ fn entries_on_one_line_can_change_too() {
 
 #[test]
 fn threads() {
-    let src = "Body.\n\n---\ncomments:\n  c1:\n    by: Jakub\n  c2:\n    by: AI\n    re: c1\n  c3:\n    by: Jakub\n    re: c2\n  c4:\n    by: AI\n    re: cX\n  c5:\n    by: Jakub\n";
+    let src = "Body.\n\n---\ncomments:\n  c1:\n    by: Robin\n  c2:\n    by: AI\n    re: c1\n  c3:\n    by: Robin\n    re: c2\n  c4:\n    by: AI\n    re: cX\n  c5:\n    by: Robin\n";
     let metadata = ok(src);
     assert_eq!(metadata.replies("c1").into_iter().collect::<Vec<_>>(), ["c2", "c3"]);
     assert!(metadata.replies("c5").is_empty());

@@ -1,8 +1,16 @@
-use earkeep_scene::{Affine, Clip, Fill, Image, Point, Prim, Rect, Scene, Shape};
-use earkeep_style::{Color, ObjectFit, Overflow, TextAlign, Visibility, token};
+use std::rc::Rc;
+
+use earkeep_scene::{Affine, Clip, Fill, Picture, Point, Prim, Rect, Scene, Shape};
+use earkeep_style::{Color, ColorToken, ObjectFit, Overflow, TextAlign, Theme, Visibility, token};
 use earkeep_text::{Paragraph, Span};
 
-use crate::{NodeId, Tag, animate::Look, frame::BLINK, node::Placed, tree::Inner};
+use crate::{
+    Next, NodeId, Tag,
+    animate::Look,
+    frame::BLINK,
+    node::{Embedded, Placed},
+    tree::Inner,
+};
 
 const CHECK: &str = "M5 12.5l4.5 4.5L19 7.5";
 pub(crate) const SCROLLBAR: f32 = 10.0;
@@ -12,11 +20,63 @@ struct Brush<'a> {
     transform: Affine,
     clip: Clip,
     opacity: f32,
+    moving: bool,
+}
+
+/// What a `canvas` draws with. Its coordinates start at the top left of the canvas.
+pub struct Painter<'a, 'b> {
+    brush: &'a mut Brush<'b>,
+    size: (f32, f32),
+    theme: &'a Theme,
+    foreground: Color,
+    now: f64,
+    goes_on: &'a mut bool,
+}
+
+impl Painter<'_, '_> {
+    pub fn size(&self) -> (f32, f32) {
+        self.size
+    }
+    pub fn color(&self, token: &ColorToken) -> Color {
+        self.theme.color(token)
+    }
+    /// The `color` of the canvas, as `currentColor` in CSS.
+    pub fn foreground(&self) -> Color {
+        self.foreground
+    }
+    /// For what never stops moving, such as a spinner: the seconds that have passed, and the
+    /// promise of another frame right after this one.
+    pub fn animate(&mut self) -> f64 {
+        *self.goes_on = true;
+        self.now
+    }
+    /// Draws turned around a point, by an angle in radians.
+    pub fn turned(&mut self, around: Point, by: f32, f: impl FnOnce(&mut Self)) {
+        let outer = self.brush.transform;
+        self.brush.transform = outer
+            .then_inner(&Affine::translate(around.x, around.y))
+            .then_inner(&Affine::rotate(by))
+            .then_inner(&Affine::translate(-around.x, -around.y));
+        f(self);
+        self.brush.transform = outer;
+    }
+    pub fn draw(&mut self, shape: Shape) {
+        self.brush.draw(shape);
+    }
+    pub fn rect(&mut self, rect: Rect, color: Color, radius: f32) {
+        self.brush.rect(rect, color, radius);
+    }
 }
 
 impl Brush<'_> {
     fn draw(&mut self, shape: Shape) {
-        self.scene.prims.push(Prim { shape, transform: self.transform, clip: self.clip, opacity: self.opacity });
+        self.scene.prims.push(Prim {
+            shape,
+            transform: self.transform,
+            clip: self.clip,
+            opacity: self.opacity,
+            moving: self.moving,
+        });
     }
     fn rect(&mut self, rect: Rect, color: Color, radius: f32) {
         self.draw(Shape::Quad {
@@ -60,7 +120,7 @@ impl Inner {
 
     fn paint_node(&mut self, id: NodeId, scene: &mut Scene, now: f64) {
         let node = &self.nodes[id];
-        let Placed { rect, transform, clip, opacity, visible } = node.placed.clone();
+        let Placed { rect, transform, clip, opacity, visible, moving } = node.placed.clone();
         if !visible || opacity <= 0.0 {
             return;
         }
@@ -70,7 +130,7 @@ impl Inner {
         let around = around.max(look.outline.0 + look.outline.1).max(0.0);
         let on_screen = !transform.bounds(rect.grow(around)).intersect(clip.rect).is_empty();
         let inside = node.inside;
-        let mut brush = Brush { scene, transform, clip, opacity };
+        let mut brush = Brush { scene, transform, clip, opacity, moving };
 
         if on_screen && !hidden && node.tag != Tag::Chars {
             let borders = node.borders();
@@ -87,7 +147,7 @@ impl Inner {
             self.paint_node(child, scene, now);
         }
         if on_screen && !hidden {
-            let mut brush = Brush { scene, transform, clip: inside, opacity };
+            let mut brush = Brush { scene, transform, clip: inside, opacity, moving };
             for vertical in [false, true] {
                 if let Some(thumb) = self.scrollbar(id, vertical) {
                     let held = self.pointer.scrollbar.is_some_and(|(n, v, _)| n == id && v == vertical);
@@ -189,7 +249,9 @@ impl Inner {
             }
             Tag::Icon => {
                 let attrs = &self.nodes[id].attrs;
-                if !attrs.path.is_empty() {
+                if let Some(picture) = &attrs.image {
+                    paint_picture(brush, picture, content, ObjectFit::Contain, [0.0; 4], look.color);
+                } else if !attrs.path.is_empty() {
                     brush.draw(Shape::Icon {
                         path: (*attrs.path).into(),
                         rect: content,
@@ -204,24 +266,60 @@ impl Inner {
                 if inner.size() != (content.w, content.h) || inner.read(|s| s.scale != self.scale) {
                     inner.resize((content.w, content.h), self.scale);
                 }
-                let frame = inner.frame();
-                self.embedded_next.push(frame.next);
+                let is_due = match self.nodes[id].attrs.embedded.as_deref() {
+                    None => true,
+                    Some(Embedded { next: Next::At(time), .. }) => time.as_secs_f64() <= now,
+                    Some(Embedded { next, .. }) => *next == Next::Now,
+                };
+                if is_due || inner.needs_frame() {
+                    let frame = inner.frame();
+                    let (prims, background) = (frame.scene.prims, frame.scene.background);
+                    self.nodes[id].attrs.embedded = Some(Rc::new(Embedded { prims, background, next: frame.next }));
+                }
+                let Some(shown) = self.nodes[id].attrs.embedded.clone() else { return };
+                self.embedded_next.push(shown.next);
                 let there = brush.transform.then_inner(&Affine::translate(content.x, content.y));
                 let outer = brush.clip.and(Clip::new(brush.transform.bounds(content)));
-                brush.rect(content, frame.scene.background, 0.0);
-                for mut prim in frame.scene.prims {
-                    prim.transform = there.then_inner(&prim.transform);
-                    prim.clip = outer.and(Clip { rect: there.bounds(prim.clip.rect), radii: prim.clip.radii });
-                    prim.opacity *= brush.opacity;
-                    brush.scene.prims.push(prim);
+                brush.rect(content, shown.background, 0.0);
+                for prim in &shown.prims {
+                    let clip = outer.and(prim.clip.through(&there));
+                    // Most of a story that is zoomed into is somewhere else.
+                    if clip.rect.is_empty() {
+                        continue;
+                    }
+                    brush.scene.prims.push(Prim {
+                        shape: prim.shape.clone(),
+                        transform: there.then_inner(&prim.transform),
+                        clip,
+                        opacity: prim.opacity * brush.opacity,
+                        moving: prim.moving || brush.moving,
+                    });
+                }
+            }
+            Tag::Canvas => {
+                if let Some(draw) = self.nodes[id].attrs.draw.clone() {
+                    let outer = brush.transform;
+                    brush.transform = outer.then_inner(&Affine::translate(content.x, content.y));
+                    let mut goes_on = false;
+                    draw.0(&mut Painter {
+                        brush,
+                        size: (content.w, content.h),
+                        theme: &self.theme,
+                        foreground: look.color,
+                        now,
+                        goes_on: &mut goes_on,
+                    });
+                    brush.transform = outer;
+                    if goes_on {
+                        self.embedded_next.push(Next::Now);
+                    }
                 }
             }
             Tag::Image => {
                 let node = &self.nodes[id];
-                if let Some(image) = &node.attrs.image {
-                    let (rect, source) = fit(image, content, node.sheet.object_fit);
+                if let Some(picture) = &node.attrs.image {
                     let radii = if node.insets() == [0.0; 4] { look.corners(content) } else { [0.0; 4] };
-                    brush.draw(Shape::Image { image: image.clone(), rect, source, radii });
+                    paint_picture(brush, picture, content, node.sheet.object_fit, radii, look.color);
                 }
             }
             _ => {}
@@ -344,10 +442,18 @@ fn paint_box(brush: &mut Brush, rect: Rect, borders: [f32; 4], look: &Look) {
     }
 }
 
+fn paint_picture(brush: &mut Brush, picture: &Picture, room: Rect, how: ObjectFit, radii: [f32; 4], color: Color) {
+    let (rect, source) = fit(picture.size(), room, how);
+    brush.draw(match picture.clone() {
+        Picture::Bitmap(image) => Shape::Image { image, rect, source, radii },
+        Picture::Svg(svg) => Shape::Svg { svg, rect, source, radii, color },
+    });
+}
+
 /// Where an image goes in its box, and which part of it is seen.
-fn fit(image: &Image, rect: Rect, how: ObjectFit) -> (Rect, Rect) {
+fn fit((w, h): (f32, f32), rect: Rect, how: ObjectFit) -> (Rect, Rect) {
     let whole = Rect::new(0.0, 0.0, 1.0, 1.0);
-    let (w, h) = (image.width().max(1) as f32, image.height().max(1) as f32);
+    let (w, h) = (w.max(0.01), h.max(0.01));
     let (least, most) = ((rect.w / w).min(rect.h / h), (rect.w / w).max(rect.h / h));
     let zoom = match how {
         ObjectFit::Fill => return (rect, whole),

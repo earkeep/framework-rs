@@ -118,6 +118,11 @@ fn story(stub: TodoItemStub) -> Story<TodoItem> {
 fn open() -> Story<TodoItem> {
     story(TodoItemStub { title: "Buy milk".into(), has_notes: true.into(), ..Default::default() })
 }
+/// Another way to show the same.
+#[story(variant_of = open, label = "Without a hint")]
+fn open_plain() -> Story<TodoItem> {
+    story(TodoItemStub { title: "Buy milk".into(), ..Default::default() })
+}
 #[story]
 fn done() -> Story<TodoItem> {
     story(TodoItemStub { title: "Water the plants".into(), done: true.into(), ..Default::default() })

@@ -137,12 +137,16 @@ inventory::collect!(Entry);
 pub struct Group {
     pub module: &'static str,
     pub title: &'static str,
+    /// Each with its label and the names of its stories.
+    pub rows: &'static [(&'static str, &'static [&'static str])],
 }
 inventory::collect!(Group);
 
-/// The stories of one module, in the order they are written.
+/// The stories of one title, in the order they are written.
 pub struct Titled {
     pub title: String,
+    /// How to lay them out, from `rows` in `stories!`: a label and names of stories.
+    pub rows: Vec<(&'static str, &'static [&'static str])>,
     pub stories: Vec<&'static Entry>,
 }
 
@@ -150,16 +154,19 @@ pub struct Titled {
 pub fn all() -> Vec<Titled> {
     let mut entries: Vec<_> = inventory::iter::<Entry>.into_iter().collect();
     entries.sort_by_key(|e| (e.module, e.line));
-    let mut titled: Vec<(&str, Titled)> = Vec::new();
-    for entry in entries {
-        if titled.last().is_none_or(|(module, _)| *module != entry.module) {
-            let group = inventory::iter::<Group>.into_iter().find(|g| g.module == entry.module);
-            let title = group.map_or_else(|| entry.module.replace("::", "/"), |g| g.title.to_owned());
-            titled.push((entry.module, Titled { title, stories: vec![] }));
-        }
-        titled.last_mut().expect("just added").1.stories.push(entry);
+    let mut titled: Vec<Titled> = Vec::new();
+    for of_module in entries.chunk_by(|a, b| a.module == b.module) {
+        let module = of_module[0].module;
+        let group = inventory::iter::<Group>.into_iter().find(|g| g.module == module);
+        let title = group.map_or_else(|| module.replace("::", "/"), |g| g.title.to_owned());
+        // Modules may share a title.
+        let at = titled.iter().position(|t| t.title == title).unwrap_or_else(|| {
+            titled.push(Titled { title, rows: vec![], stories: vec![] });
+            titled.len() - 1
+        });
+        titled[at].rows.extend(group.into_iter().flat_map(|g| g.rows));
+        titled[at].stories.extend(of_module);
     }
-    let mut titled: Vec<_> = titled.into_iter().map(|(_, t)| t).collect();
     titled.sort_by(|a, b| a.title.cmp(&b.title));
     titled
 }

@@ -24,7 +24,7 @@ macro_rules! token_type {
 }
 token_type!(
     /// A colour with a light and a dark value.
-    ColorToken { light: Color, dark: Color }
+    ColorToken { light: Color, dark: Color, derived: Option<&'static Derived> }
 );
 token_type!(
     /// A length, such as the space between controls.
@@ -35,6 +35,17 @@ token_type!(
     FamilyToken { families: &'static str }
 );
 
+/// A colour worked out from others, so that a theme that changes those changes this one too.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Derived {
+    /// The same as another.
+    Same(ColorToken),
+    /// Another with only a part of its alpha: how much in the light, and in the dark.
+    Fade(ColorToken, [f32; 2]),
+    /// The first with a part of the second mixed in: how much in the light, and in the dark.
+    Mix(ColorToken, ColorToken, [f32; 2]),
+}
+
 /// What tokens stand for in one window. Changing it repaints; no part of a view runs.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Theme {
@@ -42,6 +53,8 @@ pub struct Theme {
     /// Multiplies every font size, for people who need larger text.
     pub text_scale: Option<f32>,
     pub colors: HashMap<&'static str, Color>,
+    /// Used for a colour that is not in `colors`.
+    pub derived: HashMap<&'static str, Derived>,
     pub lengths: HashMap<&'static str, f32>,
     pub families: HashMap<&'static str, Str>,
 }
@@ -57,6 +70,12 @@ impl Theme {
         self.colors.insert(token.name, color);
         self
     }
+    /// A colour that follows others. A later [`Theme::with_color`] fixes it.
+    pub fn with_derived(mut self, token: ColorToken, from: Derived) -> Self {
+        self.colors.remove(token.name);
+        self.derived.insert(token.name, from);
+        self
+    }
     pub fn with_length(mut self, token: LengthToken, px: f32) -> Self {
         self.lengths.insert(token.name, px);
         self
@@ -66,7 +85,25 @@ impl Theme {
         self
     }
     pub fn color(&self, token: &ColorToken) -> Color {
-        self.colors.get(token.name).copied().unwrap_or(if self.dark { token.dark } else { token.light })
+        self.color_within(token, 8)
+    }
+    /// `depth` ends tokens that are derived from each other in a circle.
+    fn color_within(&self, token: &ColorToken, depth: u8) -> Color {
+        if let Some(color) = self.colors.get(token.name) {
+            return *color;
+        }
+        match self.derived.get(token.name).or(token.derived) {
+            Some(derived) if depth > 0 => {
+                let of = |token: &ColorToken| self.color_within(token, depth - 1);
+                match derived {
+                    Derived::Same(a) => of(a),
+                    Derived::Fade(a, part) => of(a).fade(part[self.dark as usize]),
+                    Derived::Mix(a, b, part) => of(a).mix(of(b), part[self.dark as usize]),
+                }
+            }
+            _ if self.dark => token.dark,
+            _ => token.light,
+        }
     }
     pub fn length(&self, token: &LengthToken) -> f32 {
         self.lengths.get(token.name).copied().unwrap_or(token.px)
@@ -110,11 +147,18 @@ macro_rules! default_tokens {
         #[allow(non_upper_case_globals)]
         pub mod token {
             use super::*;
-            $(pub const $name: ColorToken = ColorToken { name: $css, light: Color::hex($light), dark: Color::hex($dark) };)+
+            $(pub const $name: ColorToken = ColorToken { name: $css, light: Color::hex($light), dark: Color::hex($dark), derived: None };)+
             pub const radius: LengthToken = LengthToken { name: "radius", px: 8.0 };
             pub const sans: FamilyToken = FamilyToken { name: "sans", families: "system-ui, sans-serif" };
             pub const mono: FamilyToken = FamilyToken { name: "mono", families: "ui-monospace, Menlo, Consolas, monospace" };
 
+            pub fn light() -> Theme {
+                Theme::light()
+            }
+            pub fn dark() -> Theme {
+                Theme::dark()
+            }
+            /// A token by its CSS name.
             pub fn find(name: &str) -> Option<AnyToken> {
                 Some(match name {
                     $($css => $name.into(),)+
@@ -142,4 +186,27 @@ default_tokens! {
     danger "danger" = 0xb3261eff, 0xff8f86ff;
     success "success" = 0x24794aff, 0x74cf9aff;
     shadow "shadow" = 0x3a2c1426, 0x00000080;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LIFTED: ColorToken = ColorToken { name: "lifted", light: Color::BLACK, dark: Color::BLACK, derived: None };
+
+    #[test]
+    fn derived_colours_follow_what_they_are_made_of() {
+        let theme = Theme::light().with_derived(LIFTED, Derived::Mix(token::accent, token::on_accent, [0.5; 2]));
+        let red = theme.clone().with_color(token::accent, Color::hex(0xff0000ff));
+        assert_eq!(red.color(&LIFTED), Color::hex(0xff0000ff).mix(token::on_accent.light, 0.5));
+        assert_ne!(red.color(&LIFTED), theme.color(&LIFTED));
+        let own = red.with_color(LIFTED, Color::WHITE);
+        assert_eq!(own.color(&LIFTED), Color::WHITE, "a theme can still say it outright");
+    }
+
+    #[test]
+    fn a_circle_ends() {
+        let theme = Theme::dark().with_derived(LIFTED, Derived::Same(LIFTED));
+        assert_eq!(theme.color(&LIFTED), Color::BLACK);
+    }
 }

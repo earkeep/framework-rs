@@ -25,6 +25,8 @@
 //! }
 //! ```
 //!
+//! The [guide] explains it step by step.
+//!
 //! This crate only gathers what the others hold; each can be used by itself.
 //!
 //! # What the compiler refuses
@@ -112,6 +114,20 @@
 //! const ROW: Style = css! { colr: "#ff0000"; };
 //! ```
 
+/// How to write an app, in five short chapters.
+pub mod guide {
+    #[doc = include_str!("../guide/start.md")]
+    pub mod start {}
+    #[doc = include_str!("../guide/views.md")]
+    pub mod views {}
+    #[doc = include_str!("../guide/services.md")]
+    pub mod services {}
+    #[doc = include_str!("../guide/styling.md")]
+    pub mod styling {}
+    #[doc = include_str!("../guide/testing.md")]
+    pub mod testing {}
+}
+
 pub use earkeep_macros::{
     Boundary, Props, component, computed, container, css, service, services, stories, story, story_test, tokens, view,
     view_model,
@@ -130,6 +146,20 @@ pub use earkeep_text as text;
 pub use earkeep_tree as tree;
 pub use earkeep_view as view;
 
+/// An SVG that is part of the program, parsed once: `svg!(include_str!("gear.svg"))`.
+///
+/// Panics when it is first drawn if it is not an SVG.
+#[macro_export]
+macro_rules! svg {
+    ($source:expr) => {{
+        static PARSED: ::std::sync::LazyLock<$crate::scene::Svg> = ::std::sync::LazyLock::new(|| {
+            $crate::scene::Svg::parse($source)
+                .unwrap_or_else(|e| ::core::panic!("{}:{}: {e}", ::core::file!(), ::core::line!()))
+        });
+        ::std::clone::Clone::clone(&*PARSED)
+    }};
+}
+
 /// What the macros refer to. Not for use by hand.
 #[doc(hidden)]
 pub mod __rt {
@@ -144,6 +174,7 @@ pub mod __rt {
 
 /// Everything a module with views usually needs.
 pub mod prelude {
+    pub use crate::svg;
     pub use std::{rc::Rc, time::Duration};
 
     pub use earkeep_container::{Boundary, Factory, Lazy, Owned, Props};
@@ -153,7 +184,7 @@ pub mod prelude {
         view, view_model,
     };
     pub use earkeep_reactive::{Dict, List, Selector, Snapshot, Value};
-    pub use earkeep_scene::Image;
+    pub use earkeep_scene::{Image, Picture, Svg};
     pub use earkeep_shell::{App, Window};
     pub use earkeep_stories::Story;
     pub use earkeep_style::{Style, Theme, token};

@@ -7,7 +7,7 @@ use std::{
 
 use earkeep_framework::{
     prelude::*,
-    scene::Image,
+    scene::Picture,
     tree::{Button, EventKind, On, Tag},
     view::{el, fragment},
 };
@@ -58,7 +58,7 @@ pub trait PageViewModel {
     fn rows(&self) -> Vec<Shown>;
     fn mode(&self) -> Mode;
     fn slash(&self) -> Option<Slash>;
-    fn image(&self, src: &str) -> Option<Image>;
+    fn image(&self, src: &str) -> Option<Picture>;
     /// The page was asked to take the focus; it differs each time.
     fn wanted(&self) -> u32;
     fn tick(&self, item: Id);
@@ -75,7 +75,7 @@ pub trait PageViewModel {
 pub struct PageVm {
     model: Rc<DocModel>,
     rows: Value<Vec<Shown>>,
-    images: RefCell<HashMap<String, Option<Image>>>,
+    images: RefCell<HashMap<String, Option<Picture>>>,
     /// Where Up and Down want to be.
     goal: Cell<Option<f32>>,
 }
@@ -239,7 +239,7 @@ impl PageViewModel for PageVm {
     fn slash(&self) -> Option<Slash> {
         self.model.read(|e| e.slash().cloned()).flatten()
     }
-    fn image(&self, src: &str) -> Option<Image> {
+    fn image(&self, src: &str) -> Option<Picture> {
         let path = decoded(src);
         let read = || if is_local(&path) { self.model.files.image(&path) } else { None };
         self.images.borrow_mut().entry(src.to_owned()).or_insert_with(read).clone()
@@ -495,11 +495,11 @@ fn line(text: &TextRow, places: &Places, marked: bool) -> Template {
     };
     let done = if text.done { DONE } else { Style::NONE };
     let role = if matches!(text.kind, TextKind::Heading(_)) { Role::Heading } else { Role::Text };
-    let made = el(Tag::Text).style(vec![LINE, style, done]).role(role).reference(element);
+    let made = el(Tag::Text).style(vec![LINE, style.clone(), done]).role(role).reference(element);
     let made = made.caret(text.caret).selected(text.selected.clone());
     let made = text.pieces.iter().fold(made, |made, p| made.child(piece(p)));
-    let hint =
-        (text.hint && !marked).then(|| view! { <text style={HINT} decorative>"Write, or press / for more"</text> });
+    let hint = (text.hint && !marked)
+        .then(|| view! { <text style={[LINE, style.clone(), HINT]} decorative>"Write, or press / for more"</text> });
     fragment([made.into_template()].into_iter().chain(hint))
 }
 
@@ -619,14 +619,16 @@ const QUOTE: Style = css! {
 };
 const ALERT: Style = css! { font-size: 13px; font-weight: 600; };
 
-const LINE: Style = css! { white-space: pre-wrap; min-height: "1.6em"; };
+/// As high when it is empty as with a letter in it. So `min-height` is the padding and one line.
+const LINE: Style = css! { white-space: pre-wrap; line-height: 1.4; min-height: "1.4em"; };
 const PARAGRAPH: Style = css! { font-size: 16px; };
-const H1: Style = css! { font-size: 30px; font-weight: 700; line-height: 1.25; letter-spacing: -0.4px; };
-const H2: Style =
-    css! { padding-top: 10px; font-size: 22px; font-weight: 700; line-height: 1.3; letter-spacing: -0.2px; };
-const H3: Style = css! { padding-top: 6px; font-size: 17px; font-weight: 700; };
+const H1: Style =
+    css! { font-size: 30px; font-weight: 700; line-height: 1.25; min-height: "1.25em"; letter-spacing: -0.4px; };
+const H2: Style = css! { padding-top: 10px; font-size: 22px; font-weight: 700; line-height: 1.3; min-height: 38.6px; letter-spacing: -0.2px; };
+const H3: Style = css! { padding-top: 6px; font-size: 17px; font-weight: 700; min-height: 29.8px; };
 const CODE: Style = css! {
     padding: 12px 14px; border-radius: $radius; background: $soft; font-family: $mono; font-size: 13.5px; line-height: 1.55;
+    min-height: 44.925px;
 };
 const DONE: Style = css! { color: $text-2; };
 const HINT: Style = css! { position: absolute; left: 0; bottom: 0; color: $text-3; pointer-events: none; };

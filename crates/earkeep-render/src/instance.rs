@@ -1,5 +1,5 @@
 use bytemuck::{Pod, Zeroable};
-use earkeep_scene::{Affine, Fill, Prim, Rect, Scene, Shape};
+use earkeep_scene::{Fill, Prim, Rect, Scene, Shape};
 use earkeep_style::Color;
 
 use crate::atlas::{Atlas, Place};
@@ -49,6 +49,16 @@ const BOX: f32 = 0.0;
 const SHADOW: f32 = 1.0;
 const MASK: f32 = 2.0;
 const COLOR: f32 = 3.0;
+const DOTS: f32 = 4.0;
+
+/// In physical pixels. What is larger is drawn from a smaller bitmap: the atlas has room for so much.
+const LARGEST_GLYPH: f32 = 256.0;
+const LARGEST_ICON: f32 = 512.0;
+const LARGEST_SVG: f32 = 1024.0;
+/// Too small to see.
+const SMALLEST_GLYPH: f32 = 1.5;
+/// Where in a pixel a larger letter starts makes no difference.
+const SUBPIXEL_UNTIL: f32 = 48.0;
 
 fn four(r: Rect) -> [f32; 4] {
     [r.x, r.y, r.w, r.h]
@@ -57,10 +67,28 @@ fn pack(c: Color) -> u32 {
     u32::from_le_bytes([c.r, c.g, c.b, c.a])
 }
 
-pub fn collect(scene: &Scene, atlas: &mut Atlas) -> Vec<Instance> {
+/// What is behind everything, and how many of the first shapes that takes the place of. Clearing
+/// to a colour costs the GPU nothing, and painting the whole window with it does.
+pub fn background(scene: &Scene) -> (Color, usize) {
+    let window = Rect::new(0.0, 0.0, scene.size.0, scene.size.1);
+    let covers = |rect: Rect| rect.intersect(window) == window;
+    let mut found = (scene.background, 0);
+    for (i, prim) in scene.prims.iter().enumerate() {
+        let Shape::Quad { rect, radii, fill: Fill::Solid(color), border, .. } = &prim.shape else { break };
+        let plain = [radii, border, &prim.clip.radii].into_iter().flatten().all(|v| *v == 0.0);
+        let whole = covers(prim.transform.bounds(*rect)) && covers(prim.clip.rect);
+        if !(plain && whole && prim.transform.is_upright() && prim.opacity == 1.0 && color.a == 255) {
+            break;
+        }
+        found = (*color, i + 1);
+    }
+    found
+}
+
+pub fn collect(scene: &Scene, from: usize, atlas: &mut Atlas) -> Vec<Instance> {
     let scale = scene.scale;
     let mut out = Vec::with_capacity(scene.prims.len());
-    for prim in &scene.prims {
+    for prim in &scene.prims[from..] {
         if prim.clip.rect.is_empty() {
             continue;
         }
@@ -91,35 +119,69 @@ pub fn collect(scene: &Scene, atlas: &mut Atlas) -> Vec<Instance> {
                 out.push(it);
             }
             Shape::Glyphs(run) => {
-                // Without turning or scaling, glyphs go on whole pixels, so that they are sharp.
-                let [a, b, c, d, e, f] = prim.transform.0;
-                let straight = [a, b, c, d] == [1.0, 0.0, 0.0, 1.0];
-                let (dx, dy) = if straight { (e, f) } else { (0.0, 0.0) };
-                let prim =
-                    &Prim { transform: if straight { Affine::IDENTITY } else { prim.transform }, ..prim.clone_head() };
+                let to = Pixels::of(prim, scale);
+                let sharpest = LARGEST_GLYPH / (run.size * scale).max(0.01);
+                let (raster, ratio) = to.raster(sharpest);
+                let size = run.size * to.zoom * scale;
+                if size < SMALLEST_GLYPH {
+                    continue;
+                }
                 for glyph in &run.glyphs {
-                    let (x, y) = ((glyph.x + dx) * scale, ((glyph.y + dy) * scale).round());
-                    // A quarter of a pixel is as fine as anyone sees.
+                    let (x, y) = to.point(glyph.x, glyph.y);
+                    if !to.shows(Rect::new(x - size, y - size * 2.0, size * 4.0, size * 4.0)) {
+                        continue;
+                    }
+                    let fine = ratio == 1.0 && size <= SUBPIXEL_UNTIL;
+                    // On whole pixels, so that they are sharp. Across, a quarter of a pixel is as
+                    // fine as anyone sees.
                     let quarters = (x * 4.0).round();
-                    let (whole, part) = ((quarters / 4.0).floor(), quarters.rem_euclid(4.0) as u8);
-                    let Some(place) = atlas.glyph(run, glyph.id, scale, part) else { continue };
-                    let rect =
-                        Rect::new(whole + place.left as f32, y - place.top as f32, place.w as f32, place.h as f32);
-                    out.push(bitmap(rect, scale, &place, prim, run.color));
+                    let (x, y, part) = if fine {
+                        ((quarters / 4.0).floor(), y.round(), quarters.rem_euclid(4.0) as u8)
+                    } else {
+                        (x, y, 0)
+                    };
+                    let Some(place) = atlas.glyph(run, glyph.id, raster * scale, part) else { continue };
+                    out.push(to.bitmap(x, y, ratio, &place, run.color));
                 }
             }
             Shape::Icon { path, rect, view_box, stroke, color } => {
+                let to = Pixels::of(prim, scale);
                 let size = rect.w.min(rect.h);
-                let Some(place) = atlas.icon(path, size * scale / view_box, *stroke) else { continue };
-                let x = ((rect.x + (rect.w - size) / 2.0) * scale).round() + place.left as f32;
-                let y = ((rect.y + (rect.h - size) / 2.0) * scale).round() + place.top as f32;
-                out.push(bitmap(Rect::new(x, y, place.w as f32, place.h as f32), scale, &place, prim, *color));
+                let (raster, ratio) = to.raster(LARGEST_ICON / (size * scale).max(0.01));
+                let Some(place) = atlas.icon(path, size * raster * scale / view_box, *stroke) else { continue };
+                let (x, y) = to.point(rect.x + (rect.w - size) / 2.0, rect.y + (rect.h - size) / 2.0);
+                let (x, y) = if ratio == 1.0 { (x.round(), y.round()) } else { (x, y) };
+                // From its top down, and not up from a line as letters.
+                out.push(to.bitmap(x, y, ratio, &Place { top: -place.top, ..place }, *color));
+            }
+            Shape::Dots { rect, at, step, radius, color } => {
+                let mut it = Instance::new(*rect, prim, DOTS);
+                it.colors[0] = pack(*color);
+                it.more = [at.x, *step, *radius, at.y];
+                out.push(it);
+            }
+            Shape::Svg { svg, rect, source, radii, color } => {
+                let to = Pixels::of(prim, scale);
+                let (raster, _) = to.raster(f32::MAX);
+                let whole = |part: f32, of: f32| (part * raster * scale / of.max(0.0001)).round().max(1.0);
+                let (w, h) = (whole(rect.w, source.w), whole(rect.h, source.h));
+                let less = (LARGEST_SVG / w.max(h)).min(1.0);
+                let size = ((w * less).round().max(1.0) as u32, (h * less).round().max(1.0) as u32);
+                let Some(place) = atlas.svg(svg, size, *color) else { continue };
+                let mut it = Instance { radii: *radii, ..Instance::new(*rect, prim, COLOR) };
+                if prim.transform.is_upright() && !prim.moving {
+                    // On whole pixels, as the drawing is.
+                    let snapped = prim.transform.bounds(*rect).snap(scale);
+                    it = Instance { radii: radii.map(|r| r * to.zoom), ..Instance::new(snapped, prim, COLOR) };
+                    (it.matrix, it.place[0], it.place[1]) = ([1.0, 0.0, 0.0, 1.0], 0.0, 0.0);
+                }
+                it.source = part_of(&place, source);
+                out.push(it);
             }
             Shape::Image { image, rect, source, radii } => {
                 let Some(place) = atlas.image(image) else { continue };
                 let mut it = Instance { radii: *radii, ..Instance::new(*rect, prim, COLOR) };
-                let (w, h) = (place.w as f32, place.h as f32);
-                it.source = [place.x as f32 + source.x * w, place.y as f32 + source.y * h, source.w * w, source.h * h];
+                it.source = part_of(&place, source);
                 out.push(it);
             }
         }
@@ -127,21 +189,94 @@ pub fn collect(scene: &Scene, atlas: &mut Atlas) -> Vec<Instance> {
     out
 }
 
-fn bitmap(physical: Rect, scale: f32, place: &Place, prim: &Prim, color: Color) -> Instance {
-    let rect = Rect::new(physical.x / scale, physical.y / scale, physical.w / scale, physical.h / scale);
-    let mut it = Instance::new(rect, prim, if place.color { COLOR } else { MASK });
-    it.colors[0] = pack(color);
-    it.source = [place.x as f32, place.y as f32, place.w as f32, place.h as f32];
-    it
+fn part_of(place: &Place, source: &Rect) -> [f32; 4] {
+    let (w, h) = (place.w as f32, place.h as f32);
+    [place.x as f32 + source.x * w, place.y as f32 + source.y * h, source.w * w, source.h * h]
 }
 
-trait CloneHead {
-    fn clone_head(&self) -> Prim;
+/// How a primitive's own coordinates and the display's pixels relate.
+struct Pixels<'a> {
+    prim: &'a Prim,
+    scale: f32,
+    zoom: f32,
+    /// Bitmaps can be put on the display's pixels. What is turned cannot: its bitmaps are placed
+    /// in its own space, `zoom` times as large, and the GPU turns them.
+    upright: bool,
+    clip: Rect,
 }
-impl CloneHead for Prim {
-    /// The primitive without its shape, which may be long.
-    fn clone_head(&self) -> Prim {
-        let nothing = Shape::Shadow { rect: Rect::default(), radii: [0.0; 4], blur: 0.0, color: Color::TRANSPARENT };
-        Prim { shape: nothing, transform: self.transform, clip: self.clip, opacity: self.opacity }
+
+impl<'a> Pixels<'a> {
+    fn of(prim: &'a Prim, scale: f32) -> Self {
+        let clip = prim.clip.rect;
+        let clip = Rect::new(clip.x * scale, clip.y * scale, clip.w * scale, clip.h * scale);
+        Self { prim, scale, zoom: prim.transform.zoom(), upright: prim.transform.is_upright(), clip }
+    }
+
+    /// At which zoom to make a bitmap, `most` being the limit, and how much larger to draw it.
+    /// While the zoom changes, a few sizes serve for all, or each frame would need new bitmaps.
+    fn raster(&self, most: f32) -> (f32, f32) {
+        let zoom = self.zoom.max(0.001);
+        let wanted = if self.prim.moving { 2f32.powf((zoom.log2() * 2.0).round() / 2.0) } else { zoom };
+        let raster = wanted.min(most);
+        (raster, if raster == zoom { 1.0 } else { zoom / raster })
+    }
+
+    fn point(&self, x: f32, y: f32) -> (f32, f32) {
+        let [.., e, f] = self.prim.transform.0;
+        let (e, f) = if self.upright { (e, f) } else { (0.0, 0.0) };
+        ((x * self.zoom + e) * self.scale, (y * self.zoom + f) * self.scale)
+    }
+    fn shows(&self, pixels: Rect) -> bool {
+        !self.upright || !pixels.intersect(self.clip).is_empty()
+    }
+
+    /// A bitmap with its pen at `x`, `y`.
+    fn bitmap(&self, x: f32, y: f32, ratio: f32, place: &Place, color: Color) -> Instance {
+        let by = if self.upright { self.scale } else { self.scale * self.zoom };
+        let (left, top) = (x + place.left as f32 * ratio, y - place.top as f32 * ratio);
+        let rect = Rect::new(left / by, top / by, place.w as f32 * ratio / by, place.h as f32 * ratio / by);
+        let mut it = Instance::new(rect, self.prim, if place.color { COLOR } else { MASK });
+        if self.upright {
+            (it.matrix, it.place[0], it.place[1]) = ([1.0, 0.0, 0.0, 1.0], 0.0, 0.0);
+        }
+        it.colors[0] = pack(color);
+        it.source = [place.x as f32, place.y as f32, place.w as f32, place.h as f32];
+        it
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use earkeep_scene::{Affine, Clip};
+
+    use super::*;
+
+    fn quad(rect: Rect, radius: f32, color: Color) -> Prim {
+        let shape = Shape::Quad {
+            rect,
+            radii: [radius; 4],
+            fill: Fill::Solid(color),
+            border: [0.0; 4],
+            border_colors: [Color::TRANSPARENT; 4],
+        };
+        let clip = Clip::new(Rect::new(0.0, 0.0, 100.0, 50.0));
+        Prim { shape, transform: Affine::IDENTITY, clip, opacity: 1.0, moving: false }
+    }
+
+    #[test]
+    fn only_what_hides_the_whole_window_becomes_its_background() {
+        let window = Rect::new(0.0, 0.0, 100.0, 50.0);
+        let (red, blue) = (Color::hex(0xff0000ff), Color::hex(0x0000ffff));
+        let found = |prims: Vec<Prim>| {
+            background(&Scene { size: (100.0, 50.0), scale: 1.0, background: Color::hex(0x010203ff), prims })
+        };
+        assert_eq!(found(vec![]), (Color::hex(0x010203ff), 0));
+        assert_eq!(found(vec![quad(window, 0.0, red), quad(window, 0.0, blue)]), (blue, 2));
+        assert_eq!(found(vec![quad(window, 4.0, red)]).1, 0, "round corners show what is behind");
+        assert_eq!(found(vec![quad(Rect::new(0.0, 0.0, 99.0, 50.0), 0.0, red)]).1, 0, "a gap");
+        let half = Color { a: 128, ..red };
+        assert_eq!(found(vec![quad(window, 0.0, blue), quad(window, 0.0, half)]), (blue, 1), "seen through");
+        let faint = Prim { opacity: 0.5, ..quad(window, 0.0, red) };
+        assert_eq!(found(vec![faint]).1, 0);
     }
 }

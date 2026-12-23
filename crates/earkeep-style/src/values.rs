@@ -73,7 +73,8 @@ impl fmt::Display for Color {
 impl ToCode for Color {
     const NAME: &'static str = "Color";
     fn code(&self, out: &mut String) {
-        out.push_str(&format!("Color::hex({:#x})", self.to_u32()));
+        // Not `Color::hex(…)`: a call is no constant to the compiler where a style is used in place.
+        out.push_str(&format!("Color {{ r: {}, g: {}, b: {}, a: {} }}", self.r, self.g, self.b, self.a));
     }
 }
 
@@ -119,6 +120,9 @@ keywords! {
     FlexDirection { Row = "row", Column = "column", RowReverse = "row-reverse", ColumnReverse = "column-reverse" }
     FlexWrap { NoWrap = "nowrap", Wrap = "wrap", WrapReverse = "wrap-reverse" }
     AutoFlow { Row = "row", Column = "column", RowDense = "dense", ColumnDense = "column-dense" }
+    /// `transform` is for what moves or zooms right now: it is drawn fast, and sharp once it is
+    /// `auto` again.
+    WillChange { Auto = "auto", Transform = "transform" }
     /// For `align-items`, `justify-items`, `align-self` and `justify-self`.
     AlignItems {
         Auto = "auto", Normal = "normal", Start = "start", End = "end", FlexStart = "flex-start", FlexEnd = "flex-end",

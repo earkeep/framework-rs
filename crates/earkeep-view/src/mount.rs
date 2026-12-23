@@ -319,6 +319,10 @@ impl Root {
 
 impl Drop for Root {
     fn drop(&mut self) {
+        // A test that failed leaves its page to the end of the thread.
+        if !earkeep_reactive::is_alive() {
+            return;
+        }
         let tree = self.host.tree.clone();
         self.host.children.take().into_iter().for_each(|c| c.unmount(&tree, true));
         self.life.end();

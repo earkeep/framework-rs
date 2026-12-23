@@ -138,7 +138,13 @@ const EMPTY: Style = css! { flex: 1; padding: 40px 0; color: $text-2; text-align
 const ERROR: Style = css! { padding: 10px 14px; border: 1px solid $danger; border-radius: $radius; color: $danger; };
 const FOOT: Style = css! { color: $text-2; font-size: 13px; };
 
-stories! { title: "Components/Todo list" }
+stories! {
+    title: "Components/Todo list",
+    rows: {
+        "With todos": [with_items, many],
+        "Nothing to show": [nothing, loading, cannot_be_read],
+    },
+}
 
 fn rows(items: Vec<Rc<Todo>>) -> Story<TodoList> {
     Story::of(TodoListStub {

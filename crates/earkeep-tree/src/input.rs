@@ -188,6 +188,8 @@ impl Tree {
     pub fn wheel(&self, p: Point, delta: Point, modifiers: Modifiers) {
         self.0.state.borrow_mut().pointer.position = Some(p);
         let Some(target) = self.hit_test(p) else { return };
+        // As in browsers, these zoom: a trackpad's pinch comes as a wheel with Ctrl.
+        let zooms = modifiers.ctrl || modifiers.meta;
         if let Some((inner, p)) = self.embedded(target, p)
             && inner.wheel_scrolls(p, delta, modifiers)
         {
@@ -195,7 +197,7 @@ impl Tree {
         }
         let mut event = self.pointer_event(EventKind::Wheel, target, p, Button::Left, modifiers);
         event.delta = delta;
-        if dispatch(self, &event) {
+        if dispatch(self, &event) && !zooms {
             // Shift turns the wheel sideways.
             let delta = if modifiers.shift && delta.x == 0.0 { Point::new(delta.y, 0.0) } else { delta };
             self.scroll_from(target, delta);
@@ -332,7 +334,10 @@ impl Tree {
             s.focused
         });
         if let Some((inner, _)) = shown.and_then(|id| self.embedded(id, Point::default())) {
-            return inner.key_pressed(press);
+            // What the story does not use is for the window around it.
+            if inner.key_pressed(press.clone()) {
+                return true;
+            }
         }
         let layer = self.read(|s| s.modal());
         let target = shown.or(layer).unwrap_or_else(|| self.root());

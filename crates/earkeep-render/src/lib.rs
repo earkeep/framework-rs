@@ -8,13 +8,13 @@ mod atlas;
 mod gpu;
 mod instance;
 
-pub use gpu::{Gpu, GpuError, WindowSurface, screenshot};
+pub use gpu::{Gpu, GpuError, Offscreen, WindowSurface, screenshot};
 pub use wgpu::SurfaceTarget;
 
 use earkeep_scene::Scene;
 
 use atlas::Atlas;
-use instance::{Instance, collect};
+use instance::{Instance, background, collect};
 
 /// Holds what is kept between the frames of windows that share a [`Gpu`] and a pixel format.
 pub struct Renderer {
@@ -59,6 +59,16 @@ impl Renderer {
                     binding: 3,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
                     count: None,
                 },
             ],
@@ -114,11 +124,12 @@ impl Renderer {
 
     /// Draws `scene` over everything in `target`.
     pub fn render(&mut self, gpu: &Gpu, scene: &Scene, target: &wgpu::TextureView) {
-        let mut list = collect(scene, &mut self.atlas);
+        let (back, hidden) = background(scene);
+        let mut list = collect(scene, hidden, &mut self.atlas);
         if self.atlas.take_overflow() {
             // The atlas is full of what earlier frames needed: start it again with this one.
             self.atlas.clear();
-            list = collect(scene, &mut self.atlas);
+            list = collect(scene, hidden, &mut self.atlas);
             self.atlas.take_overflow();
         }
         self.atlas.upload(gpu);
@@ -144,11 +155,11 @@ impl Renderer {
                     resource: wgpu::BindingResource::TextureView(&self.atlas.color.view),
                 },
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+                wgpu::BindGroupEntry { binding: 4, resource: self.instances.as_entire_binding() },
             ],
         });
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
         let part = |v: u8| v as f64 / 255.0;
-        let back = scene.background;
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("earkeep"),
@@ -183,7 +194,7 @@ fn instance_buffer(gpu: &Gpu, count: usize) -> wgpu::Buffer {
     gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("earkeep instances"),
         size: (count * size_of::<Instance>()) as u64,
-        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     })
 }

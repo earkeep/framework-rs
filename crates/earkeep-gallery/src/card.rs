@@ -1,51 +1,43 @@
 use earkeep_framework::{prelude::*, view::fragment};
 
-use crate::vm::{Card, GalleryViewModel};
+use crate::{
+    stage::StageViewModel,
+    theme::token,
+    vm::{Card, GalleryViewModel},
+};
 
 /// The open comment, beside what it is about.
-#[derive(Props)]
-pub struct CommentCardProps {
-    pub x: f32,
-    pub y: f32,
-    /// The story it is in.
-    pub surface: ElementRef,
-}
-
 #[derive(Default)]
 pub struct CommentCard {
     card: ElementRef,
 }
 
-const WIDTH: f32 = 300.0;
-
 #[component]
 impl View for CommentCard {
-    type Vm = dyn GalleryViewModel;
+    type Vm = dyn StageViewModel;
 
-    fn connected(self: Rc<Self>, vm: Rc<Self::Vm>, life: Life) {
+    fn connected(self: Rc<Self>, stage: Rc<Self::Vm>, life: Life) {
         let all = life.clone();
         life.effect(move || {
-            vm.card();
-            let card = self.card.clone();
-            all.after(Duration::ZERO, move || card.scroll_into_view());
+            stage.gallery().card();
+            let (card, stage) = (self.card.clone(), stage.clone());
+            all.after(Duration::ZERO, move || {
+                if let Some(place) = card.bounds() {
+                    stage.reveal(place);
+                }
+            });
         });
     }
 
-    fn render(self: Rc<Self>, vm: Rc<Self::Vm>, props: Props<CommentCardProps>) -> Template {
+    fn render(self: Rc<Self>, stage: Rc<Self::Vm>) -> Template {
+        let vm = stage.gallery();
         view! {
-            <box style={[CARD, place(props.x(), props.y(), &props.surface())]} role="dialog" label="Comment" ref={self.card}>
+            <box style={CARD} role="dialog" label="Comment" ref={self.card} on:pointerdown={|e| e.stop()}>
                 {vm.card().map(|card| if card.editing { editor(&card, &vm) } else { reader(&card, &vm) })}
                 {vm.error().map(|e| view! { <text style={ERROR} role="alert">{e.clone()}</text> })}
             </box>
         }
     }
-}
-
-/// Below and right of the pin, but in the window.
-fn place(x: f32, y: f32, surface: &ElementRef) -> Style {
-    let (left, window) = (surface.bounds().map_or(0.0, |r| r.x), surface.window().map_or(f32::MAX, |w| w.0));
-    let x = (x + 14.0).min(window - left - WIDTH - 24.0);
-    css! { left: {x}px; top: {y + 14.0}px; width: {WIDTH}px; }
 }
 
 fn head(card: &Card) -> Template {
@@ -112,25 +104,27 @@ fn editor(card: &Card, vm: &Rc<dyn GalleryViewModel>) -> Template {
 }
 
 const CARD: Style = css! {
-    position: absolute; display: flex; flex-direction: column; gap: 8px; padding: 12px; z-index: 2;
-    background: $card; border: 1px solid $border; border-radius: 10px; box-shadow: 0 8px 28px $shadow;
+    position: absolute; left: 24px; top: -24px; width: 320px; display: flex; flex-direction: column; gap: 8px; padding: 16px;
+    background: $paper; border: 1px solid $border; border-radius: 12px; box-shadow: 0 8px 28px $shadow; cursor: default;
 };
 const FIELDS: Style = css! { display: flex; flex-direction: column; gap: 8px; };
-const NAME: Style = css! { font-size: 12px; font-weight: 600; };
-const SOURCE: Style = css! { font-size: 11px; font-family: $mono; color: $text-2; };
-const SAID: Style = css! { white-space: pre-wrap; };
-const OLD: Style = css! { color: $danger; text-decoration: line-through; };
-const NEW: Style = css! { color: $accent-strong; text-decoration: underline; };
-const HINT: Style = css! { font-size: 11px; color: $text-2; };
-const FIELD: Style = css! { width: 100%; height: 76px; };
-const COPY: Style = css! { width: 100%; height: 48px; };
+const NAME: Style = css! { font-size: 12px; font-family: $mono; color: $text-3; };
+const SOURCE: Style = css! { font-size: 11px; font-family: $mono; color: $text-3; };
+const SAID: Style = css! { font-size: 13px; white-space: pre-wrap; };
+const OLD: Style = css! { color: $text-3; text-decoration: line-through; };
+const NEW: Style = css! { background: $success-soft; };
+const HINT: Style = css! { font-size: 12px; font-weight: 600; color: $text-2; };
+const FIELD: Style =
+    css! { width: 100%; height: 76px; padding: 8px; font-size: 13px; background: $bg; border-color: $border-input; };
+const COPY: Style =
+    css! { width: 100%; height: 48px; padding: 8px; font-size: 13px; background: $bg; border-color: $border-input; };
 const ACTIONS: Style = css! { display: flex; gap: 8px; justify-content: flex-end; };
-pub const BUTTON: Style = css! {
-    display: flex; gap: 7px; align-items: center; padding: 5px 11px; border: 1px solid $border; border-radius: 7px;
-    background: $card; font-size: 13px;
-    &:hover { background: $soft; }
+const BUTTON: Style = css! {
+    padding: 4px 8px; border: 1px solid $border; border-radius: 8px; font-size: 13px; font-weight: 400; color: $text-2;
+    &:hover { background: $soft; color: $ink; }
 };
 const SAVE: Style = css! {
-    background: $accent; border-color: $accent; color: $on-accent; &:hover { background: $accent-strong; }
+    background: $accent; border-color: $accent; color: $on-accent;
+    &:hover { background: $accent-strong; color: $on-accent; }
 };
 const ERROR: Style = css! { color: $danger; font-size: 12px; };

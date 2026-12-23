@@ -1,6 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
-use earkeep_scene::{GlyphRun, Image};
+use earkeep_scene::{GlyphRun, Image, Svg};
+use earkeep_style::Color;
 use earkeep_text::{Bitmap, Rasterizer};
 
 use crate::Gpu;
@@ -38,6 +39,8 @@ pub struct Atlas {
     glyphs: HashMap<GlyphKey, Option<Place>>,
     icons: HashMap<(Arc<str>, u32, Option<u32>), Option<Place>>,
     images: HashMap<u64, Option<Place>>,
+    /// By the drawing, its size in pixels and its colour.
+    svgs: HashMap<(u64, (u32, u32), Option<[u8; 4]>), Option<Place>>,
     rasterizer: Rasterizer,
     overflow: bool,
 }
@@ -114,6 +117,7 @@ impl Atlas {
             glyphs: HashMap::new(),
             icons: HashMap::new(),
             images: HashMap::new(),
+            svgs: HashMap::new(),
             rasterizer: Rasterizer::default(),
             overflow: false,
         }
@@ -123,6 +127,7 @@ impl Atlas {
         self.glyphs.clear();
         self.icons.clear();
         self.images.clear();
+        self.svgs.clear();
         for page in [&mut self.mask, &mut self.color] {
             page.rows.clear();
             page.waiting.clear();
@@ -185,6 +190,16 @@ impl Atlas {
         place
     }
 
+    pub fn svg(&mut self, svg: &Svg, size: (u32, u32), color: Color) -> Option<Place> {
+        let key = (svg.id(), size, svg.is_tinted().then_some([color.r, color.g, color.b, color.a]));
+        if let Some(place) = self.svgs.get(&key) {
+            return *place;
+        }
+        let place = self.add(svg.with_tree(color, |tree| draw(tree, size)));
+        self.svgs.insert(key, place);
+        place
+    }
+
     pub fn image(&mut self, image: &Image) -> Option<Place> {
         if let Some(place) = self.images.get(&image.id()) {
             return *place;
@@ -193,6 +208,15 @@ impl Atlas {
         self.images.insert(image.id(), place);
         place
     }
+}
+
+fn draw(tree: &resvg::usvg::Tree, (width, height): (u32, u32)) -> Option<Bitmap> {
+    let mut pixels = resvg::tiny_skia::Pixmap::new(width, height)?;
+    let (w, h) = (tree.size().width(), tree.size().height());
+    let fill = resvg::tiny_skia::Transform::from_scale(width as f32 / w, height as f32 / h);
+    resvg::render(tree, fill, &mut pixels.as_mut());
+    // Its alpha is multiplied in already.
+    Some(Bitmap { width, height, left: 0, top: 0, color: true, data: pixels.take() })
 }
 
 /// With its alpha multiplied in, and small enough.

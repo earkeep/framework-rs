@@ -1,4 +1,6 @@
 /target
+/benchmarks/target
+/benchmarks/results/*.log
 .DS_Store
 # Comments left in the gallery
 /.gallery

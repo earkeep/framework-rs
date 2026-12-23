@@ -1,11 +1,11 @@
 use std::{ops::Range, rc::Rc};
 
-use earkeep_scene::{Affine, Clip, Image, Point, Rect};
-use earkeep_style::{Sheet, State, Str, Style};
+use earkeep_scene::{Affine, Clip, Picture, Point, Prim, Rect};
+use earkeep_style::{Color, Sheet, State, Str, Style};
 use earkeep_text::{Editor, Paragraph};
 
 use crate::{
-    Handler, Role, Tree,
+    Handler, Next, Painter, Role, Tree,
     animate::{Animation, Look},
 };
 
@@ -30,6 +30,8 @@ pub enum Tag {
     Layer,
     /// Another tree, with its own size, theme, focus and layers. For the gallery.
     Embed,
+    /// Draws itself, with an [`Attr::Draw`]. For waveforms, charts and grids.
+    Canvas,
     /// A string inside an element.
     Chars,
 }
@@ -51,7 +53,9 @@ pub enum Attr {
     AutoFocus(bool),
     /// `cmd+s`: a click from anywhere in the window. `cmd` is Ctrl where there is no Cmd key.
     Shortcut(Str),
-    Image(Option<Image>),
+    /// For an image, or for an icon instead of a path.
+    Image(Option<Picture>),
+    Draw(Option<Draw>),
     /// An icon's SVG path.
     Path(Str),
     Tree(Option<Tree>),
@@ -59,6 +63,8 @@ pub enum Attr {
     ViewBox(f32),
     /// Draws the icon's lines this wide instead of filling it.
     Stroke(f32),
+    /// Where a slider or a progress bar is.
+    Range(Option<crate::semantics::Range>),
     /// Keeps focus and the pointer inside this layer.
     Modal(bool),
     /// Not visible to screen readers.
@@ -96,10 +102,12 @@ kinds!(
     AutoFocus,
     Shortcut,
     Image,
+    Draw,
     Path,
     Tree,
     ViewBox,
     Stroke,
+    Range,
     Modal,
     Decorative,
     Caret,
@@ -107,6 +115,20 @@ kinds!(
     OnEdit,
     OnCheck
 );
+
+/// What a `canvas` draws. It is called for every frame that the canvas is seen in.
+#[derive(Clone)]
+pub struct Draw(pub(crate) Rc<dyn Fn(&mut Painter)>);
+impl Draw {
+    pub fn new(f: impl Fn(&mut Painter) + 'static) -> Self {
+        Self(Rc::new(f))
+    }
+}
+pub(crate) struct Embedded {
+    pub prims: Vec<Prim>,
+    pub background: Color,
+    pub next: Next,
+}
 
 /// Attributes most elements do not have.
 #[derive(Default)]
@@ -120,11 +142,15 @@ pub(crate) struct Attrs {
     pub focusable: Option<bool>,
     pub auto_focus: bool,
     pub shortcut: Option<Str>,
-    pub image: Option<Image>,
+    pub image: Option<Picture>,
+    pub draw: Option<Draw>,
     pub path: Str,
     pub tree: Option<Tree>,
+    /// What the embedded tree looked like last.
+    pub embedded: Option<Rc<Embedded>>,
     pub view_box: Option<f32>,
     pub stroke: Option<f32>,
+    pub range: Option<crate::semantics::Range>,
     pub modal: bool,
     pub decorative: bool,
     pub caret: Option<usize>,
@@ -155,6 +181,8 @@ pub(crate) struct Placed {
     pub clip: Clip,
     pub opacity: f32,
     pub visible: bool,
+    /// It or what it is in has `will-change: transform`.
+    pub moving: bool,
 }
 impl Default for Placed {
     fn default() -> Self {
@@ -164,6 +192,7 @@ impl Default for Placed {
             clip: Clip::new(Rect::default()),
             opacity: 1.0,
             visible: false,
+            moving: false,
         }
     }
 }

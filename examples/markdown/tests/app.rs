@@ -9,6 +9,7 @@ use earkeep_framework::{
 use earkeep_gallery::{
     Gallery, Themes,
     comments::{CommentStore, InMemory},
+    memory::{Forgetful, Memory},
 };
 use markdown::{
     editor::Mode,
@@ -17,7 +18,7 @@ use markdown::{
     theme::token,
 };
 
-container! { Outside { provides: [Themes, InMemory => dyn CommentStore] } }
+container! { Outside { provides: [Themes, InMemory => dyn CommentStore, Forgetful => dyn Memory] } }
 
 #[test]
 fn every_story_is_sound() {
@@ -28,12 +29,16 @@ fn every_story_is_sound() {
 fn every_story_is_in_the_gallery() {
     let ui = mount::<Gallery, Outside>(());
     ui.resize(1300.0, 860.0);
-    for title in ["App", "Components/Margin", "Components/Properties", "Components/Toolbar"] {
-        let all = ui.all_by_role(Role::Button);
-        let row = all.into_iter().find(|b| b.name().rsplit_once(' ').is_some_and(|(t, _)| t == title));
-        row.unwrap_or_else(|| panic!("no {title}:\n{}", ui.semantics().to_text())).click();
+    ui.advance(Duration::from_secs(1));
+    for name in ["App", "Margin", "Properties", "Toolbar"] {
+        ui.by_role(Role::Button, name).click();
         ui.advance(Duration::from_secs(1));
-        assert!(ui.has_role(Role::Heading, title) && !ui.has_text("panicked"));
+        assert!(ui.has_role(Role::Heading, name) && !ui.has_text("panicked"));
+        if let Some(folder) = std::env::var_os("SCREENSHOTS") {
+            let file = std::path::Path::new(&folder).join(format!("canvas-{}.png", name.to_lowercase()));
+            std::fs::write(file, ui.screenshot().to_png()).unwrap();
+        }
+        ui.by_role(Role::Button, "All canvases").click();
     }
     ui.close();
 }
@@ -168,6 +173,7 @@ fn pictures() {
     d.select(first.trim());
     save("selected.png", &d);
     d.ui.by_role(Role::Button, "Mode: Suggesting").click();
+    d.ui.by_role(Role::MenuItem, "Viewing").hover();
     save("modes.png", &d);
     d.press("Escape");
     d.ui.resize(620.0, 900.0);

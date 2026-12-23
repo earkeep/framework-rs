@@ -169,7 +169,7 @@ impl IntoTemplate for std::borrow::Cow<'_, str> {
 }
 impl IntoTemplate for Rc<str> {
     fn into_template(self) -> Template {
-        Template::Text(Str::Owned(self))
+        Template::Text(Str::from(&*self))
     }
 }
 macro_rules! by_display {

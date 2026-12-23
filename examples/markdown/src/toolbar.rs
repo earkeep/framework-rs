@@ -354,6 +354,8 @@ fn link_form(vm: &Rc<dyn ToolbarViewModel>) -> Template {
 }
 
 const BAR: Style = css! {
+    /* Its menus hang over the page. */
+    position: relative; z-index: 1;
     display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 0 12px; flex-shrink: 0;
     border-bottom: 1px solid $border; background: $card; font-size: 13px;
 };

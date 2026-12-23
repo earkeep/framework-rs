@@ -1,9 +1,9 @@
 use std::{ops::Range, rc::Rc};
 
 use earkeep_reactive::Value;
-use earkeep_scene::Image;
+use earkeep_scene::Picture;
 use earkeep_style::{IntoStyles, Str, Style};
-use earkeep_tree::{Attr, AttrKind, ElementRef, Event, Handler, On, Role, Tag, Tree};
+use earkeep_tree::{Attr, AttrKind, Draw, ElementRef, Event, Handler, On, Role, Tag, Tree};
 
 use crate::{Callback, IntoTemplate, Template};
 
@@ -102,13 +102,18 @@ impl El {
         autofocus(AutoFocus: bool),
         /// `cmd+s`: a click from anywhere in the window.
         shortcut(Shortcut: Str),
-        src(Image: Option<Image>),
+        /// An `Image` or an `Svg`. In an icon, an SVG's `currentColor` is the icon's colour.
+        src(Image: Option<Picture>),
+        /// What a `canvas` draws.
+        draw(Draw: Option<Draw>),
         /// An icon's SVG path.
         path(Path: Str),
         /// What an `embed` shows.
         tree(Tree: Option<Tree>),
         viewbox(ViewBox: f32),
         stroke(Stroke: f32),
+        /// Where a slider or a progress bar is, and between what.
+        range(Range: Option<earkeep_tree::Range>),
         modal(Modal: bool),
         decorative(Decorative: bool),
         /// Where the caret is in a `text`, in bytes. It shows while the focus is on what it is in.

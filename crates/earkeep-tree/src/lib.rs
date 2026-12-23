@@ -18,6 +18,7 @@ mod tree;
 
 pub use event::{Button, Event, EventKind, Handler, KeyPress, Modifiers, On};
 pub use frame::{Frame, Next};
-pub use node::{Attr, AttrKind, NodeId, Origin, Tag};
-pub use semantics::{Role, Semantics};
+pub use node::{Attr, AttrKind, Draw, NodeId, Origin, Tag};
+pub use paint::Painter;
+pub use semantics::{Range, Role, Semantics};
 pub use tree::{ElementRef, Host, Tree};

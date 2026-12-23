@@ -523,3 +523,69 @@ fn an_input_tells_of_its_change_when_it_is_left_or_confirmed() {
     p.0.focus(None);
     assert_eq!(*log.borrow(), ["a", "ab"]);
 }
+
+#[test]
+fn what_hangs_out_of_an_element_does_not_scroll_it() {
+    let p = Page::new();
+    let bar = p.el(p.0.root(), Tag::Box, "position: relative; height: 40px");
+    let menu = p.el(bar, Tag::Box, "position: absolute; top: 36px; width: 50px; height: 100px");
+    p.0.frame();
+    let before = p.0.bounds(menu);
+    p.0.scroll_into_view(menu);
+    p.0.frame();
+    assert_eq!(p.0.bounds(menu), before);
+}
+
+#[test]
+fn what_an_embedded_tree_leaves_is_for_the_one_around_it() {
+    let p = Page::new();
+    let (inner, embed) = (Tree::default(), p.0.create(Tag::Embed));
+    p.0.set(embed, Attr::Styles(vec![Style::parse("width: 200px; height: 100px").unwrap()]));
+    p.0.set(embed, Attr::Tree(Some(inner.clone())));
+    let around = p.el(p.0.root(), Tag::Box, "");
+    p.add(around, embed);
+    let (field, tall) = (inner.create(Tag::Input), inner.create(Tag::Box));
+    inner.set(tall, Attr::Styles(vec![Style::parse("height: 900px").unwrap()]));
+    let page = inner.create(Tag::Box);
+    inner.set(page, Attr::Styles(vec![Style::parse("height: 100px; overflow: auto").unwrap()]));
+    inner.set_children(page, vec![field, tall]);
+    inner.set_children(inner.root(), vec![page]);
+    let (heard, say) = log();
+    let zoom = say.clone();
+    let hears = |kind, call: Rc<dyn Fn(&Event)>| Handler { on: On::new(kind), call };
+    p.0.set_handlers(
+        around,
+        vec![
+            hears(EventKind::KeyDown, Rc::new(move |e| say(&e.key.key))),
+            hears(EventKind::Wheel, Rc::new(move |e| zoom(&format!("wheel {}", e.delta.y)))),
+        ],
+    );
+    p.0.frame();
+    p.click(10.0, 10.0);
+    assert!(inner.focused() == Some(field) && p.0.focused() == Some(embed));
+    p.key("a");
+    p.key("Escape");
+    assert_eq!((inner.value_of(field).as_deref(), &*heard.borrow().join(",")), (Some("a"), "Escape"));
+
+    // A wheel scrolls it, and a pinch, which is a wheel with Ctrl, does not.
+    let (at, by) = (Point::new(50.0, 60.0), Point::new(0.0, 30.0));
+    p.0.wheel(at, by, Modifiers { ctrl: true, ..Modifiers::NONE });
+    assert_eq!((inner.scroll_position(page).0.y, &*heard.borrow().join(",")), (0.0, "Escape,wheel 30"));
+    p.0.wheel(at, by, Modifiers::NONE);
+    assert_eq!((inner.scroll_position(page).0.y, heard.borrow().len()), (30.0, 2));
+
+    p.0.set(embed, Attr::Focusable(false));
+    assert_eq!(p.0.focused(), None);
+}
+
+#[test]
+fn corners_that_clip_are_as_large_as_the_rest() {
+    let p = Page::new();
+    let zoomed = p.el(p.0.root(), Tag::Box, "position: absolute; left: 100px; top: 100px; transform: scale(2)");
+    let round =
+        p.el(zoomed, Tag::Box, "position: absolute; width: 40px; height: 40px; border-radius: 8px; overflow: hidden");
+    p.el(round, Tag::Box, "height: 40px; background: #ff0000");
+    let scene = p.0.frame().scene;
+    let clip = scene.prims.last().unwrap().clip;
+    assert_eq!((clip.rect, clip.radii), (Rect::new(100.0, 100.0, 80.0, 80.0), [16.0; 4]));
+}

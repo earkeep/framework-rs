@@ -360,6 +360,10 @@ impl ApplicationHandler<Wake> for Running {
                     ElementState::Released => tree.pointer_released(open.pointer, button, modifiers),
                 }
             }
+            WindowEvent::PinchGesture { delta, .. } => {
+                let by = Point::new(0.0, -100.0 * (1.0 + delta as f32).max(0.1).ln());
+                tree.wheel(open.pointer, by, Modifiers { ctrl: true, ..modifiers });
+            }
             WindowEvent::MouseWheel { delta, .. } => {
                 let delta = match delta {
                     MouseScrollDelta::LineDelta(x, y) => Point::new(-x * 40.0, -y * 40.0),

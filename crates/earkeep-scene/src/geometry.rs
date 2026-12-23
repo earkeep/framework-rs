@@ -90,6 +90,16 @@ impl Affine {
         let [a, b, c, d, e, f] = self.0;
         Point::new(a * p.x + c * p.y + e, b * p.x + d * p.y + f)
     }
+    /// How many times larger it makes things.
+    pub fn zoom(&self) -> f32 {
+        let [a, b, c, d, ..] = self.0;
+        (a * d - b * c).abs().sqrt()
+    }
+    /// Whether it only moves and evenly scales, and turns and flips nothing.
+    pub fn is_upright(&self) -> bool {
+        let [a, b, c, d, ..] = self.0;
+        b == 0.0 && c == 0.0 && a > 0.0 && (a - d).abs() < a * 1e-4
+    }
     /// `None` when something is scaled to nothing.
     pub fn inverse(&self) -> Option<Affine> {
         let [a, b, c, d, e, f] = self.0;

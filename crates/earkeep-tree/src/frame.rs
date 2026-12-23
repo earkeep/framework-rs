@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use earkeep_lifecycle::clock;
 use earkeep_scene::{Affine, Clip, Point, Rect, Scene};
-use earkeep_style::{ContainerType, Overflow, PointerEvents, Visibility};
+use earkeep_style::{ContainerType, Overflow, PointerEvents, Visibility, WillChange};
 
 use crate::{
     Event, EventKind, NodeId, Tag, Tree,
@@ -135,8 +135,14 @@ impl Inner {
         let rect = exact.snap(scale);
         let look = node.look_at(now);
         let shown = parent.visible && node.taffy.display != taffy::Display::None;
-        let mut placed =
-            Placed { rect, transform: parent.transform, clip, opacity: parent.opacity * look.opacity, visible: shown };
+        let mut placed = Placed {
+            rect,
+            transform: parent.transform,
+            clip,
+            opacity: parent.opacity * look.opacity,
+            visible: shown,
+            moving: parent.moving || node.sheet.will_change == WillChange::Transform,
+        };
         if let Some(own) = look.transform(rect) {
             placed.transform = placed.transform.then_inner(&own);
         }
@@ -185,8 +191,8 @@ impl Inner {
             let corners = look.corners(rect);
             let widths = node.borders();
             let radii = std::array::from_fn(|i| (corners[i] - widths[i].max(widths[(i + 3) % 4])).max(0.0));
-            let own = Clip { rect: placed.transform.bounds(own), radii: if cut_x && cut_y { radii } else { [0.0; 4] } };
-            inside = clip.and(own);
+            let own = Clip { rect: own, radii: if cut_x && cut_y { radii } else { [0.0; 4] } };
+            inside = clip.and(own.through(&placed.transform));
         }
         node.inside = inside;
 

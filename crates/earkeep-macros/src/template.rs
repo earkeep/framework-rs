@@ -17,13 +17,14 @@ const ELEMENTS: &[(&str, &str, &[&str])] = &[
     ("textarea", "TextArea", &["disabled", "placeholder", "value", "bind", "readonly"]),
     ("checkbox", "Checkbox", &["disabled", "checked", "bind"]),
     ("image", "Image", &["src"]),
-    ("icon", "Icon", &["path", "viewbox", "stroke"]),
+    ("icon", "Icon", &["path", "viewbox", "stroke", "src"]),
+    ("canvas", "Canvas", &["draw"]),
     ("form", "Form", &[]),
     ("layer", "Layer", &["modal"]),
     ("embed", "Embed", &["tree"]),
 ];
 const EVERYWHERE: &[&str] =
-    &["style", "label", "role", "checked", "focusable", "autofocus", "shortcut", "decorative", "ref"];
+    &["style", "label", "role", "checked", "focusable", "autofocus", "shortcut", "decorative", "ref", "range"];
 const EVENTS: &[(&str, &str)] = &[
     ("click", "Click"),
     ("dblclick", "DoubleClick"),
@@ -129,7 +130,9 @@ fn element(name: &Path, attrs: &[Attr], children: &[Node]) -> Result<TokenStream
             ),
         ));
     }
-    if matches!(&*tag_name, "input" | "textarea" | "checkbox" | "image" | "icon" | "embed") && !children.is_empty() {
+    if matches!(&*tag_name, "input" | "textarea" | "checkbox" | "image" | "icon" | "embed" | "canvas")
+        && !children.is_empty()
+    {
         return Err(Error::new(name.span(), format!("`{tag_name}` has nothing inside: write `<{tag_name} … />`")));
     }
 
@@ -202,7 +205,7 @@ fn attribute(attr: &Attr, tag: &str, own: &[&str]) -> Result<TokenStream> {
     let setter = Ident::new(if name == "ref" { "reference" } else { name }, *span);
     Ok(match (&**name, value) {
         ("ref" | "bind", Value::Expr(expr)) => quote!(.#setter(::core::clone::Clone::clone(&(#expr)))),
-        ("ref" | "bind" | "style" | "src" | "tree", Value::None | Value::Text(_)) => {
+        ("ref" | "bind" | "style" | "src" | "tree" | "draw", Value::None | Value::Text(_)) => {
             return Err(Error::new(*span, format!("`{name}` takes `{{…}}`")));
         }
         ("role", Value::Text(text)) => {

@@ -7,7 +7,7 @@ use std::{
 
 use earkeep_lifecycle::clock;
 use earkeep_scene::{Point, Rect};
-use earkeep_style::{Cursor, Decl, State, Str, Style, Theme};
+use earkeep_style::{Cursor, Decl, Overflow, State, Str, Style, Theme};
 use slotmap::SlotMap;
 
 use crate::{
@@ -434,8 +434,10 @@ impl Tree {
                 AttrKind::ReadOnly => attrs.read_only = false,
                 AttrKind::AutoFocus => attrs.auto_focus = false,
                 AttrKind::Image => s.set(id, Attr::Image(None)),
-                AttrKind::Tree => attrs.tree = None,
+                AttrKind::Draw => attrs.draw = None,
+                AttrKind::Tree => (attrs.tree, attrs.embedded) = (None, None),
                 AttrKind::Path => attrs.path = "".into(),
+                AttrKind::Range => attrs.range = None,
                 AttrKind::Modal => attrs.modal = false,
                 AttrKind::Decorative => attrs.decorative = false,
                 AttrKind::Caret => s.set(id, Attr::Caret(None)),
@@ -593,6 +595,12 @@ impl Inner {
         }
     }
 
+    fn unfocus(&mut self, id: NodeId) {
+        self.focused = None;
+        self.set_state(id, State::Focus, false);
+        self.set_state(id, State::FocusVisible, false);
+    }
+
     pub fn set(&mut self, id: NodeId, attr: Attr) {
         let node = &mut self.nodes[id];
         match attr {
@@ -609,9 +617,7 @@ impl Inner {
                 node.attrs.disabled = on;
                 self.set_state(id, State::Disabled, on);
                 if on && self.focused == Some(id) {
-                    self.focused = None;
-                    self.set_state(id, State::Focus, false);
-                    self.set_state(id, State::FocusVisible, false);
+                    self.unfocus(id);
                 }
             }
             Attr::Checked(on) => {
@@ -624,7 +630,12 @@ impl Inner {
             }
             Attr::Value(_) => unreachable!("handled by `Tree::set`"),
             Attr::ReadOnly(on) => node.attrs.read_only = on,
-            Attr::Focusable(on) => node.attrs.focusable = Some(on),
+            Attr::Focusable(on) => {
+                node.attrs.focusable = Some(on);
+                if !on && self.focused == Some(id) {
+                    self.unfocus(id);
+                }
+            }
             Attr::AutoFocus(on) => {
                 // Only when it appears; later it would steal the focus.
                 if on && !node.styled {
@@ -639,10 +650,12 @@ impl Inner {
                     self.dirty_layout(id);
                 }
             }
-            Attr::Tree(tree) => node.attrs.tree = tree,
+            Attr::Draw(draw) => node.attrs.draw = draw,
+            Attr::Tree(tree) => (node.attrs.tree, node.attrs.embedded) = (tree, None),
             Attr::Path(path) => node.attrs.path = path,
             Attr::ViewBox(size) => node.attrs.view_box = Some(size),
             Attr::Stroke(width) => node.attrs.stroke = Some(width),
+            Attr::Range(range) => node.attrs.range = range,
             Attr::Modal(on) => node.attrs.modal = on,
             Attr::Decorative(on) => node.attrs.decorative = on,
             Attr::Caret(at) => {
@@ -690,7 +703,15 @@ impl Inner {
         let mut scrolled = false;
         for up in self.path(id).into_iter().skip(1) {
             let node = &mut self.nodes[up];
-            let limit = node.scroll_limit();
+            let mut limit = node.scroll_limit();
+            // As in CSS: code scrolls what is hidden, and nothing scrolls what just hangs out.
+            let stays = |o: Overflow| matches!(o, Overflow::Visible | Overflow::Clip);
+            if stays(node.sheet.overflow_x) {
+                limit.x = 0.0;
+            }
+            if stays(node.sheet.overflow_y) && node.tag != Tag::TextArea {
+                limit.y = 0.0;
+            }
             if limit == Point::default() {
                 continue;
             }

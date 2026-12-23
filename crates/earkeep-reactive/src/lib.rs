@@ -13,5 +13,5 @@ mod selector;
 
 pub use cells::{Dict, List, Snapshot, Value};
 pub use computed::{computed, live_getters, share};
-pub use runtime::{Effect, effect, flush, is_pending, on_pending, untracked};
+pub use runtime::{Effect, effect, flush, is_alive, is_pending, on_pending, untracked};
 pub use selector::Selector;

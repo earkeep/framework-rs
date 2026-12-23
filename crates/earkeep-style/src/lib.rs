@@ -19,7 +19,7 @@ pub use code::{Items, Str, ToCode};
 pub use lexer::ParseError;
 pub use parser::{Parse, Tokens, parse};
 pub use properties::{Condition, Decl, Feature, Sheet, State, Surroundings};
-pub use theme::{AnyToken, ColorToken, FamilyToken, LengthToken, Theme, token};
+pub use theme::{AnyToken, ColorToken, Derived, FamilyToken, LengthToken, Theme, token};
 pub use values::*;
 
 /// What `css!` writes out refers to these. The `token` module is left out on purpose: tokens are

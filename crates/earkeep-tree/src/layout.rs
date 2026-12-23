@@ -72,6 +72,7 @@ impl LayoutPartialTree for Inner {
                 | Tag::TextArea
                 | Tag::Checkbox
                 | Tag::Icon
+                | Tag::Canvas
                 | Tag::Image => tree.leaf(key, inputs),
                 _ => match of.taffy.display {
                     taffy::Display::Flex => compute_flexbox_layout(tree, node, inputs),
@@ -203,10 +204,10 @@ impl Inner {
             }
             Tag::Image => {
                 let Some(image) = &self.nodes[node].attrs.image else { return (sized(0.0, 0.0), None) };
-                let (w, h) = (image.width() as f32, image.height() as f32);
+                let (w, h) = image.size();
                 let size = match (known.width, known.height) {
-                    (Some(width), None) => Size { width, height: width * h / w.max(1.0) },
-                    (None, Some(height)) => Size { width: height * w / h.max(1.0), height },
+                    (Some(width), None) => Size { width, height: width * h / w.max(0.01) },
+                    (None, Some(height)) => Size { width: height * w / h.max(0.01), height },
                     _ => sized(w, h),
                 };
                 (size, None)
@@ -257,6 +258,11 @@ impl Inner {
         let mut spans = Vec::new();
         for (owner, text) in parts {
             spans.push(Span { text, style: self.text_style(owner) });
+            owners.push(owner);
+        }
+        if spans.is_empty() {
+            // The caret of an empty text is as high as that of a full one.
+            spans.push(Span { text: String::new(), style: self.text_style(owner) });
             owners.push(owner);
         }
         self.nodes[node].span_owners = owners;

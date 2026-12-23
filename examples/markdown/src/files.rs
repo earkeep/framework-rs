@@ -7,7 +7,7 @@ use std::{
     process::Command,
 };
 
-use earkeep_framework::{lifecycle::background, prelude::*, scene::Image};
+use earkeep_framework::{lifecycle::background, prelude::*, scene::Picture};
 
 use crate::md::{flush::Answer, source::normalize};
 
@@ -33,7 +33,7 @@ pub trait Files {
     /// move on while it is written.
     fn write(&self, text: &str, hash: &str) -> Result<Answer, String>;
     /// A picture that a path in the text means.
-    fn image(&self, path: &str) -> Option<Image>;
+    fn image(&self, path: &str) -> Option<Picture>;
     /// Asks for a picture and returns its path as the text should have it.
     fn pick_image(&self) -> Task<Option<String>>;
     fn open(&self, url: &str);
@@ -99,11 +99,11 @@ impl Files for Disk {
         write().map_err(|e| format!("{} cannot be written: {e}", path.display()))?;
         Ok(Answer::Written { hash: Read::of(text).hash })
     }
-    fn image(&self, path: &str) -> Option<Image> {
+    fn image(&self, path: &str) -> Option<Picture> {
         if !is_local(path) {
             return None;
         }
-        Image::from_png(&fs::read(self.path.parent()?.join(path)).ok()?).ok()
+        Picture::from_bytes(&fs::read(self.path.parent()?.join(path)).ok()?).ok()
     }
     fn pick_image(&self) -> Task<Option<String>> {
         let folder = fs::canonicalize(&self.path).ok().and_then(|p| p.parent().map(Path::to_owned));
@@ -131,7 +131,7 @@ pub struct FakeFiles {
     pub text: RefCell<String>,
     pub writes: RefCell<Vec<String>>,
     pub fails: Cell<bool>,
-    pub images: RefCell<HashMap<String, Image>>,
+    pub images: RefCell<HashMap<String, Picture>>,
     /// The pictures that were read.
     pub asked: RefCell<Vec<String>>,
     pub picks: RefCell<Option<String>>,
@@ -185,7 +185,7 @@ impl Files for FakeFiles {
         self.writes.borrow_mut().push(text.to_owned());
         Ok(Answer::Written { hash: Read::of(text).hash })
     }
-    fn image(&self, path: &str) -> Option<Image> {
+    fn image(&self, path: &str) -> Option<Picture> {
         self.asked.borrow_mut().push(path.to_owned());
         self.images.borrow().get(path).cloned()
     }

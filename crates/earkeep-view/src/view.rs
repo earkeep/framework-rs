@@ -46,6 +46,12 @@ impl<T: 'static> Callback<T> {
         }
     }
 }
+impl<T> Callback<T> {
+    /// Whether anyone listens.
+    pub fn is_set(&self) -> bool {
+        self.0.is_some()
+    }
+}
 impl<T> Default for Callback<T> {
     fn default() -> Self {
         Self(None)

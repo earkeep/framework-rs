@@ -20,6 +20,11 @@ struct Bitmap {
 
 #[derive(Debug)]
 pub struct ImageError(String);
+impl ImageError {
+    pub(crate) fn new(text: String) -> Self {
+        Self(text)
+    }
+}
 impl fmt::Display for ImageError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)

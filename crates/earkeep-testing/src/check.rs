@@ -10,7 +10,7 @@ use crate::{Ui, mount_story};
 pub enum Problem {
     /// A control without a name says nothing to a screen reader.
     NoName { role: &'static str },
-    /// Two controls that cannot be told apart by role and name are hard to use by voice.
+    /// Hard to hit with a finger or a shaking hand.
     TooSmall { name: String, width: f32, height: f32 },
     /// Text too close in colour to what is behind it.
     LowContrast { text: String, contrast: f32 },
@@ -63,7 +63,8 @@ pub fn check(ui: &Ui) -> Vec<Problem> {
                 behind = behind.mix(Color { a: 255, ..color }, color.a as f32 / 255.0 * below.opacity);
             }
         }
-        let contrast = run.color.contrast(behind);
+        let color = behind.mix(Color { a: 255, ..run.color }, run.color.a as f32 / 255.0);
+        let contrast = color.contrast(behind);
         if contrast < 3.0 {
             problems.push(Problem::LowContrast { text: run.text.clone(), contrast });
         }
@@ -81,9 +82,15 @@ pub fn check(ui: &Ui) -> Vec<Problem> {
 /// }
 /// ```
 pub fn check_all_stories(light: Theme, dark: Theme) {
+    check_stories("", light, dark);
+}
+
+/// [`check_all_stories`] for those whose title starts with `titled`, where stories in one program
+/// have themes of their own.
+pub fn check_stories(titled: &str, light: Theme, dark: Theme) {
     let mut failed = Vec::new();
     let mut count = 0;
-    for group in earkeep_stories::all() {
+    for group in earkeep_stories::all().into_iter().filter(|g| g.title.starts_with(titled)) {
         for entry in group.stories {
             count += 1;
             let name = format!("{} / {} ({}:{})", group.title, entry.label, entry.file, entry.line);

@@ -1,8 +1,9 @@
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use syn::{
-    Error, Ident, ItemFn, LitStr, Path, Result, Token,
+    Error, Ident, ItemFn, LitStr, Path, Result, Token, braced, bracketed,
     parse::{ParseStream, Parser},
+    punctuated::Punctuated,
 };
 
 fn title_of(name: &Ident) -> String {
@@ -58,19 +59,45 @@ pub fn expand(args: TokenStream, item: ItemFn) -> Result<TokenStream> {
 
 pub fn expand_group(input: TokenStream) -> Result<TokenStream> {
     let rt = quote!(::earkeep_framework::__rt::stories);
-    let title = (|input: ParseStream| {
-        let word: Ident = input.parse()?;
-        if word != "title" {
-            return Err(Error::new(word.span(), "expected `title: \"Components/Todo list\"`"));
+    let (mut title, mut rows) = (None, Vec::new());
+    (|input: ParseStream| {
+        while !input.is_empty() {
+            let word: Ident = input.parse()?;
+            input.parse::<Token![:]>()?;
+            match &*word.to_string() {
+                "title" => title = Some(input.parse::<LitStr>()?),
+                "rows" => {
+                    let inside;
+                    braced!(inside in input);
+                    while !inside.is_empty() {
+                        let label: LitStr = inside.parse()?;
+                        inside.parse::<Token![:]>()?;
+                        let names;
+                        bracketed!(names in inside);
+                        rows.push((label, Punctuated::<Ident, Token![,]>::parse_terminated(&names)?));
+                        inside.parse::<Option<Token![,]>>()?;
+                    }
+                }
+                _ => {
+                    return Err(Error::new(word.span(), "expected `title: \"…\"` or `rows: { \"Label\": [a_story] }`"));
+                }
+            }
+            input.parse::<Option<Token![,]>>()?;
         }
-        input.parse::<Token![:]>()?;
-        let title: LitStr = input.parse()?;
-        input.parse::<Option<Token![,]>>()?;
-        Ok(title)
+        Ok(())
     })
     .parse2(input)?;
+    let title = title.ok_or_else(|| Error::new(Span::call_site(), "expected `title: \"Components/Todo list\"`"))?;
+    let rows = rows.iter().map(|(label, stories)| {
+        let names = stories.iter().map(|s| s.to_string());
+        let stories = stories.iter();
+        // Uses the functions too, so that a story that was renamed is noticed.
+        quote!((#label, { #(let _ = #stories;)* &[#(#names),*] }))
+    });
     Ok(quote! {
-        #rt::inventory::submit! { #rt::Group { module: ::core::module_path!(), title: #title } }
+        #rt::inventory::submit! {
+            #rt::Group { module: ::core::module_path!(), title: #title, rows: &[#(#rows),*] }
+        }
     })
 }
 

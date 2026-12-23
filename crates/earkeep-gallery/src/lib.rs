@@ -2,23 +2,35 @@
 //!
 //! It is an app like any other, built with the framework it shows.
 
+mod camera;
 mod card;
 pub mod comments;
+mod finder;
 mod frame;
+mod grid;
+mod icons;
+pub mod memory;
 mod page;
+mod search;
+mod stage;
+mod theme;
 mod vm;
 
+pub use camera::{Camera, Sight};
 pub use page::Gallery;
-pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Themes};
+pub use stage::{StageStub, StageViewModel, StageVm};
+pub use theme::token::{dark, light};
+pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Look, Themes};
 
 use comments::{CommentStore, Folder};
 use earkeep_framework::{prelude::*, style::AnyToken};
+use memory::{Memory, PicksFile};
 
 container! {
-    /// What the gallery needs is only how the app looks.
+    /// What the gallery needs is how the app looks, and where to keep what is said and picked.
     pub GalleryContainer {
-        needs: [Themes, dyn CommentStore],
-        provides: [GalleryVm => dyn GalleryViewModel],
+        needs: [Themes, dyn CommentStore, dyn Memory],
+        provides: [GalleryVm => dyn GalleryViewModel, StageVm => dyn StageViewModel],
     }
 }
 
@@ -26,12 +38,29 @@ container! {
 struct Outside {
     themes: Rc<Themes>,
     comments: Rc<dyn CommentStore>,
+    memory: Rc<dyn Memory>,
 }
 
 /// Opens the gallery with the app's themes: `run(token::light, token::dark, token::find)`.
 pub fn run(light: fn() -> Theme, dark: fn() -> Theme, find: fn(&str) -> Option<AnyToken>) {
-    App::new(Outside { themes: Rc::new(Themes { light, dark }), comments: Rc::new(Folder::of_project()) })
-        .window(Window::titled("Gallery").size(1180.0, 800.0).min_size(480.0, 320.0))
+    run_titled("", light, dark, find);
+}
+
+/// [`run`] with only the stories whose title starts with `titled`.
+pub fn run_titled(titled: &'static str, light: fn() -> Theme, dark: fn() -> Theme, find: fn(&str) -> Option<AnyToken>) {
+    let themes = Rc::new(Themes { titled, ..Themes::of(light, dark) });
+    // The gallery around the stories is light or dark as they are.
+    let look = |system_is_dark: bool| {
+        let themes = themes.clone();
+        move || {
+            themes.system_is_dark.set(system_is_dark);
+            if themes.is_dark() { theme::token::dark() } else { theme::token::light() }
+        }
+    };
+    let (light, dark) = (look(false), look(true));
+    App::new(Outside { themes, comments: Rc::new(Folder::of_project()), memory: Rc::new(PicksFile::of_project()) })
+        .window(Window::titled("Gallery").size(1280.0, 860.0).min_size(480.0, 320.0))
+        .themes(light, dark)
         .tokens(find)
         .run::<Gallery>();
 }

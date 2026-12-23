@@ -33,7 +33,7 @@ pub(crate) fn defaults(tag: Tag) -> Vec<Style> {
             FOCUS,
         ],
         Tag::Icon => &["width: 16px; height: 16px; flex-shrink: 0"],
-        Tag::Embed => &[],
+        Tag::Embed | Tag::Canvas => &[],
         Tag::Layer => &["position: fixed; inset: 0"],
         Tag::Box | Tag::Text | Tag::Span | Tag::Image | Tag::Form | Tag::Chars => &[FOCUS],
     };

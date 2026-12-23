@@ -164,6 +164,7 @@ properties! {
     OutlineColor outline_color "outline-color": Paint = Paint::Token(token::accent);
     OutlineOffset outline_offset "outline-offset": Length = Length::ZERO;
     Transform transform "transform": Items<TransformOp> = Items::Fixed(&[]);
+    WillChange will_change "will-change": WillChange = WillChange::Auto;
     Transition transition "transition": Items<Transition> = Items::Fixed(&[]);
     Visibility visibility "visibility": Visibility = Visibility::Visible;
     ObjectFit object_fit "object-fit": ObjectFit = ObjectFit::Fill;

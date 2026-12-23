@@ -338,7 +338,7 @@ mod things {
         {
             let d = open(NOTE, mode);
             d.files.picks.replace(Some("pics/a b.png".to_owned()));
-            d.files.images.borrow_mut().insert("pics/a b.png".to_owned(), image.clone());
+            d.files.images.borrow_mut().insert("pics/a b.png".to_owned(), image.clone().into());
             d.caret_after(END);
             d.keys("\n/image\n");
             d.settle();

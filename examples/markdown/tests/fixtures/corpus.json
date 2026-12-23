@@ -3561,12 +3561,12 @@
  },
  {
   "name": "note REVIEWED_NOTE",
-  "src": "# Release note\n\nThe intro {~~is vague~>needs a tighter claim~~}{#s1}.\n\nAdd {==one concrete example==}{>>needs a source before we ship this<<}{#c1} in\nthe second paragraph.\n\nEarkeep records {--continuously--}{++always, with no start button++}{#s2}.\n\n---\ncomments:\n  c1:\n    by: Jakub\n    at: \"2026-08-03T09:40:00.000Z\"\nsuggestions:\n  s1:\n    by: Jakub\n    at: \"2026-08-03T09:41:00.000Z\"\n  s2:\n    by: AI\n    at: \"2026-08-03T09:42:00.000Z\"\n",
+  "src": "# Release note\n\nThe intro {~~is vague~>needs a tighter claim~~}{#s1}.\n\nAdd {==one concrete example==}{>>needs a source before we ship this<<}{#c1} in\nthe second paragraph.\n\nEarkeep records {--continuously--}{++always, with no start button++}{#s2}.\n\n---\ncomments:\n  c1:\n    by: Robin\n    at: \"2026-08-03T09:40:00.000Z\"\nsuggestions:\n  s1:\n    by: Robin\n    at: \"2026-08-03T09:41:00.000Z\"\n  s2:\n    by: AI\n    at: \"2026-08-03T09:42:00.000Z\"\n",
   "html": null
  },
  {
   "name": "note THREADED_NOTE",
-  "src": "# Rollout plan\n\nWe ship {==on Thursday==}{>>is that still true after the freeze?<<}{#c1}, behind\nthe existing flag.\n\nThe importer is {~~deprecated~>removed in this release~~}{#s1}.\n\n---\ncomments:\n  c1:\n    by: Jakub\n    at: \"2026-08-03T09:40:00.000Z\"\n  c2:\n    by: Claude Code\n    at: \"2026-08-03T09:52:00.000Z\"\n    re: c1\n    body: No — the freeze moved it to the following Tuesday. Updated above.\nsuggestions:\n  s1:\n    by: Claude Code\n    at: \"2026-08-03T09:52:00.000Z\"\n",
+  "src": "# Rollout plan\n\nWe ship {==on Thursday==}{>>is that still true after the freeze?<<}{#c1}, behind\nthe existing flag.\n\nThe importer is {~~deprecated~>removed in this release~~}{#s1}.\n\n---\ncomments:\n  c1:\n    by: Robin\n    at: \"2026-08-03T09:40:00.000Z\"\n  c2:\n    by: Claude Code\n    at: \"2026-08-03T09:52:00.000Z\"\n    re: c1\n    body: No — the freeze moved it to the following Tuesday. Updated above.\nsuggestions:\n  s1:\n    by: Claude Code\n    at: \"2026-08-03T09:52:00.000Z\"\n",
   "html": null
  }
 ]

@@ -5,10 +5,16 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 earkeep-style.workspace = true
 png.workspace = true
+usvg.workspace = true
 
 [lints]
 workspace = true

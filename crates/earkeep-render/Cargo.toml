@@ -5,6 +5,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 earkeep-scene.workspace = true
@@ -13,6 +18,7 @@ earkeep-text.workspace = true
 wgpu.workspace = true
 bytemuck.workspace = true
 pollster.workspace = true
+resvg.workspace = true
 
 [lints]
 workspace = true

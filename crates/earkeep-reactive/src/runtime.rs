@@ -42,6 +42,12 @@ fn with<R>(f: impl FnOnce(&mut Runtime) -> R) -> R {
     RUNTIME.with(|r| f(&mut r.borrow_mut()))
 }
 
+/// Whether this thread can still react. When it ends, its variables go away in some order, and
+/// what is dropped after them must not touch them.
+pub fn is_alive() -> bool {
+    RUNTIME.try_with(|_| ()).is_ok()
+}
+
 /// Pops the active reader even when the closure panics, so one broken view does not
 /// make every later read subscribe to it.
 struct Pop;

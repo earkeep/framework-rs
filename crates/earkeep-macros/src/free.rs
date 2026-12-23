@@ -173,6 +173,9 @@ impl Visit<'_> for Free {
             }
             return;
         }
+        if name == "css" {
+            return self.css_holes(m.tokens.clone());
+        }
         let args = Punctuated::<Expr, syn::Token![,]>::parse_terminated.parse2(m.tokens.clone());
         match args {
             Ok(args) => {
@@ -204,6 +207,18 @@ impl Visit<'_> for Free {
 impl Free {
     fn is_function(&self, ident: &Ident) -> bool {
         !self.found.contains_key(&ident.to_string())
+    }
+
+    /// The expressions in `css! { width: {w}px; &:hover { width: {wide}px; } }`.
+    fn css_holes(&mut self, tokens: TokenStream) {
+        for token in tokens {
+            let TokenTree::Group(group) = token else { continue };
+            // A block of declarations is no expression, but may have holes of its own.
+            match syn::parse2::<Expr>(group.stream()) {
+                Ok(hole) if group.delimiter() == proc_macro2::Delimiter::Brace => self.visit_expr(&hole),
+                _ => self.css_holes(group.stream()),
+            }
+        }
     }
 
     /// The names in `"{count} left"`.

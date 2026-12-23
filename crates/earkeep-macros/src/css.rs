@@ -111,12 +111,27 @@ fn parse(css: &str) -> std::result::Result<Vec<Decl>, ParseError> {
         let kind = *kinds.borrow_mut().entry(name.to_owned()).or_default();
         let name: &'static str = Box::leak(name.to_owned().into_boxed_str());
         Some(match kind {
-            0 => ColorToken { name, light: Color::BLACK, dark: Color::BLACK }.into(),
+            0 => ColorToken { name, light: Color::BLACK, dark: Color::BLACK, derived: None }.into(),
             1 => LengthToken { name, px: 0.0 }.into(),
             _ => FamilyToken { name, families: "" }.into(),
         })
     };
-    let first = earkeep_style::parse(css, &find);
+    // Mostly the parser says what it wanted instead: ask it again with that.
+    let mut first = earkeep_style::parse(css, &find);
+    while let Err(error) = &first {
+        let Some((name, want)) = error.message.strip_prefix("`$").and_then(|m| m.split_once("` is not ")) else {
+            break;
+        };
+        let kind = match want {
+            "a length" => 1,
+            "a font family" => 2,
+            _ => break,
+        };
+        if kinds.borrow_mut().insert(name.to_owned(), kind) != Some(0) {
+            break;
+        }
+        first = earkeep_style::parse(css, &find);
+    }
     let names: Vec<_> = kinds.borrow().keys().cloned().collect();
     if first.is_ok() || names.is_empty() || names.len() > 6 {
         return first;
@@ -159,7 +174,10 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         return Ok(quote!({
             #[allow(unused_imports)]
             use ::earkeep_framework::__rt::style::css::*;
-            Style::fixed(#code, ::core::option::Option::Some(#site))
+            // 180 degrees are not meant to be a constant's name.
+            #[allow(clippy::approx_constant)]
+            let decls: &'static [_] = #code;
+            Style::fixed(decls, ::core::option::Option::Some(#site))
         }));
     }
 

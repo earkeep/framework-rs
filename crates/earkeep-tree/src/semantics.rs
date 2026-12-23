@@ -10,7 +10,7 @@ macro_rules! roles {
         pub enum Role { $($role),+ }
         impl Role {
             /// By its ARIA name.
-            pub const fn parse(name: &str) -> Option<Role> {
+            pub const fn parse(name: &str) -> ::core::option::Option<Role> {
                 $(if same(name, $name) { return Some(Role::$role); })+
                 None
             }
@@ -39,14 +39,27 @@ roles! {
     Switch "switch", Radio "radio", Image "img", Form "form", Dialog "dialog", List "list", ListItem "listitem",
     Heading "heading", Link "link", Tab "tab", TabList "tablist", TabPanel "tabpanel", Status "status", Alert "alert",
     Menu "menu", MenuItem "menuitem", Navigation "navigation", Main "main", Toolbar "toolbar", Progress "progressbar",
+    Slider "slider", RadioGroup "radiogroup", ComboBox "combobox", ListBox "listbox", Option "option",
+    Tooltip "tooltip", Separator "separator",
 }
 
 impl Role {
     /// Takes its name from the text in it, and hides that text as separate elements.
     fn named_by_content(self) -> bool {
         use Role::*;
-        matches!(self, Button | Checkbox | Switch | Radio | Heading | Link | Tab | MenuItem | Text)
+        matches!(
+            self,
+            Button | Checkbox | Switch | Radio | Heading | Link | Tab | MenuItem | Text | ComboBox | Option | Tooltip
+        )
     }
+}
+
+/// Where a slider or a progress bar is, and between what.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Range {
+    pub now: f32,
+    pub min: f32,
+    pub max: f32,
 }
 
 /// An element as a screen reader finds it. Elements that mean nothing are left out, and what is
@@ -60,6 +73,8 @@ pub struct Semantics {
     pub value: Option<String>,
     pub multiline: bool,
     pub checked: Option<bool>,
+    /// Of a slider or a progress bar.
+    pub range: Option<Range>,
     pub disabled: bool,
     pub focusable: bool,
     pub focused: bool,
@@ -124,6 +139,7 @@ impl Tree {
                 value: None,
                 multiline: false,
                 checked: None,
+                range: None,
                 disabled: false,
                 focusable: false,
                 focused: false,
@@ -150,6 +166,7 @@ impl Inner {
             Tag::Icon => node.attrs.label.as_ref().map(|_| Role::Image),
             Tag::Form => Some(Role::Form),
             Tag::Layer => node.attrs.modal.then_some(Role::Dialog),
+            Tag::Canvas => node.attrs.label.as_ref().map(|_| Role::Image),
             Tag::Box | Tag::Span | Tag::Embed => node.attrs.label.as_ref().map(|_| Role::Group),
         });
         let mut children = Vec::new();
@@ -186,6 +203,7 @@ impl Inner {
             value: node.editor.as_ref().map(|e| e.text()),
             multiline: node.tag == Tag::TextArea,
             checked: checks.then(|| node.is.has(State::Checked)),
+            range: node.attrs.range,
             disabled: node.attrs.disabled,
             focusable: node.can_focus(),
             focused: self.focused == Some(id),

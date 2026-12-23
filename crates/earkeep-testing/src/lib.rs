@@ -6,7 +6,7 @@
 mod check;
 mod snapshot;
 
-pub use check::{Problem, check, check_all_stories};
+pub use check::{Problem, check, check_all_stories, check_stories};
 pub use snapshot::{assert_screenshot, assert_text};
 
 use std::{

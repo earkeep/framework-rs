@@ -1,4 +1,4 @@
-use std::{fmt, fmt::Write, ops::Deref, rc::Rc};
+use std::{fmt, fmt::Write, ops::Deref, sync::Arc};
 
 /// Writes a value as the Rust expression that makes it. `css!` uses this to turn what the
 /// parser found into constants.
@@ -8,11 +8,11 @@ pub trait ToCode {
     fn code(&self, out: &mut String);
 }
 
-/// A list that can be a constant.
+/// A list that can be a constant. Shared between threads, so that styles can be in a `static`.
 #[derive(Clone)]
 pub enum Items<T: 'static> {
     Fixed(&'static [T]),
-    Owned(Rc<[T]>),
+    Owned(Arc<[T]>),
 }
 
 impl<T> Deref for Items<T> {
@@ -62,7 +62,7 @@ impl<T: ToCode> ToCode for Items<T> {
 #[derive(Clone)]
 pub enum Str {
     Fixed(&'static str),
-    Owned(Rc<str>),
+    Owned(Arc<str>),
 }
 impl Deref for Str {
     type Target = str;

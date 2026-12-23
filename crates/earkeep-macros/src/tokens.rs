@@ -24,11 +24,69 @@ fn color(text: &LitStr) -> Result<TokenStream> {
     Ok(quote!(__style::Color { r: #r, g: #g, b: #b, a: #a }))
 }
 
+/// A name in CSS, `on-accent`, as the constant it is, `on_accent`.
+fn reference(input: ParseStream) -> Result<Ident> {
+    let first = Ident::parse_any(input)?;
+    let mut name = first.to_string();
+    while input.parse::<Option<Token![-]>>()?.is_some() {
+        name.push('_');
+        name.push_str(&if input.peek(syn::LitInt) {
+            input.parse::<syn::LitInt>()?.to_string()
+        } else {
+            Ident::parse_any(input)?.to_string()
+        });
+    }
+    Ok(Ident::new(&name, first.span()))
+}
+
+/// `mix(a, b 8%)`, `fade(a, 40%)` or `same(a)`. `8% 12%` is 8% in the light and 12% in the dark.
+fn derived(word: &Ident, body: ParseStream) -> Result<TokenStream> {
+    let expected = "expected `\"#rrggbb\"`, `light_dark(\"…\", \"…\")`, `same(a)`, `fade(a, 40%)` or `mix(a, b 8%)`";
+    if !["mix", "fade", "same"].contains(&&*word.to_string()) {
+        return Err(Error::new(word.span(), expected));
+    }
+    let inside;
+    parenthesized!(inside in body);
+    let a = reference(&inside)?;
+    if word == "same" {
+        return Ok(quote!(__style::Derived::Same(#a)));
+    }
+    inside.parse::<Token![,]>()?;
+    let b = if word == "mix" { Some(reference(&inside)?) } else { None };
+    let part = |inside: ParseStream| {
+        let part: syn::Lit = inside.parse()?;
+        inside.parse::<Token![%]>()?;
+        Ok(match &part {
+            syn::Lit::Int(v) => v.base10_parse::<f32>()?,
+            syn::Lit::Float(v) => v.base10_parse::<f32>()?,
+            _ => return Err(Error::new(part.span(), "expected a percentage")),
+        } / 100.0)
+    };
+    let light = part(&inside)?;
+    // A second one is for the dark.
+    let dark = if inside.is_empty() { light } else { part(&inside)? };
+    Ok(match b {
+        Some(b) => quote!(__style::Derived::Mix(#a, #b, [#light, #dark])),
+        None => quote!(__style::Derived::Fade(#a, [#light, #dark])),
+    })
+}
+
 pub fn expand(input: TokenStream) -> Result<TokenStream> {
     (|input: ParseStream| {
         let docs = input.call(syn::Attribute::parse_outer)?;
         let vis: Visibility = input.parse()?;
         let name: Ident = input.parse()?;
+        // `pub token: other_crate::token { … }` starts from the tokens of another module.
+        let base: Option<syn::Path> = match input.parse::<Option<Token![:]>>()? {
+            Some(_) => Some(syn::Path::parse_mod_style(input)?),
+            None => None,
+        };
+        let base = base.map_or_else(|| quote!(__style::token), |path| quote!(#path));
+        let start = |which: &str| {
+            let which = Ident::new(which, Span::call_site());
+            quote!(__base::#which())
+        };
+        let (start_light, start_dark) = (start("light"), start("dark"));
         let body;
         braced!(body in input);
         let (mut consts, mut finds, mut light, mut dark, mut both) = (vec![], vec![], vec![], vec![], vec![]);
@@ -57,10 +115,19 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                     } else {
                         let word: Ident = body.parse()?;
                         if word != "light_dark" {
-                            return Err(Error::new(
-                                word.span(),
-                                "expected `\"#rrggbb\"` or `light_dark(\"…\", \"…\")`",
-                            ));
+                            let from = derived(&word, &body)?;
+                            both.push(quote!(.with_derived(#ident, #from)));
+                            consts.push(quote! {
+                                #(#docs)* pub const #ident: __style::ColorToken = __style::ColorToken {
+                                    name: #css, light: __style::Color::TRANSPARENT, dark: __style::Color::TRANSPARENT,
+                                    derived: ::core::option::Option::Some(&#from)
+                                };
+                            });
+                            finds.push(quote!(#css => Some(__style::AnyToken::from(#ident)),));
+                            if !body.is_empty() {
+                                body.parse::<Token![,]>()?;
+                            }
+                            continue;
                         }
                         let pair;
                         parenthesized!(pair in body);
@@ -70,7 +137,7 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                     };
                     light.push(quote!(.with_color(#ident, #ident.light)));
                     dark.push(quote!(.with_color(#ident, #ident.dark)));
-                    (quote!(ColorToken), quote!(light: #a, dark: #b))
+                    (quote!(ColorToken), quote!(light: #a, dark: #b, derived: ::core::option::Option::None))
                 }
                 "length" => {
                     let literal: syn::Lit = body.parse()?;
@@ -103,17 +170,20 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
             #[allow(non_upper_case_globals, dead_code)]
             #vis mod #name {
                 use ::earkeep_framework::__rt::style as __style;
-                pub use __style::token::*;
+                #[allow(unused_imports)]
+                use #base as __base;
+                #[allow(unused_imports)]
+                pub use #base::*;
                 #(#consts)*
                 /// A token by its CSS name.
                 pub fn find(name: &str) -> Option<__style::AnyToken> {
-                    match name { #(#finds)* _ => __style::token::find(name) }
+                    match name { #(#finds)* _ => __base::find(name) }
                 }
                 pub fn light() -> __style::Theme {
-                    __style::Theme::light() #(#light)* #(#both)*
+                    #start_light #(#light)* #(#both)*
                 }
                 pub fn dark() -> __style::Theme {
-                    __style::Theme::dark() #(#dark)* #(#both)*
+                    #start_dark #(#dark)* #(#both)*
                 }
             }
         })
