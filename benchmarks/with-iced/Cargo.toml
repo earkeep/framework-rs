@@ -1,0 +1,22 @@
+# A workspace of its own: some of these frameworks pin versions that others cannot use.
+[workspace]
+
+[package]
+name = "with-iced"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+common = { path = "../common" }
+wgpu = "27"
+iced_wgpu = "0.14"
+iced_widget = { version = "0.14", features = ["wgpu"] }
+iced_runtime = "0.14"
+iced_core = "0.14"
+pollster = "0.4"
+
+[profile.release]
+debug = false
+strip = "none"

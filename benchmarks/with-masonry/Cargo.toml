@@ -1,0 +1,20 @@
+# A workspace of its own: some of these frameworks pin versions that others cannot use.
+[workspace]
+
+[package]
+name = "with-masonry"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+common = { path = "../common" }
+wgpu = "30"
+masonry = "0.5"
+imaging_vello = "0.0.3"
+pollster = "0.4"
+
+[profile.release]
+debug = false
+strip = "none"

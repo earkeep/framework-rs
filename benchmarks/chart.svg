@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 776" font-family="system-ui, sans-serif" font-size="12">
+<style>.ink{fill:#191919}.soft{fill:#666}.back{fill:#fff}.cpu{fill:#257de0}.gpu{fill:#f47230}@media (prefers-color-scheme:dark){.ink{fill:#efefef}.soft{fill:#9c9c9c}.back{fill:#191919}.cpu{fill:#338ced}.gpu{fill:#e76624}}</style>
+<rect class="back" width="760" height="776" rx="8"/>
+<rect class="cpu" x="16" y="16" width="10" height="10" rx="2"/><text class="soft" x="32" y="25">CPU</text>
+<rect class="gpu" x="76" y="16" width="10" height="10" rx="2"/><text class="soft" x="92" y="25">then until the GPU has finished, in ms (each panel has its own scale)</text>
+<text class="ink" x="16" y="62" font-weight="600" font-size="13">One label of 400 changes</text>
+<text class="ink" x="76" y="89" text-anchor="end" font-weight="600">earkeep</text><rect class="cpu" x="84" y="78" width="40.4" height="14"/><path class="gpu" d="M126.4 78H232.7q3 0 3 3v8q0 3-3 3H126.4z"/><text class="soft" x="241.7" y="89">1.12</text>
+<text class="ink" x="76" y="111" text-anchor="end">gpui</text><rect class="cpu" x="84" y="100" width="97.8" height="14"/><path class="gpu" d="M183.8 100H246.8q3 0 3 3v8q0 3-3 3H183.8z"/><text class="soft" x="255.8" y="111">1.23</text>
+<text class="ink" x="76" y="133" text-anchor="end">egui</text><rect class="cpu" x="84" y="122" width="77.8" height="14"/><path class="gpu" d="M163.8 122H256.1q3 0 3 3v8q0 3-3 3H163.8z"/><text class="soft" x="265.1" y="133">1.30</text>
+<text class="ink" x="76" y="155" text-anchor="end">masonry</text><rect class="cpu" x="84" y="144" width="105.8" height="14"/><path class="gpu" d="M191.8 144H367.0q3 0 3 3v8q0 3-3 3H191.8z"/><text class="soft" x="376.0" y="155">2.12</text>
+<text class="ink" x="76" y="177" text-anchor="end">iced</text><rect class="cpu" x="84" y="166" width="53.5" height="14"/><path class="gpu" d="M139.5 166H541.6q3 0 3 3v8q0 3-3 3H139.5z"/><text class="soft" x="550.6" y="177">3.41</text>
+<text class="ink" x="76" y="199" text-anchor="end">slint</text><rect class="cpu" x="84" y="188" width="360.0" height="14"/><path class="gpu" d="M446.0 188H677.0q3 0 3 3v8q0 3-3 3H446.0z"/><text class="soft" x="686.0" y="199">4.41</text>
+<text class="ink" x="16" y="242" font-weight="600" font-size="13">All 400 labels change</text>
+<text class="ink" x="76" y="269" text-anchor="end">egui</text><rect class="cpu" x="84" y="258" width="111.0" height="14"/><path class="gpu" d="M197.0 258H268.5q3 0 3 3v8q0 3-3 3H197.0z"/><text class="soft" x="277.5" y="269">1.87</text>
+<text class="ink" x="76" y="291" text-anchor="end" font-weight="600">earkeep</text><rect class="cpu" x="84" y="280" width="154.2" height="14"/><path class="gpu" d="M240.2 280H343.3q3 0 3 3v8q0 3-3 3H240.2z"/><text class="soft" x="352.3" y="291">2.61</text>
+<text class="ink" x="76" y="313" text-anchor="end">gpui</text><rect class="cpu" x="84" y="302" width="220.8" height="14"/><path class="gpu" d="M306.8 302H458.1q3 0 3 3v8q0 3-3 3H306.8z"/><text class="soft" x="467.1" y="313">3.76</text>
+<text class="ink" x="76" y="335" text-anchor="end">iced</text><rect class="cpu" x="84" y="324" width="141.5" height="14"/><path class="gpu" d="M227.5 324H516.2q3 0 3 3v8q0 3-3 3H227.5z"/><text class="soft" x="525.2" y="335">4.34</text>
+<text class="ink" x="76" y="357" text-anchor="end">slint</text><rect class="cpu" x="84" y="346" width="397.2" height="14"/><path class="gpu" d="M483.2 346H651.7q3 0 3 3v8q0 3-3 3H483.2z"/><text class="soft" x="660.7" y="357">5.69</text>
+<text class="ink" x="76" y="379" text-anchor="end">masonry</text><rect class="cpu" x="84" y="368" width="425.2" height="14"/><path class="gpu" d="M511.2 368H677.0q3 0 3 3v8q0 3-3 3H511.2z"/><text class="soft" x="686.0" y="379">5.94</text>
+<text class="ink" x="16" y="422" font-weight="600" font-size="13">The window gets another width</text>
+<text class="ink" x="76" y="449" text-anchor="end">gpui</text><rect class="cpu" x="84" y="438" width="75.7" height="14"/><path class="gpu" d="M161.7 438H225.2q3 0 3 3v8q0 3-3 3H161.7z"/><text class="soft" x="234.2" y="449">1.79</text>
+<text class="ink" x="76" y="471" text-anchor="end" font-weight="600">earkeep</text><rect class="cpu" x="84" y="460" width="82.3" height="14"/><path class="gpu" d="M168.3 460H247.5q3 0 3 3v8q0 3-3 3H168.3z"/><text class="soft" x="256.5" y="471">2.06</text>
+<text class="ink" x="76" y="493" text-anchor="end">masonry</text><rect class="cpu" x="84" y="482" width="79.3" height="14"/><path class="gpu" d="M165.3 482H297.5q3 0 3 3v8q0 3-3 3H165.3z"/><text class="soft" x="306.5" y="493">2.69</text>
+<text class="ink" x="76" y="515" text-anchor="end">iced</text><rect class="cpu" x="84" y="504" width="37.9" height="14"/><path class="gpu" d="M123.9 504H363.3q3 0 3 3v8q0 3-3 3H123.9z"/><text class="soft" x="372.3" y="515">3.50</text>
+<text class="ink" x="76" y="537" text-anchor="end">egui</text><rect class="cpu" x="84" y="526" width="172.0" height="14"/><path class="gpu" d="M258.0 526H554.3q3 0 3 3v8q0 3-3 3H258.0z"/><text class="soft" x="563.3" y="537">5.87</text>
+<text class="ink" x="76" y="559" text-anchor="end">slint</text><rect class="cpu" x="84" y="548" width="280.0" height="14"/><path class="gpu" d="M366.0 548H677.0q3 0 3 3v8q0 3-3 3H366.0z"/><text class="soft" x="686.0" y="559">7.39</text>
+<text class="ink" x="16" y="602" font-weight="600" font-size="13">A list of 1000 rows scrolls</text>
+<text class="ink" x="76" y="629" text-anchor="end">egui</text><rect class="cpu" x="84" y="618" width="3.9" height="14"/><path class="gpu" d="M89.9 618H105.2q3 0 3 3v8q0 3-3 3H89.9z"/><text class="soft" x="114.2" y="629">0.56</text>
+<text class="ink" x="76" y="651" text-anchor="end">slint</text><rect class="cpu" x="84" y="640" width="15.2" height="14"/><path class="gpu" d="M101.2 640H116.3q3 0 3 3v8q0 3-3 3H101.2z"/><text class="soft" x="125.3" y="651">0.81</text>
+<text class="ink" x="76" y="673" text-anchor="end">gpui</text><rect class="cpu" x="84" y="662" width="9.9" height="14"/><path class="gpu" d="M95.9 662H120.6q3 0 3 3v8q0 3-3 3H95.9z"/><text class="soft" x="129.6" y="673">0.91</text>
+<text class="ink" x="76" y="695" text-anchor="end" font-weight="600">earkeep</text><rect class="cpu" x="84" y="684" width="18.5" height="14"/><path class="gpu" d="M104.5 684H141.4q3 0 3 3v8q0 3-3 3H104.5z"/><text class="soft" x="150.4" y="695">1.39</text>
+<text class="ink" x="76" y="717" text-anchor="end">iced</text><rect class="cpu" x="84" y="706" width="30.0" height="14"/><path class="gpu" d="M116.0 706H176.3q3 0 3 3v8q0 3-3 3H116.0z"/><text class="soft" x="185.3" y="717">2.20</text>
+<text class="ink" x="76" y="739" text-anchor="end">masonry</text><rect class="cpu" x="84" y="728" width="439.0" height="14"/><path class="gpu" d="M525.0 728H677.0q3 0 3 3v8q0 3-3 3H525.0z"/><text class="soft" x="686.0" y="739">13.7</text>
+</svg>

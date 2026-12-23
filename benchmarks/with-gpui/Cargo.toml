@@ -1,0 +1,20 @@
+# A workspace of its own: some of these frameworks pin versions that others cannot use.
+[workspace]
+
+[package]
+name = "with-gpui"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+common = { path = "../common" }
+gpui = { version = "0.3", features = ["test-support", "bench-support"] }
+anyhow = "1"
+image = { version = "0.25", default-features = false }
+gpui_platform = { version = "0.3", features = ["font-kit", "runtime_shaders", "bench-support"] }
+
+[profile.release]
+debug = false
+strip = "none"
