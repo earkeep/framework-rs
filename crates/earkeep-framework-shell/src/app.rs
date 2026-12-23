@@ -22,7 +22,7 @@ use winit::{
 };
 
 use crate::{
-    access, keys,
+    access, keys, line,
     live::LiveStyles,
     pilot, restart,
     titlebar::{self, Control, Shown, Titlebar},
@@ -113,8 +113,8 @@ impl<B: Boundary> App<B> {
         let left = restart::Place::left();
         let mut events = EventLoop::<Wake>::with_user_event();
         #[cfg(target_os = "macos")]
-        if pilot::is_wanted() || left.is_some_and(|l| !l.has_focus) {
-            // An agent's app stays behind what the user is doing.
+        if line::is_launched() || left.is_some_and(|l| !l.has_focus) {
+            // An app that an agent starts stays behind what the user is doing.
             winit::platform::macos::EventLoopBuilderExtMacOS::with_activate_ignoring_other_apps(&mut events, false);
         }
         let events = events.build().expect("this system can show windows");
@@ -264,7 +264,7 @@ impl Running {
             .with_inner_size(size(self.window.size))
             // Accessibility has to be there before anyone sees the window.
             .with_visible(false)
-            .with_active(!pilot::is_wanted());
+            .with_active(!line::is_launched());
         if let Some(left) = self.left {
             attributes =
                 attributes.with_active(left.has_focus).with_maximized(left.is_maximized).with_inner_size(left.size);
@@ -334,7 +334,7 @@ impl Running {
         // Both only fail when the event loop has ended.
         let (ask, end) = (self.proxy.clone(), self.proxy.clone());
         let ask = move |request| ask.send_event(Wake::Pilot(request)).is_ok();
-        pilot::start(ask, move || drop(end.send_event(Wake::Close)));
+        line::start(ask, move || drop(end.send_event(Wake::Close)));
         Ok(open)
     }
 

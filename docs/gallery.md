@@ -37,13 +37,15 @@ A gallery that runs from `cargo run` in a debug build follows its source.
 - If the source does not compile, the message is shown in the corner, and the last build goes on.
 - An open comment is not lost: the new build waits until you close it.
 
-`GALLERY_RELOAD=off` turns the builds off. They are also off on Windows, where a running program cannot be replaced, and when an agent runs the gallery through the MCP server.
+`GALLERY_RELOAD=off` turns the builds off. They are also off on Windows, where a running program cannot be replaced, and when an agent has started the gallery with `launch` of the MCP server.
 
 ## Comments
 
 Press `c` or the Comment button, then click any element of a story and write what should change. For a piece of text you can also propose another one. Cmd+Enter saves, Escape cancels.
 
 Each comment is a file in `.gallery/annotations` that names the story, the view, and the file and line of the element, for whoever makes the change: a person or a coding agent ("resolve the comments in `.gallery/annotations`"). Deleting the file resolves the comment, and its pin goes. The folder is not in git; `GALLERY_COMMENTS` moves it.
+
+An agent with [`earkeep-framework-mcp`](../crates/earkeep-framework-mcp) gets each comment as an event as soon as you save it, if its client can subscribe to events. The gallery needs nothing for it.
 
 ## UI kits
 

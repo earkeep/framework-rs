@@ -1,6 +1,6 @@
 [package]
 name = "earkeep-framework-mcp"
-description = "An MCP server with which an agent starts an app made with earkeep-framework, sees it and uses it"
+description = "An MCP server with which an agent uses the running debug builds of apps made with earkeep-framework, and hears of comments in their gallery"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,9 @@ homepage.workspace = true
 
 [dependencies]
 serde_json.workspace = true
+
+[dev-dependencies]
+earkeep-framework-shell.workspace = true
 
 [lints]
 workspace = true

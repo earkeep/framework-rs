@@ -1,14 +1,6 @@
-//! Lets an agent use the app, through `earkeep-framework-mcp`.
-//!
-//! Only in debug builds, and only when the app was started by it: the app then connects to the
-//! address in `EARKEEP_PILOT`. It opens no port itself. Requests and answers are lines of JSON.
+//! What an agent can do in the app. How its requests get here is in [`line`](crate::line).
 
-use std::{
-    io::{BufRead, BufReader, Write},
-    net::{SocketAddr, TcpStream},
-    sync::mpsc::{Sender, channel},
-    time::{Duration, Instant},
-};
+use std::sync::mpsc::Sender;
 
 use earkeep_framework_scene::{Image, Point, Rect};
 use earkeep_framework_tree::{Button, KeyPress, Modifiers, NodeId, Semantics, Tree};
@@ -21,60 +13,6 @@ pub struct Request {
     pub reply: Sender<Answer>,
 }
 pub type Answer = Result<Value, String>;
-
-const ADDRESS: &str = "EARKEEP_PILOT";
-/// Longer than between two clicks that count as one double click.
-const APART: Duration = Duration::from_millis(450);
-
-pub fn is_wanted() -> bool {
-    cfg!(debug_assertions) && std::env::var_os(ADDRESS).is_some()
-}
-
-/// Connects, if someone waits for it. `ended` is called when they are gone.
-pub fn start(send: impl Fn(Request) -> bool + Send + 'static, ended: impl FnOnce() + Send + 'static) {
-    if !is_wanted() {
-        return;
-    }
-    std::thread::spawn(move || {
-        if let Err(error) = serve(&send) {
-            eprintln!("{ADDRESS}: {error}");
-        }
-        ended();
-    });
-}
-
-fn serve(send: &dyn Fn(Request) -> bool) -> std::io::Result<()> {
-    let wanted = std::env::var(ADDRESS).unwrap_or_default();
-    let (address, token) = wanted.split_once(' ').unwrap_or_default();
-    let address = address.parse::<SocketAddr>().map_err(std::io::Error::other)?;
-    if !address.ip().is_loopback() {
-        return Err(std::io::Error::other("only from this computer"));
-    }
-    let mut stream = TcpStream::connect(address)?;
-    writeln!(stream, "{token}")?;
-    let mut last_click = None::<Instant>;
-    for line in BufReader::new(stream.try_clone()?).lines() {
-        let body: Value = serde_json::from_str(&line?)?;
-        let clicks = matches!(body["do"].as_str(), Some("click" | "drag"));
-        if let Some(last) = last_click.filter(|_| clicks) {
-            std::thread::sleep(APART.saturating_sub(last.elapsed()));
-        }
-        let (reply, answer) = channel();
-        if !send(Request { body, reply }) {
-            break;
-        }
-        let Ok(answer) = answer.recv() else { break };
-        if clicks {
-            last_click = Some(Instant::now());
-        }
-        let answer = match answer {
-            Ok(value) => json!({ "ok": value }),
-            Err(error) => json!({ "error": error }),
-        };
-        writeln!(stream, "{answer}")?;
-    }
-    Ok(())
-}
 
 /// `e12`, or `e12v3` for the third element in the same place in memory. An element keeps it for
 /// as long as it exists, and no other element ever gets it.

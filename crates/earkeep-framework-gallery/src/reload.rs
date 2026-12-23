@@ -16,7 +16,7 @@ use std::{
 
 use earkeep_framework::{
     prelude::*,
-    shell::{live::without_live_styles, pilot, restart},
+    shell::{line, live::without_live_styles, restart},
 };
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -45,11 +45,11 @@ impl Reload {
     }
 }
 impl Reload {
-    /// Follows the source of this program. Off in release builds, for an agent (who starts what it has built), where a
+    /// Follows the source of this program. Off in release builds, when an agent has started it (who does so again after a change), where a
     /// program cannot take the place of another, and with `GALLERY_RELOAD=off`.
     pub fn of_this_program() -> Self {
         let is_off = std::env::var("GALLERY_RELOAD").is_ok_and(|v| v == "off");
-        if !cfg!(debug_assertions) || !restart::CAN || pilot::is_wanted() || is_off {
+        if !cfg!(debug_assertions) || !restart::CAN || line::is_launched() || is_off {
             return Self::new();
         }
         let list = |program: &PathBuf| program.with_extension("d").is_file();

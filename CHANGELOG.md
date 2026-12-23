@@ -17,5 +17,5 @@ The first version.
 - UI kits: `earkeep-framework-apple`, `earkeep-framework-material`, `earkeep-framework-fluent`, and `earkeep-framework-kit` to make others.
 - `earkeep-framework-native`: the components of the kits under one name, with the look of the platform, and `floating()` for a sidebar or toolbar of glass on macOS. The example apps use it.
 - Windows without a title bar: `env(titlebar-…)`, `app-region: drag`, buttons drawn on Windows and Linux.
-- `earkeep-framework-mcp`, an MCP server with which an agent starts an app, sees it and uses it.
+- `earkeep-framework-mcp`, an MCP server with which an agent uses the debug builds that run, however they were started, and gets comments in the gallery as events.
 - Examples: todos, a markdown editor, a disk map, the kits side by side.

@@ -5,6 +5,8 @@ mod app;
 mod icon;
 mod keys;
 #[doc(hidden)]
+pub mod line;
+#[doc(hidden)]
 pub mod live;
 #[doc(hidden)]
 pub mod pilot;

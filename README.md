@@ -69,7 +69,7 @@ The guide is part of the crate's documentation (`cargo doc --open -p earkeep-fra
 
 ## For agents
 
-[`earkeep-framework-mcp`](crates/earkeep-framework-mcp) lets a coding agent start a debug build, read the page, click, type and take screenshots, over MCP. Nothing has to be added to the app.
+[`earkeep-framework-mcp`](crates/earkeep-framework-mcp) lets a coding agent read the page of a running debug build, click, type and take screenshots, over MCP, and sends it the comments you leave in the gallery. Nothing has to be added to the app, and it can be started in any way.
 
 ## UI kits
 

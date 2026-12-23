@@ -26,7 +26,7 @@ pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Kit, Look, Themes};
 use std::sync::OnceLock;
 
 use comments::{CommentStore, Folder};
-use earkeep_framework::{prelude::*, style::AnyToken};
+use earkeep_framework::{prelude::*, shell, style::AnyToken};
 use memory::{Memory, PicksFile};
 use reload::Reload;
 
@@ -79,9 +79,14 @@ fn open(themes: Themes, find: fn(&str) -> Option<AnyToken>) {
         }
     };
     let (light, dark) = (look(false), look(true));
+    let comments = Folder::of_project();
+    // An agent that this gallery joins hears of new comments there.
+    if let Ok(path) = std::path::absolute(comments.path()) {
+        shell::line::tell("comments", path.to_string_lossy().into_owned());
+    }
     let outside = Outside {
         themes,
-        comments: Rc::new(Folder::of_project()),
+        comments: Rc::new(comments),
         memory: Rc::new(PicksFile::of_project()),
         reload: Rc::new(Reload::of_this_program()),
     };

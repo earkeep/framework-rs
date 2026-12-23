@@ -71,4 +71,4 @@ assert!(ui.has_text("2 so far"));
 
 ## An agent in the real window
 
-`earkeep-framework-mcp` is an MCP server that starts a debug build, reads its page as an outline, clicks, types and takes pictures. The app needs nothing for it. See its [README](https://github.com/earkeep/framework-rs/tree/main/crates/earkeep-framework-mcp).
+`earkeep-framework-mcp` is an MCP server that reads the page of a running debug build as an outline, clicks, types and takes pictures. It also tells the agent of comments in the gallery. Debug builds join it by themselves, however they were started. See its [README](https://github.com/earkeep/framework-rs/tree/main/crates/earkeep-framework-mcp).

@@ -851,6 +851,7 @@ dependencies = [
 name = "earkeep-framework-mcp"
 version = "0.1.0"
 dependencies = [
+ "earkeep-framework-shell",
  "serde_json",
 ]
 

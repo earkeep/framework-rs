@@ -7,7 +7,10 @@ use std::{
 
 use serde_json::{Map, Value, json};
 
-use crate::app::{App, Running};
+use crate::{
+    app::{App, Apps, Log, Running, lock},
+    events,
+};
 
 /// What a parameter is: a JSON type, and what to say about it.
 type Param = (&'static str, &'static str, &'static str);
@@ -17,11 +20,26 @@ const REF: Param =
 const X: Param = ("x", "number", "Instead of `ref`: from the left edge of the window, as in a screenshot.");
 const Y: Param = ("y", "number", "With `x`: from the top edge.");
 
+/// Every tool that uses an app takes it.
+const APP: Param = (
+    "app",
+    "string",
+    "Which one, by its name or number in `apps`. Otherwise the one used last, or the only one there is.",
+);
+
 const TOOLS: &[(&str, &str, &[Param], &[&str])] = &[
     (
+        "apps",
+        "The debug builds of this project that run now, whoever started them, and where the comments of a gallery are. \
+        They join within a second or two of their start.",
+        &[],
+        &[],
+    ),
+    (
         "launch",
-        "Builds an app with cargo and starts it; returns when its window is open, with the page. One that runs \
-        already is closed first, so this is also how to see changed code. Compile errors come back as the error.",
+        "Builds an app with cargo and starts it; returns when its window is open, with the page. The one launched \
+        before is closed first, so this is also how to see changed code. Compile errors come back as the error. An \
+        app that someone else has started needs no launch: see `apps`.",
         &[
             ("package", "string", "`cargo run -p`: the package in the workspace."),
             ("bin", "string", "`cargo run --bin`, if the package has several."),
@@ -118,9 +136,12 @@ const TOOLS: &[(&str, &str, &[Param], &[&str])] = &[
         &[("dark", "boolean", "Dark or light.")],
         &["dark"],
     ),
-    ("logs", "What the app wrote to its output since this was last asked.", &[], &[]),
-    ("close", "Closes the app.", &[], &[]),
+    ("logs", "What the launched app wrote to its output since this was last asked.", &[], &[]),
+    ("close", "Closes the launched app. Those that others started are theirs to close.", &[], &[]),
 ];
+
+/// They are not about one of the running apps.
+const ALONE: [&str; 4] = ["apps", "launch", "logs", "close"];
 
 pub fn list() -> Value {
     let tool = |(name, about, params, required): &(&str, &str, &[Param], &[&str])| {
@@ -131,8 +152,9 @@ pub fn list() -> Value {
             };
             (name.to_string(), schema)
         };
-        let properties: Map<_, _> = params.iter().map(one).collect();
-        let looks = ["snapshot", "screenshot", "wait_for", "logs"].contains(name);
+        let app = (!ALONE.contains(name)).then_some(&APP);
+        let properties: Map<_, _> = params.iter().chain(app).map(one).collect();
+        let looks = ["apps", "snapshot", "screenshot", "wait_for", "logs"].contains(name);
         json!({
             "name": name, "description": about, "annotations": { "readOnlyHint": looks, "openWorldHint": false },
             "inputSchema": { "type": "object", "properties": properties, "required": required },
@@ -142,13 +164,108 @@ pub fn list() -> Value {
 }
 
 pub struct Tools {
-    app: Option<App>,
+    apps: Arc<Apps>,
     running: Arc<Mutex<Running>>,
+    /// The number of the app that was launched, and what it writes.
+    launched: Option<(u64, Log)>,
+    /// The number of the app that was used last.
+    current: Option<u64>,
+    /// How long to wait for an app that has just started, or that is putting its new build in its place.
+    patience: Duration,
 }
 
 impl Tools {
-    pub fn new(running: Arc<Mutex<Running>>) -> Self {
-        Self { app: None, running }
+    pub fn new(apps: Arc<Apps>, running: Arc<Mutex<Running>>) -> Self {
+        Self { apps, running, launched: None, current: None, patience: Duration::from_secs(5) }
+    }
+
+    fn is_launched(&self, pid: u64) -> bool {
+        self.launched.as_ref().is_some_and(|l| l.0 == pid)
+    }
+
+    fn close(&mut self) -> bool {
+        let Some((pid, _)) = self.launched.take() else { return false };
+        self.current.take_if(|c| *c == pid);
+        // It ends with its line, also where cargo does not take it along.
+        self.apps.forget(pid);
+        lock(&self.running).close();
+        true
+    }
+
+    /// Why the launched app does not answer. It can be used no more.
+    fn end(&mut self) -> String {
+        let exited = lock(&self.running).has_exited();
+        let log = self.launched.as_ref().map(|l| l.1.take()).unwrap_or_default();
+        self.close();
+        let what = match exited {
+            Some(status) => format!("the app has ended ({status})"),
+            None => "the app does not answer, and was stopped".into(),
+        };
+        format!("{what}; `launch` starts it again. It wrote:\n{log}")
+    }
+
+    fn describe(&self, all: &[App]) -> String {
+        let line = |app: &App| {
+            let by = if self.is_launched(app.pid) { "launched here" } else { "started by someone else" };
+            let after = app.since.elapsed().as_secs();
+            let comments = app
+                .comments
+                .as_ref()
+                .map(|folder| format!("; a gallery, open comments: {} in {}", events::open(folder), folder.display()));
+            format!("- {} ({}), {by}, joined {after} s ago{}", app.name, app.pid, comments.unwrap_or_default())
+        };
+        all.iter().map(line).collect::<Vec<_>>().join("\n")
+    }
+
+    /// The app that a tool is for, which may take a moment to join.
+    fn choose(&mut self, wanted: Option<&str>) -> Result<App, String> {
+        let start = Instant::now();
+        loop {
+            let all = self.apps.all();
+            let is_wanted = |app: &&App| match (wanted, self.current) {
+                (Some(wanted), _) => app.name == wanted || app.pid.to_string() == wanted,
+                (None, Some(current)) => app.pid == current,
+                (None, None) => true,
+            };
+            let found: Vec<_> = all.iter().filter(is_wanted).collect();
+            match found[..] {
+                [app] => {
+                    self.current = Some(app.pid);
+                    return Ok(app.clone());
+                }
+                [] => {}
+                _ => return Err(format!("several apps run; say which with `app`:\n{}", self.describe(&all))),
+            }
+            if wanted.is_none() && self.current.is_some_and(|c| self.is_launched(c)) {
+                std::thread::sleep(Duration::from_millis(200));
+                return Err(self.end());
+            }
+            if start.elapsed() > self.patience {
+                let what = match (wanted, self.current.take()) {
+                    (Some(wanted), _) => format!("no app `{wanted}` is running"),
+                    (None, Some(_)) => "the app has ended".into(),
+                    (None, None) => "no app is running".into(),
+                };
+                return Err(match self.describe(&all) {
+                    others if others.is_empty() => format!("{what}: `launch` one, or have someone start a debug build"),
+                    others => format!("{what}. These are:\n{others}"),
+                });
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    fn ask(&mut self, app: &App, body: &Value) -> Result<Value, String> {
+        if let Ok(answer) = app.ask(body) {
+            return answer;
+        }
+        // A late answer would be taken for that to the next question.
+        self.apps.forget(app.pid);
+        if self.is_launched(app.pid) {
+            std::thread::sleep(Duration::from_millis(200));
+            return Err(self.end());
+        }
+        Err(format!("{} did not answer. If it is putting a new build in its place, ask again", app.name))
     }
 
     /// `None` if there is no such tool. What goes wrong in one is for the agent to read.
@@ -162,29 +279,50 @@ impl Tools {
 
     fn run(&mut self, name: &str, input: &Value) -> Result<Value, String> {
         match name {
+            "apps" => {
+                let start = Instant::now();
+                let mut all = self.apps.all();
+                while all.is_empty() && start.elapsed() < self.patience {
+                    std::thread::sleep(Duration::from_millis(50));
+                    all = self.apps.all();
+                }
+                let none = || "None runs. `launch` one, or have someone start a debug build.".to_owned();
+                return Ok(text(if all.is_empty() { none() } else { self.describe(&all) }));
+            }
             "launch" => {
-                self.app = None;
+                self.close();
                 let patience = seconds(input, 600.0, 3600.0);
-                let app = self.app.insert(App::start(cargo(input)?, self.running.clone(), patience)?);
-                let page = app.ask(&json!({ "do": "snapshot" }))?;
+                let (app, log) = self.apps.launch(cargo(input)?, &self.running, patience)?;
+                self.launched = Some((app.pid, log));
+                self.current = Some(app.pid);
+                let page = self.ask(&app, &json!({ "do": "snapshot" }))?;
                 return Ok(text(format!("The window is open.\n{}", page.as_str().unwrap_or_default())));
             }
             "close" => {
-                let was = self.app.take().is_some();
-                return Ok(text(if was { "Closed." } else { "No app was running." }));
+                return Ok(text(if self.close() { "Closed." } else { "No app was launched here." }));
+            }
+            "logs" => {
+                let Some((_, log)) = &self.launched else {
+                    return Err("no app was launched here. Others write to the terminal they were started in".into());
+                };
+                let log = log.take();
+                return Ok(text(if log.is_empty() { "Nothing new.".into() } else { log }));
             }
             _ => {}
         }
-        let app = self.app.as_mut().ok_or("no app is running: `launch` one first")?;
-        if name == "logs" {
-            let log = app.log.take();
-            return Ok(text(if log.is_empty() { "Nothing new.".into() } else { log }));
-        }
+        let mut app = self.choose(input["app"].as_str())?;
         if name == "wait_for" {
             let (wanted, gone) = (input["text"].as_str().ok_or("`text` is missing")?, input["gone"] == true);
             let (start, patience) = (Instant::now(), seconds(input, 5.0, 120.0));
             loop {
-                let page = app.ask(&json!({ "do": "snapshot" }))?;
+                let page = match self.ask(&app, &json!({ "do": "snapshot" })) {
+                    // A gallery with a new build is what one may well wait for.
+                    Err(_) if self.current == Some(app.pid) && start.elapsed() < patience => {
+                        app = self.choose(None)?;
+                        continue;
+                    }
+                    page => page?,
+                };
                 let page = page.as_str().unwrap_or_default();
                 let found: Vec<_> = page.lines().filter(|l| l.contains(wanted)).map(str::trim).collect();
                 if found.is_empty() == gone {
@@ -200,7 +338,7 @@ impl Tools {
         }
         let mut body = if input.is_object() { input.clone() } else { json!({}) };
         body["do"] = name.into();
-        let answer = app.ask(&body)?;
+        let answer = self.ask(&app, &body)?;
         Ok(match answer["png"].as_str() {
             Some(data) => json!({ "type": "image", "data": data, "mimeType": "image/png" }),
             None => text(answer.as_str().unwrap_or_default()),
@@ -254,7 +392,8 @@ mod tests {
     }
     #[test]
     fn what_is_wrong_is_for_the_agent_to_read() {
-        let mut tools = Tools::new(Default::default());
+        let mut tools = Tools::new(Apps::open(None).unwrap(), Default::default());
+        tools.patience = Duration::ZERO;
         assert!(tools.call("fly", &Value::Null).is_none());
         let refused = tools.call("click", &json!({ "ref": "e1" })).unwrap();
         assert_eq!(refused["isError"], true);

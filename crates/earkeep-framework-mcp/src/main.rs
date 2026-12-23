@@ -1,6 +1,8 @@
-//! An MCP server with which an agent starts an app, sees it and uses it. See the README.
+//! An MCP server with which an agent uses the debug builds of a project, and hears of comments in its gallery. See the
+//! README.
 
 mod app;
+mod events;
 mod tools;
 
 use std::{
@@ -10,23 +12,39 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::app::Running;
+use crate::{
+    app::{Apps, Running},
+    events::Events,
+};
 
 /// The version without a handshake, and those with one.
 const MODERN: &str = "2026-07-28";
 const EARLIER: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-const INSTRUCTIONS: &str = "Starts a debug build of an app made with earkeep-framework and uses it as a person would. \
-    Begin with `launch`, then `snapshot` for the elements and their refs. Actions answer with what changed on the page. \
-    `screenshot` shows how it looks. After changing the app's code, `launch` again; edited `css!` styles show by themselves.";
+const INSTRUCTIONS: &str = "Uses debug builds of apps made with earkeep-framework as a person would. \
+    Those of this project join by themselves, whoever started them and however: `apps` lists them. If none runs, `launch` one. \
+    Then `snapshot` gives the elements and their refs. Actions answer with what changed on the page. \
+    `screenshot` shows how it looks. Edited `css!` styles show by themselves. After other changes, a gallery that was not \
+    started with `launch` builds itself again and joins again; for anything else `launch` again. \
+    People leave comments on elements in the gallery. If you can subscribe to MCP events, offer to subscribe to \
+    `gallery.comment` when someone works on the look of the app with you. Otherwise offer to watch the folder that `apps` names \
+    for new and changed `.md` files, if you can do so in the background, or read them there when asked.";
 
 fn main() {
     let running = Arc::new(Mutex::new(Running::default()));
+    let apps = match Apps::open(app::notes()) {
+        Ok(apps) => apps,
+        Err(error) => {
+            eprintln!("apps cannot connect: {error}");
+            std::process::exit(1);
+        }
+    };
+    let events = Events::new(apps.clone());
     let (send, calls) = channel::<(Value, Value, bool)>();
-    let worker = running.clone();
+    let worker = (apps.clone(), running.clone());
     // Beside the reading, so that the end of the input is noticed while something is being built.
     std::thread::spawn(move || {
-        let mut tools = tools::Tools::new(worker);
+        let mut tools = tools::Tools::new(worker.0, worker.1);
         for (id, params, is_modern) in calls {
             let name = params["name"].as_str().unwrap_or_default();
             answer(match tools.call(name, &params["arguments"]) {
@@ -44,9 +62,20 @@ fn main() {
         match respond(&message) {
             Next::Say(response) => answer(response),
             Next::Call { is_modern } => drop(send.send((message["id"].clone(), message["params"].clone(), is_modern))),
+            Next::Poll => answer(match events.poll(&message["params"]) {
+                Ok(result) => reply(message["id"].clone(), result, true),
+                Err((code, why, data)) => error(message["id"].clone(), code, why, data),
+            }),
+            Next::Stream => {
+                if let Err((code, why, data)) = events.stream(&message["id"], &message["params"], answer) {
+                    answer(error(message["id"].clone(), code, why, data));
+                }
+            }
+            Next::Cancel => events.cancel(&message["params"]["requestId"]),
             Next::Nothing => {}
         }
     }
+    apps.close();
     app::lock(&running).stop();
 }
 
@@ -60,11 +89,17 @@ fn answer(message: Value) {
 enum Next {
     Say(Value),
     Call { is_modern: bool },
+    Poll,
+    Stream,
+    Cancel,
     Nothing,
 }
 
 fn respond(message: &Value) -> Next {
     let (id, params) = (&message["id"], &message["params"]);
+    if message["method"] == "notifications/cancelled" {
+        return Next::Cancel;
+    }
     // Notifications want no answer, and answers are not expected.
     let (Some(method), false) = (message["method"].as_str(), id.is_null()) else { return Next::Nothing };
     let version = params["_meta"]["io.modelcontextprotocol/protocolVersion"].as_str();
@@ -91,11 +126,15 @@ fn respond(message: &Value) -> Next {
             })
         }
         "server/discover" if is_modern => for_long(json!({
-            "supportedVersions": [MODERN], "capabilities": { "tools": {} }, "instructions": INSTRUCTIONS,
+            "supportedVersions": [MODERN], "instructions": INSTRUCTIONS,
+            "capabilities": { "tools": {}, "extensions": { events::EXTENSION: {} } },
             "_meta": { "io.modelcontextprotocol/serverInfo": server },
         })),
         "ping" => json!({}),
         "tools/list" => for_long(json!({ "tools": tools::list() })),
+        "events/list" if is_modern => json!({ "events": events::list() }),
+        "events/poll" if is_modern => return Next::Poll,
+        "events/stream" if is_modern => return Next::Stream,
         "tools/call" => return Next::Call { is_modern },
         _ => return Next::Say(error(id.clone(), -32601, &format!("no method `{method}`"), Value::Null)),
     };
@@ -155,6 +194,18 @@ mod tests {
             (&json!(-32022), &json!([MODERN]))
         );
         assert_eq!(respond(&modern("tools/call", MODERN)), Next::Call { is_modern: true });
+    }
+    #[test]
+    fn events_are_for_clients_that_know_of_them() {
+        let found = said(modern("server/discover", MODERN));
+        assert_eq!(found["result"]["capabilities"]["extensions"][events::EXTENSION], json!({}));
+        assert_eq!(said(modern("events/list", MODERN))["result"]["events"][0]["name"], "gallery.comment");
+        assert_eq!(respond(&modern("events/stream", MODERN)), Next::Stream);
+        assert_eq!(said(json!({ "id": 1, "method": "events/list" }))["error"]["code"], -32601);
+        assert_eq!(
+            respond(&json!({ "method": "notifications/cancelled", "params": { "requestId": 1 } })),
+            Next::Cancel
+        );
     }
     #[test]
     fn a_method_it_does_not_have() {
