@@ -5,7 +5,6 @@ use earkeep_framework::{
     style::{Color, Theme, token},
     testing::{check_stories, mount_plain},
 };
-use earkeep_framework_apple::{Button, Tooltip};
 use kits::{
     apple, fluent, material,
     settings::{BRANDS, Settings},
@@ -289,29 +288,52 @@ fn the_page_leaves_room_for_the_buttons_of_the_window() {
     shot(&ui, "windows-window");
 }
 
-#[derive(Default)]
-struct AtTheEdges;
-#[component]
-impl View for AtTheEdges {
-    fn render(self: Rc<Self>) -> Template {
-        view! {
-            <box style={css! { display: flex; justify-content: space-between; width: 100%; }}>
-                <Tooltip text="Something longer than the button that it is about"><Button>"A"</Button></Tooltip>
-                <Tooltip text="Something as long about the other one of the two"><Button>"B"</Button></Tooltip>
-            </box>
-        }
-    }
+#[derive(Props)]
+pub struct PlaceProps {
+    pub x: f32,
 }
+/// A tooltip at a place in the window.
+macro_rules! tip_at {
+    ($name:ident, $kit:ident) => {
+        mod $name {
+            use $kit::{Button, Tooltip};
 
-#[test]
-fn a_tooltip_stays_in_the_window() {
-    let ui = mount_plain::<AtTheEdges>(());
-    ui.set_theme(earkeep_framework_apple::token::light());
-    ui.resize(500.0, 200.0);
-    for button in ["A", "B"] {
-        ui.by_role(Role::Button, button).hover();
-        ui.advance(Duration::from_millis(1200));
-        let tip = ui.all_by_role(Role::Tooltip)[0].semantics().bounds;
-        assert!(tip.x >= 0.0 && tip.right() <= 500.0, "{button}: {tip:?}");
-    }
+            use super::*;
+
+            #[derive(Default)]
+            pub struct Place;
+            #[component]
+            impl View for Place {
+                type Props = PlaceProps;
+                fn render(&self, props: Props<PlaceProps>) -> Template {
+                    let x = props.x();
+                    view! {
+                        <box style={css! { position: absolute; top: 20px; left: {x}px; }}>
+                            <Tooltip text="Only the important ones"><Button>"A"</Button></Tooltip>
+                        </box>
+                    }
+                }
+            }
+
+            #[test]
+            fn is_in_the_window_and_comes_to_rest() {
+                let mut size = None;
+                // Closely at the right edge, where its width once depended on its place and back.
+                for x in [0.0, 5.0, 100.0, 330.0, 350.0, 380.0, 387.0, 389.3, 391.0, 400.0] {
+                    let ui = mount_plain::<Place>(PlaceProps { x });
+                    ui.set_theme($kit::token::light());
+                    ui.resize(450.0, 200.0);
+                    ui.by_role(Role::Button, "A").hover();
+                    ui.advance(Duration::from_millis(1200));
+                    let tip = ui.all_by_role(Role::Tooltip)[0].semantics().bounds;
+                    assert!(tip.x >= 0.0 && tip.right() <= 450.0, "{x}: {tip:?}");
+                    assert_eq!(*size.get_or_insert((tip.w, tip.h)), (tip.w, tip.h), "{x}");
+                    ui.close();
+                }
+            }
+        }
+    };
 }
+tip_at!(tip_of_apple, earkeep_framework_apple);
+tip_at!(tip_of_material, earkeep_framework_material);
+tip_at!(tip_of_windows, earkeep_framework_fluent);

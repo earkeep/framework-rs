@@ -1002,16 +1002,18 @@ pub fn banner(props: Props<BannerProps>, look: &'static BannerLook) -> Template 
     }
 }
 
-/// In the middle of the anchor, as far as a bubble of that width stays in the window.
+/// In the middle of the anchor, as far as a bubble of that width stays in the window. It is moved there from the left
+/// edge: with `left`, the room for its words and so its width would depend on where it is, and that on its width.
 fn near(anchor: &ElementRef, width: f32) -> Style {
     let (at, window) = (anchor.bounds().unwrap_or_default(), anchor.window().unwrap_or_default());
-    let half = width / 2.0 + EDGE;
-    let x = at.center().x.min(window.0 - half).max(half);
-    if at.bottom() + 40.0 < window.1 {
-        css! { position: absolute; left: {x}px; top: {at.bottom() + 6.0}px; transform: translate(-50%, 0px); }
+    let x = (at.center().x - width / 2.0).min(window.0 - width - EDGE).max(EDGE).round();
+    let across = css! { position: absolute; left: 0; transform: translate({x}px, 0px); };
+    let along = if at.bottom() + 40.0 < window.1 {
+        css! { top: {at.bottom() + 6.0}px; }
     } else {
-        css! { position: absolute; left: {x}px; bottom: {window.1 - at.y + 6.0}px; transform: translate(-50%, 0px); }
-    }
+        css! { bottom: {window.1 - at.y + 6.0}px; }
+    };
+    across.then(&along)
 }
 
 pub fn tooltip(props: Props<TooltipProps>, look: &'static TooltipLook) -> Template {

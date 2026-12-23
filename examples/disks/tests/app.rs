@@ -102,7 +102,9 @@ fn the_whole_path_is_shown_as_far_as_there_is_room() {
     shot(&ui, "disks-short-path.png");
     // How much has to go depends on the kit's type. The root and where one is stay, and "…" is in the middle.
     let short = way();
-    assert!(short.starts_with("/ ") && short.contains("… / ") && short.contains("Containers"), "{short}");
+    let slash = std::path::MAIN_SEPARATOR;
+    let has_middle = short.contains(&format!("… {slash} "));
+    assert!(short.starts_with(&format!("{slash} ")) && has_middle && short.contains("Containers"), "{short}");
     ui.resize(980.0, 640.0);
     ui.advance(Duration::from_millis(300));
     assert!(!way().contains('…'));
@@ -316,6 +318,7 @@ impl Folder {
         fs::create_dir_all(&path).unwrap();
         Self(path.canonicalize().unwrap())
     }
+    #[cfg(target_os = "macos")]
     fn scan(&self) -> Taken {
         let computer = ThisComputer::new(Some(self.0.clone()));
         let scan = computer.scan(&computer.places()[0]);
