@@ -1,0 +1,20 @@
+[package]
+name = "kits"
+description = "The UI kits of earkeep-framework side by side, and what tokens can do to them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+default-run = "kits"
+
+[dependencies]
+earkeep-framework.workspace = true
+earkeep-gallery.workspace = true
+earkeep-kit.workspace = true
+earkeep-apple.workspace = true
+earkeep-material.workspace = true
+earkeep-fluent.workspace = true
+
+[lints]
+workspace = true

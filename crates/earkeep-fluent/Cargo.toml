@@ -1,0 +1,19 @@
+[package]
+name = "earkeep-fluent"
+description = "Components for earkeep-framework in the style of Windows 11 (Fluent)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+earkeep-framework.workspace = true
+earkeep-kit.workspace = true
+
+[lints]
+workspace = true
