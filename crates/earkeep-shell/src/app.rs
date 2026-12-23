@@ -9,7 +9,7 @@ use earkeep_container::{Boundary, MountIn, Store};
 use earkeep_lifecycle::{clock, executor};
 use earkeep_reactive as reactive;
 use earkeep_render::{Gpu, WindowSurface};
-use earkeep_scene::Point;
+use earkeep_scene::{Point, Svg};
 use earkeep_style::{AnyToken, Cursor, Theme, token};
 use earkeep_tree::{Button, Host, Modifiers, Next, Tree};
 use earkeep_view::{Root, Template, View, component};
@@ -18,10 +18,15 @@ use winit::{
     dpi::{LogicalPosition, LogicalSize},
     event::{ElementState, Ime, MouseButton, MouseScrollDelta, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
-    window::WindowId,
+    window::{ResizeDirection, WindowId},
 };
 
-use crate::{access, keys, live::LiveStyles};
+use crate::{
+    access, keys,
+    live::LiveStyles,
+    pilot,
+    titlebar::{self, Control, Shown, Titlebar},
+};
 
 /// The first window of an app.
 #[derive(Clone, Debug)]
@@ -29,10 +34,12 @@ pub struct Window {
     title: String,
     size: (f32, f32),
     min_size: Option<(f32, f32)>,
+    titlebar: Titlebar,
+    icon: Option<Svg>,
 }
 impl Window {
     pub fn titled(title: &str) -> Self {
-        Self { title: title.into(), size: (800.0, 600.0), min_size: None }
+        Self { title: title.into(), size: (800.0, 600.0), min_size: None, titlebar: Titlebar::System, icon: None }
     }
     pub fn size(mut self, width: f32, height: f32) -> Self {
         self.size = (width, height);
@@ -40,6 +47,27 @@ impl Window {
     }
     pub fn min_size(mut self, width: f32, height: f32) -> Self {
         self.min_size = Some((width, height));
+        self
+    }
+    /// For the Dock and the taskbar, while the app is not in a bundle that brings its own.
+    pub fn icon(mut self, icon: Svg) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+    /// Gives the page the whole window, up to its top edge. The buttons to close it and so on lie
+    /// over the page: the system's on macOS, the framework's on Windows and Linux.
+    ///
+    /// In styles, `env(titlebar-height)`, `env(titlebar-inset-left)` and `env(titlebar-inset-right)`
+    /// say what they take, and `app-region: drag` makes a part of the page move the window. Without
+    /// one, the window cannot be moved with the pointer.
+    pub fn without_titlebar(mut self) -> Self {
+        self.titlebar = Titlebar::Page(None);
+        self
+    }
+    /// [`without_titlebar`](Self::without_titlebar), with the buttons in the middle of a strip of
+    /// this height, such as that of the app's own toolbar.
+    pub fn titlebar_height(mut self, height: f32) -> Self {
+        self.titlebar = Titlebar::Page(Some(height));
         self
     }
 }
@@ -82,7 +110,13 @@ impl<B: Boundary> App<B> {
 
     #[doc(hidden)]
     pub fn run_template(self, template: impl FnOnce() -> Template + 'static) {
-        let events = EventLoop::<Wake>::with_user_event().build().expect("this system can show windows");
+        let mut events = EventLoop::<Wake>::with_user_event();
+        #[cfg(target_os = "macos")]
+        if pilot::is_wanted() {
+            // An agent's app stays behind what the user is doing.
+            winit::platform::macos::EventLoopBuilderExtMacOS::with_activate_ignoring_other_apps(&mut events, false);
+        }
+        let events = events.build().expect("this system can show windows");
         let proxy = events.create_proxy();
         {
             // The proxy cannot be shared between threads everywhere, but it can be sent.
@@ -102,6 +136,7 @@ impl<B: Boundary> App<B> {
             gpu: None,
             open: None,
             live: LiveStyles::new(self.tokens),
+            asked: None,
         };
         events.run_app(&mut running).expect("the event loop runs");
     }
@@ -112,6 +147,9 @@ pub enum Wake {
     /// A background task has finished, or something else needs a turn.
     Work,
     Access(accesskit_winit::Event),
+    /// The app's own close button.
+    Close,
+    Pilot(pilot::Request),
 }
 impl From<accesskit_winit::Event> for Wake {
     fn from(event: accesskit_winit::Event) -> Self {
@@ -128,6 +166,14 @@ struct Running {
     gpu: Option<Gpu>,
     open: Option<Open>,
     live: LiveStyles,
+    asked: Option<Asked>,
+}
+
+/// What an agent did, to be answered once the page has followed.
+struct Asked {
+    reply: std::sync::mpsc::Sender<pilot::Answer>,
+    before: String,
+    deadline: Duration,
 }
 
 struct Open {
@@ -143,6 +189,12 @@ struct Open {
     next: Next,
     cursor: Cursor,
     editing: bool,
+    titlebar: Titlebar,
+    shown: reactive::Value<Shown>,
+    /// The last press on a part that moves the window.
+    last_drag: Option<(Duration, Point)>,
+    /// The edge under the pointer.
+    edge: Option<ResizeDirection>,
 }
 
 struct System {
@@ -193,11 +245,16 @@ impl Running {
             .with_title(&self.window.title)
             .with_inner_size(size(self.window.size))
             // Accessibility has to be there before anyone sees the window.
-            .with_visible(false);
+            .with_visible(false)
+            .with_active(!pilot::is_wanted());
         if let Some(min) = self.window.min_size {
             attributes = attributes.with_min_inner_size(size(min));
         }
-        let window = Arc::new(events.create_window(attributes)?);
+        if let Some(icon) = &self.window.icon {
+            attributes = crate::icon::set(icon, attributes);
+        }
+        let titlebar = self.window.titlebar;
+        let window = Arc::new(events.create_window(titlebar.prepare(attributes))?);
         let access = accesskit_winit::Adapter::with_event_loop_proxy(events, &window, self.proxy.clone());
         let physical = window.inner_size();
         let surface = WindowSurface::new(&mut self.gpu, window.clone(), (physical.width, physical.height))?;
@@ -212,7 +269,20 @@ impl Running {
         let system = System { window: window.clone(), clipboard: RefCell::new(None) };
         tree.set_host(Rc::new(system));
         let template = self.template.take().ok_or("the window was closed")?;
-        let root = Root::new(&tree, &self.store, template());
+        let (area, now) = titlebar.arrange(&window);
+        tree.set_titlebar(area);
+        let shown = reactive::Value::new(now);
+        let mut template = template();
+        if titlebar::DRAWN && titlebar != Titlebar::System {
+            let (window, proxy) = (window.clone(), self.proxy.clone());
+            let act = move |control| match control {
+                Control::Minimize => window.set_minimized(true),
+                Control::Maximize => window.set_maximized(!window.is_maximized()),
+                Control::Close => drop(proxy.send_event(Wake::Close)),
+            };
+            template = Template::Fragment(vec![template, titlebar::controls(shown.clone(), Rc::new(act))]);
+        }
+        let root = Root::new(&tree, &self.store, template);
         work();
         let mut open = Open {
             window,
@@ -227,11 +297,72 @@ impl Running {
             next: Next::Idle,
             cursor: Cursor::Default,
             editing: false,
+            titlebar,
+            shown,
+            last_drag: None,
+            edge: None,
         };
         // The first picture is there when the window appears.
         open.draw(self.gpu.as_ref().expect("made with the surface"));
         open.window.set_visible(true);
+        // Both only fail when the event loop has ended.
+        let (ask, end) = (self.proxy.clone(), self.proxy.clone());
+        let ask = move |request| ask.send_event(Wake::Pilot(request)).is_ok();
+        pilot::start(ask, move || drop(end.send_event(Wake::Close)));
         Ok(open)
+    }
+
+    fn asked(&mut self, request: pilot::Request) {
+        let pilot::Request { body, reply } = request;
+        let (Some(open), Some(gpu)) = (&mut self.open, &self.gpu) else { return };
+        let tree = open.tree.clone();
+        let mut turn = || {
+            work();
+            open.draw(gpu);
+        };
+        turn();
+        let before = pilot::outline(&tree, false, false);
+        let done = match body["do"].as_str() {
+            Some("snapshot") => {
+                let page = pilot::outline(&tree, body["source"] == true, body["bounds"] == true);
+                return drop(reply.send(Ok(page.into())));
+            }
+            Some("screenshot") => return drop(reply.send(pilot::picture(&tree, &body, &mut turn))),
+            Some("theme") => {
+                open.dark.set(body["dark"] == true);
+                Ok(())
+            }
+            Some("resize") => {
+                let side = |key: &str| body[key].as_f64().filter(|n| (100.0..=10_000.0).contains(n));
+                match side("width").zip(side("height")) {
+                    Some((width, height)) => {
+                        // `None` if the answer comes later, as a `Resized`.
+                        if open.window.request_inner_size(LogicalSize::new(width, height)).is_some() {
+                            open.resized();
+                        }
+                        Ok(())
+                    }
+                    None => Err("`width` and `height` go from 100 to 10000".into()),
+                }
+            }
+            _ => pilot::act(&tree, &body, &mut turn),
+        };
+        match done {
+            Ok(()) => self.asked = Some(Asked { reply, before, deadline: clock::now() + Duration::from_secs(2) }),
+            Err(error) => drop(reply.send(Err(error))),
+        }
+    }
+
+    /// Answers once nothing runs in the background, or after two seconds if something goes on.
+    fn answer(&mut self) {
+        let is_due = |a: &mut Asked| executor::in_background() == 0 || clock::now() >= a.deadline;
+        let Some(asked) = self.asked.take_if(is_due) else { return };
+        let (Some(open), Some(gpu)) = (&mut self.open, &self.gpu) else { return };
+        open.draw(gpu);
+        work();
+        open.draw(gpu);
+        let answer = pilot::difference(&asked.before, &pilot::outline(&open.tree, false, false));
+        drop(asked.reply.send(Ok(answer.into())));
     }
 }
 
@@ -266,7 +397,7 @@ impl Open {
 
     fn update_cursor(&mut self) {
         let cursor = self.tree.cursor();
-        if cursor != self.cursor {
+        if self.edge.is_none() && cursor != self.cursor {
             self.cursor = cursor;
             self.window.set_cursor(keys::cursor(cursor));
         }
@@ -277,6 +408,68 @@ impl Open {
         if size.width > 0 && size.height > 0 {
             self.tree.resize((size.width as f32 / scale, size.height as f32 / scale), scale);
         }
+        self.arrange();
+    }
+
+    /// The system puts its buttons back when it lays the window out.
+    fn arrange(&mut self) {
+        if self.titlebar != Titlebar::System {
+            let (area, shown) = self.titlebar.arrange(&self.window);
+            self.tree.set_titlebar(area);
+            self.shown.set(shown);
+        }
+    }
+
+    /// A window without a frame is resized by the edges of its page.
+    fn update_edge(&mut self) {
+        let Shown { maximized, fullscreen, .. } = self.shown.get();
+        let has = titlebar::DRAWN && self.titlebar != Titlebar::System && !maximized && !fullscreen;
+        let edge = has.then(|| titlebar::edge(self.pointer, self.tree.size())).flatten();
+        if edge != self.edge {
+            self.edge = edge;
+            self.window.set_cursor(match edge {
+                Some(edge) => winit::window::CursorIcon::from(edge),
+                None => keys::cursor(self.cursor),
+            });
+        }
+    }
+
+    /// Returns whether the press was for the window and not for the page.
+    fn press_window(&mut self, button: Button) -> bool {
+        const AGAIN: Duration = Duration::from_millis(400);
+        if let (Some(edge), Button::Left) = (self.edge, button) {
+            return self.window.drag_resize_window(edge).is_ok();
+        }
+        if self.titlebar == Titlebar::System || !self.tree.drags_window(self.pointer) {
+            return false;
+        }
+        match button {
+            Button::Left => {
+                // Menus close, and fields lose the focus, as with any press beside them.
+                self.tree.pointer_pressed(self.pointer, button, self.modifiers);
+                self.tree.pointer_released(self.pointer, button, self.modifiers);
+                let now = clock::now();
+                let (last, at) = (self.last_drag.take(), self.pointer);
+                if last.is_some_and(|(then, there)| now.saturating_sub(then) < AGAIN && there.distance(at) < 4.0) {
+                    self.window.set_maximized(!self.window.is_maximized());
+                } else {
+                    self.last_drag = Some((now, at));
+                    drop(self.window.drag_window());
+                }
+            }
+            Button::Right => self.window.show_window_menu(LogicalPosition::new(self.pointer.x, self.pointer.y)),
+            _ => return false,
+        }
+        true
+    }
+}
+
+impl Running {
+    fn close(&mut self, events: &ActiveEventLoop) {
+        // Views first, then services: each may still use what is below it.
+        self.open = None;
+        self.store.end();
+        events.exit();
     }
 }
 
@@ -293,7 +486,13 @@ impl ApplicationHandler<Wake> for Running {
         }
     }
 
-    fn user_event(&mut self, _: &ActiveEventLoop, wake: Wake) {
+    fn user_event(&mut self, events: &ActiveEventLoop, wake: Wake) {
+        if matches!(wake, Wake::Close) {
+            return self.close(events);
+        }
+        if let Wake::Pilot(request) = wake {
+            return self.asked(request);
+        }
         if let (Wake::Access(event), Some(open)) = (wake, &mut self.open) {
             match event.window_event {
                 accesskit_winit::WindowEvent::InitialTreeRequested => {
@@ -311,18 +510,17 @@ impl ApplicationHandler<Wake> for Running {
         open.access.process_event(&open.window, &event);
         let (tree, modifiers) = (open.tree.clone(), open.modifiers);
         match event {
-            WindowEvent::CloseRequested => {
-                // Views first, then services: each may still use what is below it.
-                self.open = None;
-                self.store.end();
-                events.exit();
-            }
+            WindowEvent::CloseRequested => self.close(events),
             WindowEvent::RedrawRequested => {
                 work();
                 open.draw(gpu);
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => open.resized(),
-            WindowEvent::ThemeChanged(theme) => open.dark.set(theme == winit::window::Theme::Dark),
+            WindowEvent::ThemeChanged(theme) => {
+                open.dark.set(theme == winit::window::Theme::Dark);
+                open.arrange();
+            }
+            WindowEvent::Focused(_) => open.arrange(),
             WindowEvent::ModifiersChanged(now) => {
                 let state = now.state();
                 open.modifiers = Modifiers {
@@ -346,6 +544,7 @@ impl ApplicationHandler<Wake> for Running {
                 open.pointer = Point::new(at.x, at.y);
                 tree.pointer_moved(open.pointer, modifiers);
                 open.update_cursor();
+                open.update_edge();
             }
             WindowEvent::CursorLeft { .. } => tree.pointer_left(),
             WindowEvent::MouseInput { state, button, .. } => {
@@ -356,6 +555,7 @@ impl ApplicationHandler<Wake> for Running {
                     _ => return,
                 };
                 match state {
+                    ElementState::Pressed if open.press_window(button) => {}
                     ElementState::Pressed => tree.pointer_pressed(open.pointer, button, modifiers),
                     ElementState::Released => tree.pointer_released(open.pointer, button, modifiers),
                 }
@@ -380,6 +580,7 @@ impl ApplicationHandler<Wake> for Running {
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         work();
+        self.answer();
         let Some(open) = &mut self.open else { return };
         if self.live.poll() {
             open.tree.restyle_all();
@@ -400,7 +601,8 @@ impl ApplicationHandler<Wake> for Running {
             Next::Idle => None,
         };
         let live = self.live.interval().map(|i| now + i);
-        let wake = [due, clock::next_deadline(), live].into_iter().flatten().min();
+        let asked = self.asked.as_ref().map(|a| a.deadline);
+        let wake = [due, clock::next_deadline(), live, asked].into_iter().flatten().min();
         events.set_control_flow(match wake {
             Some(time) => ControlFlow::WaitUntil(Instant::now() + time.saturating_sub(now)),
             None => ControlFlow::Wait,

@@ -173,6 +173,7 @@ properties! {
 
     Cursor cursor "cursor": Cursor = Cursor::Auto;
     PointerEvents pointer_events "pointer-events": PointerEvents = PointerEvents::Auto;
+    AppRegion app_region "app-region": AppRegion = AppRegion::None;
 }
 
 keywords! {

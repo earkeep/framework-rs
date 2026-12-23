@@ -357,6 +357,9 @@ const BAR: Style = css! {
     /* Its menus hang over the page. */
     position: relative; z-index: 1;
     display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 0 12px; flex-shrink: 0;
+    padding-left: max(12px, env(titlebar-inset-left)); padding-right: max(12px, env(titlebar-inset-right)); app-region: drag;
+    // Too narrow for the tools and the window's buttons in one row.
+    @media (max-width: 640px) { padding: 0 12px; padding-top: env(titlebar-height); }
     border-bottom: 1px solid $border; background: $card; font-size: 13px;
 };
 const NAME: Style = css! { padding: 0 6px; font-weight: 600; };

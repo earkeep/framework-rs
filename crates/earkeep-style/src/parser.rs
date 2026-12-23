@@ -477,6 +477,16 @@ impl Parse for Option<Paint> {
     }
 }
 
+fn env(t: &mut Tokens, least: f32) -> Result<Length> {
+    if !matches!(t.peek(), Tok::Function(name) if name == "env") {
+        return t.fail(format!("expected `env()`, found {}", t.peek()));
+    }
+    t.next();
+    let of = Env::parse(t)?;
+    t.expect(')')?;
+    Ok(Length::Env(of, least))
+}
+
 impl Parse for Length {
     fn parse(t: &mut Tokens) -> Result<Self> {
         let tok = t.peek().clone();
@@ -505,6 +515,24 @@ impl Parse for Length {
                 let n = f32::parse(t)?;
                 t.expect(')')?;
                 return Ok(Length::Em(n));
+            }
+            Tok::Function(name) if name == "env" => return env(t, 0.0),
+            Tok::Function(name) if name == "max" => {
+                t.next();
+                let least = match *t.peek() {
+                    Tok::Number(0.0) => 0.0,
+                    Tok::Dimension(n, ref unit) if unit == "px" => n,
+                    _ => {
+                        return t.fail(
+                            "`max()` takes pixels and then `env()`, as in `max(16px, env(titlebar-inset-left))`",
+                        );
+                    }
+                };
+                t.next();
+                t.expect(',')?;
+                let length = env(t, least)?;
+                t.expect(')')?;
+                return Ok(length);
             }
             Tok::Function(name) if name == "calc" => return t.fail("`calc()` is not supported yet"),
             Tok::Token(_) => {

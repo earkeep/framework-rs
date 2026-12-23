@@ -21,4 +21,4 @@ pub use frame::{Frame, Next};
 pub use node::{Attr, AttrKind, Draw, NodeId, Origin, Tag};
 pub use paint::Painter;
 pub use semantics::{Range, Role, Semantics};
-pub use tree::{ElementRef, Host, Tree};
+pub use tree::{ElementRef, Host, TitlebarArea, Tree};

@@ -40,6 +40,9 @@ parley = "0.14"
 swash = "0.2"
 wgpu = "31"
 winit = "0.30.13"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"] }
 accesskit = "0.25"
 accesskit_winit = "0.34"
 arboard = "3"

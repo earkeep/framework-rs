@@ -101,6 +101,9 @@ data! {
         Em(v: f32),
         Vw(v: f32),
         Vh(v: f32),
+        /// What the system's title bar takes, `env(titlebar-height)`, or this many pixels if they are
+        /// more: `max(16px, env(titlebar-inset-left))`.
+        Env(of: Env, least: f32),
         Token(t: LengthToken),
         Auto,
         /// `none`, for `max-width` and the like
@@ -141,6 +144,16 @@ keywords! {
     FontStyle { Normal = "normal", Italic = "italic" }
     Visibility { Visible = "visible", Hidden = "hidden" }
     PointerEvents { Auto = "auto", None = "none" }
+    /// `drag`: a press moves the window, unless it is on a control inside.
+    AppRegion { None = "none", Drag = "drag", NoDrag = "no-drag" }
+    /// Of a window whose page goes up to its top edge. All are 0 in other windows.
+    Env {
+        TitlebarHeight = "titlebar-height",
+        /// The room of macOS's round buttons.
+        TitlebarInsetLeft = "titlebar-inset-left",
+        /// The room of the buttons on Windows and Linux.
+        TitlebarInsetRight = "titlebar-inset-right",
+    }
     ObjectFit { Fill = "fill", Contain = "contain", Cover = "cover" }
     ContainerType { Normal = "normal", InlineSize = "inline-size", Size = "size" }
     Cursor {

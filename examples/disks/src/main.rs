@@ -15,7 +15,7 @@ fn main() {
         std::process::exit(2);
     }
     App::new(Outside { disk: Rc::new(ThisComputer::new(folder)) })
-        .window(Window::titled("Disk").size(1080.0, 720.0).min_size(420.0, 420.0))
+        .window(Window::titled("Disk").size(1080.0, 720.0).min_size(420.0, 420.0).without_titlebar())
         .themes(token::light, token::dark)
         .tokens(token::find)
         .run::<DiskApp>();

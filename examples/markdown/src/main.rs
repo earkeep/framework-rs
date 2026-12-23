@@ -20,7 +20,7 @@ fn main() {
         copy.into()
     });
     App::new(Outside { files: Rc::new(Disk::new(path)) })
-        .window(Window::titled("Markdown").size(1080.0, 760.0).min_size(420.0, 320.0))
+        .window(Window::titled("Markdown").size(1080.0, 760.0).min_size(420.0, 320.0).titlebar_height(46.0))
         .themes(token::light, token::dark)
         .tokens(token::find)
         .run::<MarkdownApp>();

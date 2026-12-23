@@ -67,6 +67,10 @@ The todos are saved to `~/.earkeep-todos.json`; set `TODOS_FILE` for another fil
 The guide is part of the crate's documentation (`cargo doc --open -p earkeep-framework`, module `guide`), and its examples are compiled as tests:
 [getting started](crates/earkeep-framework/guide/start.md), [views](crates/earkeep-framework/guide/views.md), [ViewModels and services](crates/earkeep-framework/guide/services.md), [styling and tokens](crates/earkeep-framework/guide/styling.md), [stories and tests](crates/earkeep-framework/guide/testing.md). There is a page on [the gallery](docs/gallery.md), and the reasons behind the design are in `design/index.html`.
 
+## For agents
+
+[`earkeep-mcp`](crates/earkeep-mcp) lets a coding agent start a debug build, read the page, click, type and take screenshots, over MCP. Nothing has to be added to the app.
+
 ## UI kits
 
 | Crate | Follows | Of its own |
@@ -149,6 +153,7 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-gallery` if they wa
 ## Not there yet
 
 - iOS and Android. Windows and Linux are supported by the libraries underneath, but nobody has tried them.
+- On Windows, the layouts that appear over the maximise button, in windows without a title bar.
 - More than one window, native menus, selecting text outside inputs, lists that make only the rows in sight, `@leaving` animations.
 - `calc()`, `rem`, dashed borders, inset shadows, blur behind an element. Opacity is applied to each element and not to the group.
 - Live editing of markup and code; only `css!` blocks without `{…}` holes are live.

@@ -85,7 +85,7 @@ impl View for MarkdownApp {
 }
 
 const SHELL: Style = css! { display: flex; flex-direction: column; height: 100%; };
-const EMPTY: Style = css! { padding: 80px 24px; color: $text-2; text-align: center; };
+const EMPTY: Style = css! { app-region: drag; padding: 80px 24px; color: $text-2; text-align: center; };
 const BANNER: Style = css! {
     padding: 8px 18px; background: $removed-soft; color: $removed; font-size: 13px; border-bottom: 1px solid $border;
 };

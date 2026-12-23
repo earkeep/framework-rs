@@ -113,9 +113,13 @@ impl View for TodoList {
 }
 
 const MAIN: Style = css! {
-    display: flex; flex-direction: column; gap: 14px; padding: 20px 24px 14px; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; gap: 14px; padding: 0 24px 14px; min-width: 0; min-height: 0;
 };
-const HEAD: Style = css! { display: flex; align-items: center; justify-content: space-between; min-height: 32px; };
+const HEAD: Style = css! {
+    display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding-top: 20px; app-region: drag;
+    // Beside the buttons of the window; when it is narrow, they are above.
+    @media (min-width: 561px) { padding-right: env(titlebar-inset-right); }
+};
 const TITLE: Style = css! { font-size: 24px; font-weight: 700; letter-spacing: -0.2px; };
 const FORM: Style = css! { display: flex; gap: 8px; };
 const FIELD: Style = css! { flex: 1; min-width: 0; padding: 10px 14px; font-size: 15px; };

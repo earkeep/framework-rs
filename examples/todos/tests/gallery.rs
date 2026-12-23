@@ -329,3 +329,23 @@ fn it_opens_where_it_was_left() {
     assert_eq!(picks.cameras["Components/Todo list"].x, 100.0);
     ui.close();
 }
+
+/// The canvas goes up to the top edge of the window, and the window is moved by it there.
+#[test]
+fn the_bar_lies_beside_the_buttons_of_the_window() {
+    let (ui, _) = open("Todo list");
+    let beside = Point::new(1000.0, 4.0);
+    assert!(!ui.tree().drags_window(beside), "there is a title bar");
+    for (left, right) in [(100.0, 0.0), (0.0, 138.0)] {
+        ui.set_titlebar(58.0, left, right);
+        let bar = ui.by_role(Role::Group, "Gallery").semantics().bounds;
+        let help = ui.by_role(Role::Button, "Shortcuts (?)").semantics().bounds;
+        assert!(bar.x >= left && help.right() <= 1180.0 - right && bar.right() <= help.x, "{bar:?} {help:?}");
+        assert!(ui.tree().drags_window(beside));
+        assert!(!ui.tree().drags_window(Point::new(1000.0, 400.0)));
+    }
+    let before = frame(&ui, "With items");
+    ui.tree().wheel(beside, Point::new(0.0, 30.0), Modifiers::NONE);
+    settle(&ui);
+    assert_eq!(frame(&ui, "With items").y, before.y - 30.0, "it still scrolls there");
+}

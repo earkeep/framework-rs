@@ -29,7 +29,7 @@ macro_rules! page {
                     ];
                     view! {
                         <box style={WINDOW}>
-                            <Navigation label="Places" places={places()} bind={props.place()} />
+                            <Navigation label="Places" places={places()} bind={props.place()} style={UNDER_BUTTONS} />
                             <box style={MAIN}>
                                 <box style={BAR}>
                                     <Segmented
@@ -294,9 +294,12 @@ pub fn small(f: impl Fn() -> Template + 'static, height: f32) -> Story<Framed> {
 }
 
 pub const WINDOW: Style = css! { display: flex; height: 100%; background: $paper; };
+/// The window has no title bar, and macOS puts its buttons here.
+pub const UNDER_BUTTONS: Style = css! { padding-top: max(8px, env(titlebar-height)); app-region: drag; };
 pub const MAIN: Style = css! { display: flex; flex-direction: column; flex: 1; min-width: 0; };
 pub const BAR: Style = css! {
     display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 20px; padding: 20px 20px 16px; border-bottom: 1px solid $border;
+    padding-right: max(20px, env(titlebar-inset-right)); app-region: drag;
 };
 pub const LABELLED: Style = css! { display: flex; flex-direction: column; gap: 6px; };
 pub const WIDE: Style = css! { width: 170px; };

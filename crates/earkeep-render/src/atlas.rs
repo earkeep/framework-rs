@@ -219,6 +219,23 @@ fn draw(tree: &resvg::usvg::Tree, (width, height): (u32, u32)) -> Option<Bitmap>
     Some(Bitmap { width, height, left: 0, top: 0, color: true, data: pixels.take() })
 }
 
+/// An SVG as a square picture, with `margin` pixels around it.
+pub fn rasterize(svg: &Svg, size: u32, margin: u32) -> Option<Image> {
+    let inside = size.checked_sub(2 * margin).filter(|s| *s > 0)? as f32;
+    let mut pixels = resvg::tiny_skia::Pixmap::new(size, size)?;
+    svg.with_tree(Color::BLACK, |tree| {
+        let (width, height) = (tree.size().width(), tree.size().height());
+        let by = inside / width.max(height);
+        let (x, y) = ((size as f32 - width * by) / 2.0, (size as f32 - height * by) / 2.0);
+        resvg::render(tree, resvg::tiny_skia::Transform::from_row(by, 0.0, 0.0, by, x, y), &mut pixels.as_mut());
+    });
+    let straight = pixels.pixels().iter().flat_map(|p| {
+        let p = p.demultiply();
+        [p.red(), p.green(), p.blue(), p.alpha()]
+    });
+    Image::from_rgba(size, size, straight.collect()).ok()
+}
+
 /// With its alpha multiplied in, and small enough.
 fn prepare(image: &Image) -> Bitmap {
     let by = image.width().max(image.height()).div_ceil(LARGEST).max(1);

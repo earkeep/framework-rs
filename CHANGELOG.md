@@ -12,4 +12,6 @@ The first version.
 - Drawing with wgpu; text with parley and swash; SVG.
 - Stories, a gallery with comments and a switch between UI kits, tests without a window, checks for contrast, size and names.
 - UI kits: `earkeep-apple`, `earkeep-material`, `earkeep-fluent`, and `earkeep-kit` to make others.
+- Windows without a title bar: `env(titlebar-…)`, `app-region: drag`, buttons drawn on Windows and Linux.
+- `earkeep-mcp`, an MCP server with which an agent starts an app, sees it and uses it.
 - Examples: todos, a markdown editor, a disk map, the kits side by side.

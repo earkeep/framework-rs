@@ -22,7 +22,7 @@ use earkeep_reactive as reactive;
 use earkeep_scene::{Image, Point, Scene};
 use earkeep_stories::AnyStory;
 use earkeep_style::Theme;
-use earkeep_tree::{Button, KeyPress, Modifiers, NodeId, Role, Semantics, Tree};
+use earkeep_tree::{Button, KeyPress, Modifiers, NodeId, Role, Semantics, TitlebarArea, Tree};
 use earkeep_view::{Root, Template, View, component};
 
 /// A page under test.
@@ -120,6 +120,12 @@ impl Ui {
         self.tree.resize((width, height), 1.0);
         self.settle();
     }
+    /// As in a window without a title bar: how high the buttons' strip is, and what they take on
+    /// the left and on the right.
+    pub fn set_titlebar(&self, height: f32, left: f32, right: f32) {
+        self.tree.set_titlebar(TitlebarArea { height, left, right });
+        self.settle();
+    }
     pub fn set_theme(&self, theme: Theme) {
         self.tree.set_theme(theme);
         self.settle();
@@ -177,21 +183,7 @@ impl Ui {
 
     /// Presses a key wherever the focus is: `Enter`, `a`, `cmd+z`.
     pub fn press(&self, keys: &str) {
-        let mut modifiers = Modifiers::NONE;
-        let mut key = keys;
-        while let Some((modifier, rest)) = key.split_once('+').filter(|(_, rest)| !rest.is_empty()) {
-            match modifier {
-                "cmd" => (modifiers.meta, modifiers.ctrl) = (Modifiers::CMD.meta, Modifiers::CMD.ctrl),
-                "ctrl" => modifiers.ctrl = true,
-                "alt" => modifiers.alt = true,
-                "shift" => modifiers.shift = true,
-                other => panic!("no modifier `{other}`"),
-            }
-            key = rest;
-        }
-        let key = if key == "Space" { " " } else { key };
-        let text = (key.chars().count() == 1).then(|| key.into());
-        let press = KeyPress { key: key.into(), text, modifiers, repeat: false };
+        let press = KeyPress::parse(keys).unwrap_or_else(|e| panic!("{e}"));
         self.tree.key_pressed(press.clone());
         self.settle();
         self.tree.key_released(press);

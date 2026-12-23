@@ -233,12 +233,12 @@ impl Inner {
     }
 
     /// Layers from the lowest to the highest: later ones above earlier ones, and one inside
-    /// another always above it.
+    /// another always above it. A `z-index` goes before all that.
     pub fn stacked_layers(&self) -> Vec<NodeId> {
         let depth = |id: &NodeId| self.path(*id).iter().filter(|p| self.nodes[**p].tag == Tag::Layer).count();
         let mut layers = self.layers.clone();
         layers.retain(|l| self.nodes[*l].parent.is_some());
-        layers.sort_by_key(depth);
+        layers.sort_by_key(|l| (self.nodes[*l].sheet.z_index, depth(l)));
         layers
     }
 

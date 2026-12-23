@@ -64,6 +64,16 @@ pub(crate) struct Pointer {
     pub scrollbar: Option<(NodeId, bool, f32)>,
 }
 
+/// What the system, or the shell in its place, puts over the top of a page that has no title bar
+/// above it: `env(titlebar-height)` and the like in styles.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TitlebarArea {
+    pub height: f32,
+    /// The width of the buttons on the left, with the room around them.
+    pub left: f32,
+    pub right: f32,
+}
+
 pub(crate) struct Inner {
     pub nodes: SlotMap<NodeId, Node>,
     pub root: NodeId,
@@ -72,6 +82,7 @@ pub(crate) struct Inner {
     pub resize_listeners: Vec<NodeId>,
     pub size: (f32, f32),
     pub scale: f32,
+    pub titlebar: TitlebarArea,
     pub theme: Theme,
     pub reduced_motion: bool,
     pub restyle: HashSet<NodeId>,
@@ -128,6 +139,7 @@ impl Tree {
                 resize_listeners: vec![],
                 size,
                 scale,
+                titlebar: TitlebarArea::default(),
                 theme: Theme::light(),
                 reduced_motion: false,
                 restyle: HashSet::from([root]),
@@ -214,6 +226,15 @@ impl Tree {
             s.restyle_all = true;
             s.reflow = true;
         });
+    }
+    pub fn set_titlebar(&self, area: TitlebarArea) {
+        if self.read(|s| s.titlebar != area) {
+            self.edit(|s| {
+                s.titlebar = area;
+                s.restyle_all = true;
+                s.reflow = true;
+            });
+        }
     }
     pub fn set_theme(&self, theme: Theme) {
         if self.read(|s| s.theme != theme) {

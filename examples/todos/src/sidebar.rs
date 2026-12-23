@@ -87,10 +87,12 @@ impl View for Sidebar {
 }
 
 const SIDE: Style = css! {
-    display: flex; flex-direction: column; gap: 14px; padding: 18px 12px;
+    display: flex; flex-direction: column; gap: 14px; padding: 18px 12px; app-region: drag;
+    padding-top: max(18px, env(titlebar-height));
     background: $soft; border-right: 1px solid $border;
     @media (max-width: 560px) {
-        flex-direction: row; align-items: center; padding: 8px 12px;
+        flex-direction: row; align-items: center; padding: 8px 12px; min-height: env(titlebar-height);
+        padding-left: max(12px, env(titlebar-inset-left)); padding-right: max(12px, env(titlebar-inset-right));
         border-right: none; border-bottom: 1px solid $border;
     }
 };

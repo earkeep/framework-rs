@@ -4,6 +4,7 @@ mod desk;
 
 use earkeep_framework::{
     prelude::*,
+    scene::Point,
     testing::{check_all_stories, mount},
 };
 use earkeep_gallery::{
@@ -178,4 +179,23 @@ fn pictures() {
     d.press("Escape");
     d.ui.resize(620.0, 900.0);
     save("narrow.png", &d);
+}
+
+#[test]
+fn the_toolbar_leaves_room_for_the_buttons_of_the_window() {
+    let d = desk::edit("One.\n");
+    for (left, right) in [(84.0, 0.0), (0.0, 138.0)] {
+        for width in [1080.0, 660.0, 420.0] {
+            d.ui.resize(width, 600.0);
+            d.ui.set_titlebar(46.0, left, right);
+            assert!(d.ui.tree().drags_window(Point::new(4.0, 4.0)));
+            for tool in
+                d.ui.all_by_role(Role::Button).iter().map(|b| b.semantics().bounds).filter(|b| b.bottom() < 100.0)
+            {
+                assert!(tool.x >= 0.0 && tool.right() <= width, "{width}: {tool:?} is cut off");
+                let clear = tool.y >= 46.0 || (tool.x >= left && tool.right() <= width - right);
+                assert!(clear, "{width}: {tool:?} is under the buttons");
+            }
+        }
+    }
 }

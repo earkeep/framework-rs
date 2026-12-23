@@ -257,3 +257,29 @@ fn the_window_changes_kits() {
     }
 }
 container! { pub Outside { provides: [Settings] } }
+
+/// As on macOS and on Windows. `SCREENSHOTS` shows whether anything lies under the buttons.
+#[test]
+fn the_page_leaves_room_for_the_buttons_of_the_window() {
+    use earkeep_framework::{container::Store, shell::titlebar, view::component};
+    each_kit!(|ui, settings, place, name| {
+        ui.set_titlebar(52.0, 84.0, 0.0);
+        let first = ui.by_role(Role::Button, "Controls").semantics().bounds;
+        assert!(first.y >= 52.0, "{name}: {first:?}");
+        assert!(ui.tree().drags_window(earkeep_framework::scene::Point::new(20.0, 20.0)));
+        shot(&ui, &format!("{name}-window-mac"));
+        let _ = &place;
+    });
+    let area = titlebar::drawn_area(Some(52.0));
+    let settings = Settings::default();
+    settings.kit.set(2);
+    let page = component::<fluent::Page>(fluent::PageProps { settings: settings.clone(), place: Value::default() });
+    let shown = Value::new(titlebar::Shown { height: area.height, ..Default::default() });
+    let all = Template::Fragment(vec![page, titlebar::controls(shown, Rc::new(|_| ()))]);
+    let ui = Ui::new(Store::root("test", |_| ()), all, None, (900.0, 860.0));
+    ui.set_theme(settings.theme());
+    ui.set_titlebar(area.height, area.left, area.right);
+    let (dark, minimize) = (ui.by_role(Role::Switch, "Dark"), ui.by_role(Role::Button, "Minimize"));
+    assert!(dark.semantics().bounds.right() <= minimize.semantics().bounds.x);
+    shot(&ui, "windows-window");
+}

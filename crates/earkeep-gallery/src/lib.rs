@@ -70,7 +70,13 @@ fn open(themes: Themes, find: fn(&str) -> Option<AnyToken>) {
     };
     let (light, dark) = (look(false), look(true));
     App::new(Outside { themes, comments: Rc::new(Folder::of_project()), memory: Rc::new(PicksFile::of_project()) })
-        .window(Window::titled("Gallery").size(1280.0, 860.0).min_size(480.0, 320.0))
+        .window(
+            Window::titled("Gallery")
+                .size(1280.0, 860.0)
+                .min_size(480.0, 320.0)
+                .titlebar_height(58.0)
+                .icon(icons::mark()),
+        )
         .themes(light, dark)
         .tokens(find)
         .run::<Gallery>();

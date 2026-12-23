@@ -4,11 +4,12 @@ use std::time::Duration;
 
 use earkeep_lifecycle::clock;
 use earkeep_scene::{Affine, Point};
-use earkeep_style::State;
+use earkeep_style::{AppRegion, State};
 use earkeep_text::{Editor, Move};
 
 use crate::{
-    Button, Event, EventKind, KeyPress, Modifiers, NodeId, Tag, Tree, event::dispatch, paint::SCROLLBAR, tree::Inner,
+    Button, Event, EventKind, Handler, KeyPress, Modifiers, NodeId, Tag, Tree, event::dispatch, paint::SCROLLBAR,
+    tree::Inner,
 };
 
 const MULTI_CLICK: Duration = Duration::from_millis(400);
@@ -95,6 +96,27 @@ impl Tree {
     pub fn pointer_left(&self) {
         self.0.state.borrow_mut().pointer.position = None;
         self.refresh_hover();
+    }
+
+    /// Whether a press here is meant for the window: it is on an `app-region: drag`, and nothing in
+    /// between wants it.
+    pub fn drags_window(&self, p: Point) -> bool {
+        use EventKind::{Click, DoubleClick, PointerDown, PointerUp};
+        let Some(hit) = self.hit_test(p).filter(|_| self.read(|s| s.scrollbar_at(p).is_none())) else { return false };
+        self.read(|s| {
+            for node in s.path(hit).into_iter().map(|id| &s.nodes[id]) {
+                let takes =
+                    |h: &Handler| !h.on.window && [Click, DoubleClick, PointerDown, PointerUp].contains(&h.on.kind);
+                let own = node.is_control() || node.can_focus() || node.handlers.iter().any(takes);
+                if own || node.tag == Tag::Layer || node.sheet.app_region == AppRegion::NoDrag {
+                    return false;
+                }
+                if node.sheet.app_region == AppRegion::Drag {
+                    return true;
+                }
+            }
+            false
+        })
     }
 
     pub fn pointer_pressed(&self, p: Point, button: Button, modifiers: Modifiers) {

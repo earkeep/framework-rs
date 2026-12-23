@@ -128,7 +128,8 @@ impl Tree {
                     above.for_each(|l| s.describe(l, &mut children));
                 }
                 None => {
-                    s.nodes[s.root].children.iter().for_each(|c| s.describe(*c, &mut children));
+                    let page = s.nodes[s.root].children.iter().filter(|c| s.nodes[**c].tag != Tag::Layer);
+                    page.for_each(|c| s.describe(*c, &mut children));
                     s.stacked_layers().into_iter().for_each(|l| s.describe(l, &mut children));
                 }
             }

@@ -8,6 +8,7 @@ mod atlas;
 mod gpu;
 mod instance;
 
+pub use atlas::rasterize;
 pub use gpu::{Gpu, GpuError, Offscreen, WindowSurface, screenshot};
 pub use wgpu::SurfaceTarget;
 

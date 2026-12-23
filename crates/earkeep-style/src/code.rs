@@ -149,10 +149,10 @@ impl<T: ToCode> ToCode for Option<T> {
 
 /// An enum of CSS keywords.
 macro_rules! keywords {
-    ($($(#[$doc:meta])* $name:ident { $($variant:ident = $css:literal),+ $(,)? })+) => { $(
+    ($($(#[$doc:meta])* $name:ident { $($(#[$vdoc:meta])* $variant:ident = $css:literal),+ $(,)? })+) => { $(
         $(#[$doc])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-        pub enum $name { $($variant),+ }
+        pub enum $name { $($(#[$vdoc])* $variant),+ }
         impl $crate::ToCode for $name {
             const NAME: &'static str = stringify!($name);
             fn code(&self, out: &mut String) {

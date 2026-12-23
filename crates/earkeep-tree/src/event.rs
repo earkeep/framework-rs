@@ -110,6 +110,26 @@ pub struct KeyPress {
     pub modifiers: Modifiers,
     pub repeat: bool,
 }
+impl KeyPress {
+    /// `Enter`, `a`, `Space`, `cmd+shift+z`. `cmd` is Ctrl where there is no Cmd.
+    pub fn parse(keys: &str) -> Result<Self, String> {
+        let mut modifiers = Modifiers::NONE;
+        let mut key = keys;
+        while let Some((modifier, rest)) = key.split_once('+').filter(|(_, rest)| !rest.is_empty()) {
+            match modifier {
+                "cmd" => (modifiers.meta, modifiers.ctrl) = (Modifiers::CMD.meta, Modifiers::CMD.ctrl),
+                "ctrl" => modifiers.ctrl = true,
+                "alt" => modifiers.alt = true,
+                "shift" => modifiers.shift = true,
+                other => return Err(format!("no modifier `{other}`: there are cmd, ctrl, alt and shift")),
+            }
+            key = rest;
+        }
+        let key = if key == "Space" { " " } else { key };
+        let text = (key.chars().count() == 1).then(|| key.into());
+        Ok(KeyPress { key: key.into(), text, modifiers, repeat: false })
+    }
+}
 
 pub struct Event {
     pub kind: EventKind,

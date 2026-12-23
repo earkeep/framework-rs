@@ -1,4 +1,4 @@
-//! Lucide's (ISC), and the gallery's own mark.
+//! Lucide's (ISC), and the framework's own.
 use earkeep_framework::prelude::*;
 
 macro_rules! icons {
@@ -20,13 +20,7 @@ icons! {
     moon = "<path d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'/>";
 }
 
-/// Frames on a table.
+/// The framework's.
 pub fn mark() -> Svg {
-    svg!(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>
-            <rect width='32' height='32' rx='8' fill='#4a9eff'/>
-            <g fill='#ffffff'><rect x='7' y='8' width='11' height='8' rx='2'/><rect x='20' y='8' width='5' height='8' rx='2' opacity='.7'/>
-            <rect x='7' y='18' width='5' height='6' rx='2' opacity='.7'/><rect x='14' y='18' width='11' height='6' rx='2'/></g>
-        </svg>"
-    )
+    svg!(include_str!("framework.svg"))
 }

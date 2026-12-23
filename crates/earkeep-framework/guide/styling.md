@@ -64,3 +64,20 @@ The path starts with the name of a crate or with `crate::`.
 Colours for hovering, pressing and containers are derived from these and follow. `accent`, `on-accent`, `paper`, `ink`, `danger` and `radius` exist in all three, with the same meaning. Each kit's `token` module lists the rest. To change one place only, every component takes a `style`.
 
 Components have the same names and props in each kit, so changing kits is changing one `use`.
+
+## Windows without a title bar
+
+`Window::titled("Notes").without_titlebar()` gives the page the whole window. macOS keeps its round buttons; on Windows and Linux the framework draws the buttons. With `.titlebar_height(52.0)` they sit in the middle of a strip as high as your toolbar.
+
+Leave them room, and say where the window can be moved by:
+
+```
+# use earkeep_framework::prelude::*;
+const TOOLBAR: Style = css! {
+    display: flex; align-items: center; min-height: env(titlebar-height); app-region: drag;
+    padding-left: max(16px, env(titlebar-inset-left));
+    padding-right: max(16px, env(titlebar-inset-right));
+};
+```
+
+All three are 0 in a window with a title bar, in full screen the insets are, and in tests until `ui.set_titlebar(52.0, 84.0, 0.0)`. Buttons, fields and whatever listens to the pointer work as usual inside `app-region: drag`; `no-drag` takes out anything else. `max()` takes pixels and one `env()`, nothing more.

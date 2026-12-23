@@ -190,6 +190,7 @@ fn volume(v: Volume) -> Template {
 
 const TOP: Style = css! {
     display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 10px; border-bottom: 1px solid $border;
+    padding-top: max(16px, env(titlebar-height)); app-region: drag;
 };
 const VOLUME: Style = css! { display: flex; flex-direction: column; gap: 8px; };
 const FIGURES: Style = css! { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; };

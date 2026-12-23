@@ -197,6 +197,7 @@ impl Gallery {
                         <StoryFrame story={f.story} place={f.rect} />
                     })}
                 </box>
+                <box style={STRIP} />
             </box>
         }
     }
@@ -451,6 +452,8 @@ fn zoom(stage: &Stage) -> Template {
 
 const PAGE: Style = css! { position: relative; height: 100%; background: $ground; overflow: clip; };
 const VIEWPORT: Style = css! { position: absolute; inset: 0; overflow: clip; cursor: grab; };
+/// Beside and behind the bar. The canvas still hears the wheel here.
+const STRIP: Style = css! { position: absolute; top: 0; left: 0; right: 0; height: env(titlebar-height); app-region: drag; cursor: default; };
 const HELD: Style = css! { cursor: grabbing; };
 const CROSS: Style = css! { cursor: crosshair; };
 const GRID: Style = css! { position: absolute; inset: 0; pointer-events: none; };
@@ -481,10 +484,12 @@ const SET_NAME: Style = css! {
 
 /* The tools are on its right. */
 const BAR_AT: Style = css! {
-    position: absolute; top: 16px; left: 16px; right: 144px; z-index: 10; display: flex; pointer-events: none;
+    position: absolute; top: 8px; left: max(16px, env(titlebar-inset-left)); right: 144px; z-index: 10; display: flex;
+    padding-right: env(titlebar-inset-right); pointer-events: none;
 };
 const BAR: Style = css! {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px; background: $paper; border: 1px solid $border; border-radius: 12px;
+    app-region: drag;
 };
 const LOGO: Style = css! { padding: 0 4px; border-radius: 8px; };
 const MARK: Style = css! { width: 32px; height: 32px; };
@@ -502,7 +507,8 @@ const SMALL: Style = css! { width: 14px; height: 14px; color: $text-2; };
 const INK: Style = css! { color: $ink; };
 
 const TOOLS: Style = css! {
-    position: absolute; top: 16px; right: 16px; z-index: 10; display: flex; flex-direction: column; align-items: flex-end;
+    position: absolute; top: 8px; right: max(16px, env(titlebar-inset-right)); z-index: 10; display: flex; flex-direction: column;
+    align-items: flex-end;
     gap: 8px;
 };
 const TOOLS_ROW: Style = css! { display: flex; align-items: center; gap: 8px; };
@@ -563,7 +569,7 @@ const SEARCH: Style = css! {
 
 const INDEX: Style = css! {
     position: absolute; inset: 0; display: flex; flex-direction: column; gap: 40px; padding: 80px 40px 40px;
-    overflow-y: auto;
+    overflow-y: auto; app-region: drag;
 };
 const INDEX_GROUP: Style = css! {
     margin-bottom: 16px; font-size: 12px; font-weight: 700; letter-spacing: 0.7px; color: $text-3;

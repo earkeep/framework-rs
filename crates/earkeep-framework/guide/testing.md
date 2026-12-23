@@ -68,3 +68,7 @@ assert!(ui.has_text("2 so far"));
 ```
 
 `ui.advance(…)` lets time pass, `ui.type_text(…)` and `ui.press(…)` are the keyboard, `assert_screenshot` compares pictures.
+
+## An agent in the real window
+
+`earkeep-mcp` is an MCP server that starts a debug build, reads its page as an outline, clicks, types and takes pictures. The app needs nothing for it. See its [README](https://github.com/earkeep/framework-rs/tree/main/crates/earkeep-mcp).

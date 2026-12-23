@@ -3,14 +3,14 @@
 use std::cell::RefCell;
 
 use earkeep_style::{
-    AlignContent, AlignItems, AutoFlow, Breadth, ContainerType, Display, Family, FlexDirection, FlexWrap, GridLine,
-    Items, Length, LineHeight, Overflow, Position, Repeat, Sheet, State, Str, Style, Surroundings, TextDecoration,
-    Theme, Track, TrackItem, WhiteSpace, live,
+    AlignContent, AlignItems, AutoFlow, Breadth, ContainerType, Display, Env, Family, FlexDirection, FlexWrap,
+    GridLine, Items, Length, LineHeight, Overflow, Position, Repeat, Sheet, State, Str, Style, Surroundings,
+    TextDecoration, Theme, Track, TrackItem, WhiteSpace, live,
 };
 use earkeep_text::TextStyle;
 use taffy::prelude::{FromLength, FromPercent, TaffyAuto, TaffyMaxContent, TaffyMinContent, TaffyZero};
 
-use crate::{NodeId, Tag, animate::Look, tree::Inner};
+use crate::{NodeId, Tag, TitlebarArea, animate::Look, tree::Inner};
 
 /// What the framework sets on its own elements, before the author's styles.
 pub(crate) fn defaults(tag: Tag) -> Vec<Style> {
@@ -53,6 +53,7 @@ pub(crate) fn defaults(tag: Tag) -> Vec<Style> {
 pub(crate) struct Units<'a> {
     pub theme: &'a Theme,
     pub window: (f32, f32),
+    pub titlebar: TitlebarArea,
     pub font_size: f32,
 }
 
@@ -64,6 +65,11 @@ impl Units<'_> {
             Length::Em(v) => v * self.font_size,
             Length::Vw(v) => v * self.window.0,
             Length::Vh(v) => v * self.window.1,
+            Length::Env(of, least) => least.max(match of {
+                Env::TitlebarHeight => self.titlebar.height,
+                Env::TitlebarInsetLeft => self.titlebar.left,
+                Env::TitlebarInsetRight => self.titlebar.right,
+            }),
             Length::Token(t) => self.theme.length(t),
             _ => return None,
         })
@@ -302,7 +308,7 @@ fn layout_style(s: &Sheet, tag: Tag, u: &Units) -> taffy::Style {
 
 impl Inner {
     pub fn units(&self, font_size: f32) -> Units<'_> {
-        Units { theme: &self.theme, window: self.size, font_size }
+        Units { theme: &self.theme, window: self.size, titlebar: self.titlebar, font_size }
     }
 
     pub fn text_style(&self, id: NodeId) -> TextStyle {
