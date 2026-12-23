@@ -1,0 +1,1199 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earkeep for Rust design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--paper:#fdfbf7;--panel:#f7f3eb;--card:#fff;--alt:#f7f3ea;--border:#e6ddcd;--hair:#ece6da;--ink:#322e27;--t2:#6f685b;--t3:#7a7263;--accent:#4a9eff;--strong:#1668d8;--on:#fff;--soft:#4a9eff12;--sel:#4a9eff33;--sb:#4a9eff38;--kw:#1668d8;--str:#8a5a00;--ok:#2f7d4f;--err:#b3372c;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#1c1a17;--panel:#211f1b;--card:#2a2723;--alt:#25221e;--border:#3a352e;--hair:#312d27;--ink:#ece6dc;--t2:#b5ac9c;--t3:#9a9282;--strong:#6db1ff;--soft:#4a9eff1a;--sel:#4a9eff40;--sb:#4a9eff4d;--kw:#7ab8ff;--str:#dcae5a;--ok:#7cc79a;--err:#ff8f84}}
+:root[data-theme=dark]{color-scheme:dark;--paper:#1c1a17;--panel:#211f1b;--card:#2a2723;--alt:#25221e;--border:#3a352e;--hair:#312d27;--ink:#ece6dc;--t2:#b5ac9c;--t3:#9a9282;--strong:#6db1ff;--soft:#4a9eff1a;--sel:#4a9eff40;--sb:#4a9eff4d;--kw:#7ab8ff;--str:#dcae5a;--ok:#7cc79a;--err:#ff8f84}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:clip}
+.top{background:var(--panel);border-bottom:1px solid var(--border);padding:32px max(4vw,16px) 28px}
+.in{max-width:1160px;margin:auto}
+.brand{display:flex;gap:10px;align-items:center;font-weight:600}.brand svg{width:28px;height:28px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.08;letter-spacing:-.03em;margin:24px 0 12px;max-width:20ch;text-wrap:balance}
+.lead{font-size:19px;color:var(--t2);max-width:66ch;margin:0 0 10px}
+.status,.fine,.caption{font-size:14px;color:var(--t3);max-width:80ch}.status{margin:0 0 24px}.fine{margin:12px 0 0}
+.tried{display:inline-block;font-size:12px;font-weight:600;color:var(--ok);border:1px solid currentColor;border-radius:4px;padding:0 5px;line-height:1.5;white-space:nowrap}
+.demo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:stretch}
+.win,.insp{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:0 16px 16px}
+.win{display:flex;flex-direction:column}
+.bar{display:flex;gap:6px;align-items:center;height:36px;margin:0 -16px 14px;padding:0 12px;border-bottom:1px solid var(--hair);font-size:13px}.bar i{width:11px;height:11px;border-radius:50%;background:var(--border)}.bar b{margin:0 auto;transform:translateX(-24px)}
+.win form{display:flex;gap:8px}.win input:not([type]){flex:1;font:inherit;color:inherit;background:var(--paper);padding:8px 12px;border:1px solid var(--border);border-radius:8px;width:100%}
+button{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--ink);padding:8px 14px;min-height:40px;cursor:pointer}
+#d-add{background:var(--strong);border-color:transparent;color:var(--paper)}#d-add:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--strong);outline-offset:2px}
+.win ul,.insp ul{list-style:none;padding:0;margin:10px 0}
+#d-list{max-height:200px;overflow:auto}
+.win li{margin:0}.win label{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--hair);cursor:pointer;overflow-wrap:anywhere}.win label input{width:18px;height:18px;flex:none;accent-color:var(--strong)}.win .done{color:var(--t3);text-decoration:line-through}
+#d-count{margin:4px 0 14px;font-size:14px;color:var(--t2)}
+.try{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}.try button{font-size:14px}
+.insp{padding-top:14px;display:flex;flex-direction:column}
+.cap{font-size:14px;margin:0;color:var(--t2)}
+#d-parts{font:13px/1.5 var(--mono);max-height:266px;overflow:auto}
+#d-parts li{display:flex;justify-content:space-between;gap:12px;padding:3px 8px;border-radius:6px;margin:0 0 2px;color:var(--t3);transition:background .5s}
+#d-parts li.on{background:var(--sel);color:var(--ink);transition:none}
+.stages{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:auto 0 10px}
+.stages span{text-align:center;font-size:13px;font-weight:600;padding:6px 2px;border-radius:6px;border:1px solid var(--border);color:var(--t3)}.stages .on{background:var(--strong);color:var(--paper);border-color:transparent}
+.layout{display:grid;grid-template-columns:220px minmax(0,820px);gap:48px;justify-content:center;padding:0 max(4vw,16px)}
+nav{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:44px 0;font-size:14px}
+nav a{display:block;padding:4px 10px;border-radius:8px;color:var(--t2);text-decoration:none;font-weight:500}nav a:hover{background:var(--soft);color:var(--ink)}
+main{padding-bottom:96px}
+h2{font-size:26px;letter-spacing:-.02em;line-height:1.2;margin:56px 0 14px}h2:first-child{margin-top:44px}h3{font-size:19px;margin:32px 0 8px}
+p,ul,ol{margin:0 0 16px}li{margin-bottom:6px}main>p,main li{max-width:74ch}
+code{font:.87em/1.5 var(--mono)}:not(pre)>code{background:var(--alt);border:1px solid var(--hair);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+pre{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px;overflow-x:auto;margin:0 0 18px;tab-size:4}pre code{font-size:13px;line-height:1.6}
+.k{color:var(--kw)}.s{color:var(--str)}.c{color:var(--t3)}.err b{color:var(--err)}
+.file{font:500 13px var(--mono);color:var(--t3);margin:0 0 4px}
+.tw{overflow-x:auto;margin:0 0 18px}table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--hair)}th{font-size:13px;color:var(--t3)}
+.mx td:not(:first-child),.mx th:not(:first-child){text-align:center;padding:9px 6px}.mx .y{background:var(--sel);font-weight:600;border:2px solid var(--paper)}
+.rules{list-style:none;padding:0}.rules li{border-left:2px solid var(--sb);padding-left:14px;margin-bottom:10px}
+.id{font:600 12px/1.6 var(--mono);color:var(--strong);background:var(--soft);border:1px solid var(--sb);border-radius:4px;padding:0 4px;margin-right:8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-bottom:8px}
+figure{margin:0 0 18px;display:flex;flex-direction:column;padding-top:23px}figcaption{font-size:14px;color:var(--t3);margin-top:8px}
+.shell{flex:1;min-height:230px;display:grid;grid-template-columns:132px minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"side head" "side main";gap:8px;font-size:14px}
+.shell>div{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 12px}.side{grid-area:side;display:flex;flex-direction:column;gap:6px;color:var(--t2)}.head{grid-area:head;display:flex;justify-content:space-between;align-items:center}.btn{background:var(--strong);color:var(--paper);border-radius:6px;padding:3px 10px;font-weight:600}.mainb{grid-area:main;display:flex;flex-direction:column;gap:8px}.mainb span{height:26px;border-radius:6px;background:var(--sel)}
+.nest,.nest div:not(.r){border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--soft)}.nest{margin-bottom:18px;font-size:14.5px}.nest p{margin:0 0 8px}.r{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pipe{list-style:none;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.pipe li{background:var(--strong);color:var(--paper);padding:12px 10px 12px 22px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%,12px 50%);font-size:13px;line-height:1.35}.pipe li:first-child{clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%);padding-left:12px}.pipe b{display:block;font-size:16px;margin-bottom:3px}.pipe code{background:none;border:0;padding:0}
+.steps span{display:block;color:var(--t2)}
+.alts{border:1px solid var(--border);border-radius:12px;padding:0 16px 2px;margin:0 0 22px;background:var(--card)}.alts>section{padding-top:14px}.alts>section[hidden]{display:none}.alts h4{margin:0 0 8px;font-size:16px}.alts pre{margin-bottom:12px}.alts .file{display:none}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 -16px;padding:8px 12px;border-bottom:1px solid var(--hair)}.tabs button{border-color:transparent;background:none;font-size:14.5px;padding:7px 12px;color:var(--t2)}.tabs [aria-selected=true]{background:var(--sel);color:var(--ink)}.tabs small{font-size:12px;color:var(--ok);margin-left:6px}
+.pipe.four{grid-template-columns:repeat(4,1fr)}
+.note{background:var(--soft);border:1px solid var(--sb);border-radius:12px;padding:10px 16px;font-size:14.5px}
+.big{border:1px solid var(--border);background:var(--card);border-radius:12px;padding:18px;margin-bottom:18px}.big p{font-size:18px;margin:0 0 14px}.big p b{display:block;font-size:34px;letter-spacing:-.02em;line-height:1.15}.bars div{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:10px;align-items:center;font-size:14px;margin-top:6px}.bars i{height:16px;border-radius:4px;background:var(--strong)}.bars .w{background:var(--err)}.bars b{text-align:right}
+.gal{display:grid;grid-template-columns:150px minmax(0,1fr);border:1px solid var(--border);border-radius:12px;overflow:hidden;font-size:13px;margin-bottom:8px;background:var(--card)}.gside{padding:12px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--hair);color:var(--t2)}.gside b{color:var(--ink);margin-top:6px}.gside .cur{background:var(--sel);color:var(--ink);border-radius:6px;padding:2px 6px;margin:0 -6px}.gcan{padding:12px;background:radial-gradient(var(--border) 1px,transparent 1px) 0 0/16px 16px var(--paper)}.gpick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.gpick span{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:2px 8px}.grow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.grow small{grid-column:1/-1;font-weight:700;font-size:13px}.gf{position:relative;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:26px 8px 8px;min-height:110px}.gf i{position:absolute;top:5px;left:8px;font-style:normal;color:var(--t2)}.gf u{display:block;height:20px;border-radius:5px;background:var(--sel);margin-bottom:6px}.gf .e{background:none;border:1px dashed var(--t3)}.gf .l{width:50%;margin:16px auto;height:8px}.gf .n{height:11px;margin-bottom:4px}.gf.v{border-color:var(--strong)}.gf em{position:absolute;right:-7px;bottom:22px;width:20px;height:20px;border-radius:50%;background:var(--strong);color:var(--paper);text-align:center;line-height:20px;font-style:normal;font-weight:700}
+@media(max-width:960px){.layout{display:block}nav{position:static;display:flex;overflow-x:auto;padding:12px 0;max-height:none}nav a{flex:none}h2:first-child{margin-top:20px}main{max-width:820px;margin:auto}}
+@media(max-width:680px){.demo,.two,.r{grid-template-columns:minmax(0,1fr)}figure{padding-top:0}.pipe,.pipe.four{grid-template-columns:1fr}.gal{grid-template-columns:minmax(0,1fr)}.gside{display:none}.grow{grid-template-columns:repeat(2,minmax(0,1fr))}.pipe li,.pipe li:first-child{clip-path:none;border-radius:8px;padding:10px 12px}
+.tw table{min-width:560px}.tw table.mx{min-width:0;font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style></head>
+<body>
+<header class="top"><div class="in">
+<div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><title>Earkeep framework</title><defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><polygon points="473,500 473,622 700,622 700,370 528,370 528,500"/></mask></defs><rect width="1024" height="1024" rx="224" fill="#4a9eff"/><g transform="translate(552.48 512) scale(.92) translate(-395.5 -516.5)" fill="#fff"><g mask="url(#m)"><path transform="translate(0 1024) scale(.1 -.1)" d="M3293 7664 c-272 -39 -496 -124 -713 -269 -434 -290 -714 -776 -789 -1364 -16 -121 -13 -399 4 -527 62 -456 249 -879 596 -1350 102 -139 222 -321 266 -404 41 -78 102 -225 133 -320 107 -325 179 -464 318 -612 298 -318 758 -434 1167 -296 393 133 655 437 731 850 18 98 15 243 -6 313 -16 54 -102 139 -155 154 -130 36 -265 -12 -317 -112 -25 -49 -47 -143 -48 -207 -2 -129 -56 -248 -156 -346 -163 -160 -399 -212 -610 -133 -68 26 -180 105 -233 166 -53 60 -108 174 -155 320 -108 339 -226 567 -454 881 -195 269 -268 385 -355 564 -143 297 -201 530 -200 818 0 189 15 290 69 468 163 537 599 882 1116 882 347 0 655 -141 870 -398 84 -100 114 -145 178 -270 69 -133 114 -185 186 -211 108 -41 202 -23 281 54 68 66 91 137 74 226 -21 104 -71 210 -174 364 -250 374 -606 631 -1003 726 -199 47 -439 60 -621 33z M3320 6679 c-318 -83 -535 -331 -607 -694 -30 -150 -20 -403 22 -560 64 -238 151 -388 225 -388 57 0 57 1 45 308 -9 218 1 343 36 473 45 171 146 306 274 367 64 31 81 35 153 35 103 0 173 -25 241 -86 94 -84 137 -224 112 -359 -20 -105 -52 -155 -188 -288 -204 -199 -263 -299 -299 -502 -18 -102 -18 -161 1 -270 41 -236 175 -419 380 -521 213 -105 429 -120 705 -48 333 88 606 211 904 409 362 241 686 715 770 1125 8 41 20 89 26 105 6 19 9 131 8 305 l-3 275 -24 -95 c-59 -237 -148 -439 -269 -610 -152 -215 -441 -462 -712 -608 -105 -57 -183 -95 -198 -96 -9 -1 -50 -23 -91 -49 -307 -200 -676 -310 -842 -252 -91 33 -129 95 -129 214 0 96 5 104 156 257 162 163 231 283 285 492 27 104 33 330 10 422 -44 184 -110 307 -227 424 -160 159 -345 235 -574 235 -82 0 -137 -6 -190 -20z"/></g><path d="M450 578l33-14" stroke="#fff" stroke-width="54" stroke-linecap="round"/></g><g fill="none" stroke="#fff" stroke-width="50.6" stroke-linecap="round" stroke-linejoin="round"><path d="M258.5 345.9L175.7 511.5l82.8 165.6M770.1 345.9l82.8 165.6-82.8 165.6"/></g></svg><span>Earkeep framework for Rust</span></div>
+<h1>Native views that know only an interface</h1>
+<p class="lead">A design for a GPU-rendered Rust GUI framework that keeps what makes the Earkeep framework itself: ViewModel interfaces, a container checked at build time, and updates that touch only what changed. Styling is CSS without the cascade.</p>
+<p class="status">Third draft, 22 December 2026, for macOS, Windows, Linux, iOS and Android. The desktop part is now built; the README lists what is there and what is not. Where the code differs, the code is right: the attribute on a view is <code>#[component]</code> and not <code>#[view]</code>, and story tests are plain functions and not <code>async</code>. The ideas that depend on what Rust allows were tried in a throwaway prototype, and are marked <span class="tried">tried</span>.</p>
+
+<div class="demo" id="demo">
+  <div class="win"><div class="bar"><i></i><i></i><i></i><b>Todos</b></div>
+    <form id="d-form"><input id="d-input" aria-label="New todo" placeholder="What needs doing?" autocomplete="off"><button id="d-add">Add</button></form>
+    <ul id="d-list"></ul>
+    <p id="d-count"></p>
+    <div class="try"><button type="button" id="d-swap">Swap two ticks</button><button type="button" id="d-reset">Reset</button></div>
+  </div>
+  <div class="insp">
+    <p class="cap" id="d-event" aria-live="polite">Type, tick or add. The parts that ran light up here.</p>
+    <ul id="d-parts"></ul>
+    <div class="stages" id="d-stages"></div>
+    <p class="cap" id="d-sum"></p>
+  </div>
+</div>
+<p class="fine">This is a JavaScript simulation of the update rules below, not the framework running. "Swap two ticks" makes two writes that leave the count the same, so the count part does not run.</p>
+</div></header>
+
+<div class="layout"><nav id="nav" aria-label="Sections"></nav><main>
+
+<h2 id="decisions">The main decisions</h2>
+<div class="tw"><table><tr><th>Question</th><th>Decision</th><th>Why</th></tr>
+<tr><td>What runs on a change?</td><td>Only the template parts that read the changed value, on a retained element tree</td><td>Same as Earkeep. No virtual tree to diff, and no whole-view re-run.</td></tr>
+<tr><td>How is state observed?</td><td>Explicit field types (<code>Value&lt;T&gt;</code>, <code>List&lt;T&gt;</code>) in plain structs, and <code>#[computed]</code> on getters</td><td>Rust cannot intercept a field access. A visible type is more honest than a macro that rewrites <code>self.x = y</code>.</td></tr>
+<tr><td>Who checks the wiring?</td><td><code>rustc</code>, through trait bounds the macros emit</td><td>There is no whole-program plugin in Rust, and none is needed for the important checks.</td></tr>
+<tr><td>How are views written?</td><td>A <code>view!</code> macro with Earkeep's JSX names, lowered to a public builder API</td><td>One mental model across both frameworks. The builder is there for people who do not want the macro.</td></tr>
+<tr><td>How are they styled?</td><td><code>css!</code> blocks that compile to constants and are set on elements directly</td><td>CSS names and values, with no selectors, specificity or inheritance between boxes.</td></tr>
+<tr><td>Who does layout and text?</td><td>Taffy for flexbox, grid and block; Parley for shaping and line breaking</td><td>Both are hard to write well and exist already.</td></tr>
+<tr><td>How do we know the CSS is right?</td><td>Cases measured in browsers, frozen to files</td><td>1,106 cases from the browsers' own suite already run on Taffy without a browser</td></tr>
+<tr><td>How do edits reach a running app?</td><td>Styles and markup as data, without compiling; code by swapping a library or restarting</td><td>Most view edits are markup, and on an iPhone data is all that can be sent</td></tr>
+<tr><td>Who draws?</td><td>Our own small renderer on wgpu: rectangles, glyphs, images</td><td>An app UI is almost entirely those three. A general vector renderer is more than we need.</td></tr>
+</table></div>
+
+<h2 id="carries-over">What carries over, and what cannot</h2>
+<p>The TypeScript framework leans on two things Rust does not have: a build plugin that sees the whole program, and objects that can be observed in place. Everything else maps closely.</p>
+<div class="tw"><table><tr><th>Earkeep (TypeScript)</th><th>Here (Rust)</th><th>Difference</th></tr>
+<tr><td>ViewModel <code>interface</code></td><td><code>trait</code>, used as <code>dyn Trait</code></td><td>None that matters</td></tr>
+<tr><td><code>ViewElement&lt;VM, P, E&gt;</code>, <code>UIElement&lt;P, E&gt;</code></td><td><code>View</code> and <code>Ui</code> traits</td><td>No base class</td></tr>
+<tr><td>Plain fields, made observable by the plugin</td><td><code>Value&lt;T&gt;</code>, <code>List&lt;T&gt;</code>, <code>Dict&lt;K, V&gt;</code></td><td>You write the type, and <code>.get()</code> and <code>.set()</code></td></tr>
+<tr><td>Getters cached automatically</td><td><code>#[computed]</code> on the method</td><td>Opt in, one attribute</td></tr>
+<tr><td><code>@container&lt;Provides, Needs&gt;()</code> and a services file</td><td><code>container!</code>, or <code>#[view(needs(…))]</code></td><td>The two are one item, because one macro must see both lists</td></tr>
+<tr><td><code>html`…`</code> or JSX</td><td><code>view!</code></td><td>Text is quoted, since a macro does not receive whitespace</td></tr>
+<tr><td><code>AbortSignal</code></td><td><code>Life</code></td><td>Better: dropping a future cancels it</td></tr>
+<tr><td>A story's mock is a plain object</td><td>A stub struct from <code>#[view_model]</code></td><td>Generated, with a settable value per getter</td></tr>
+<tr><td>Global CSS, <code>static styles</code></td><td><code>css!</code> on the element</td><td>No cascade</td></tr>
+<tr><td>Hot module replacement</td><td><a href="#hmr">Live editing</a> in four levels</td><td>Markup and styles at once; code by swapping a library; struct changes by restarting with state put back</td></tr>
+<tr><td>SSR, hydration, resuming</td><td>Left out</td><td>A native app has no server markup to take over</td></tr>
+</table></div>
+
+<h2 id="feature">One feature, start to finish</h2>
+<p>The todo list from Earkeep's docs, in the same parts and files. The view, with the interface it needs beside it:</p>
+<p class="file">src/todos/todo_list.rs</p>
+<pre tabindex="0"><code><span class="k">use</span> earkeep::prelude::*;
+
+<span class="k">#[view_model]</span>
+<span class="k">pub</span> <span class="k">trait</span> TodoListViewModel {
+    <span class="k">fn</span> items(&amp;<span class="k">self</span>) -&gt; Snapshot&lt;Rc&lt;Todo&gt;&gt;;
+    <span class="k">fn</span> remaining(&amp;<span class="k">self</span>) -&gt; usize;
+    <span class="k">fn</span> loading(&amp;<span class="k">self</span>) -&gt; bool;
+    <span class="k">fn</span> draft(&amp;<span class="k">self</span>) -&gt; &amp;Value&lt;String&gt;;   <span class="c">// a Value: the view may write it</span>
+    <span class="k">fn</span> add(&amp;<span class="k">self</span>);
+}
+
+<span class="k">pub</span> <span class="k">struct</span> TodoList;
+
+<span class="k">#[view(needs(dyn TodoListViewModel, dyn TodoItemViewModel))]</span>
+<span class="k">impl</span> View <span class="k">for</span> TodoList {
+    <span class="k">type</span> Vm = <span class="k">dyn</span> TodoListViewModel;
+
+    <span class="k">fn</span> render(<span class="k">self</span>: Rc&lt;<span class="k">Self</span>&gt;, vm: Rc&lt;<span class="k">Self</span>::Vm&gt;) -&gt; Template {
+        <span class="k">if</span> vm.loading() {
+            <span class="k">return</span> <span class="k">view!</span> { &lt;text&gt;<span class="s">"Loading…"</span>&lt;/text&gt; };
+        }
+        <span class="k">view!</span> {
+            &lt;box style={PANEL}&gt;
+                &lt;form style={ROW} on:submit={vm.add}&gt;
+                    &lt;input style={FIELD} bind={vm.draft()} label=<span class="s">"New todo"</span> /&gt;
+                    &lt;button style={BUTTON} disabled={vm.draft().get().is_empty()}&gt;<span class="s">"Add"</span>&lt;/button&gt;
+                &lt;/form&gt;
+                {repeat(vm.items(), |t| t.id, |t| <span class="k">view!</span> { &lt;TodoItem todo={t} /&gt; })}
+                &lt;text style={COUNT}&gt;{vm.remaining()} <span class="s">" left"</span>&lt;/text&gt;
+            &lt;/box&gt;
+        }
+    }
+}
+
+<span class="k">const</span> PANEL: Style = <span class="k">css!</span> { display: flex; flex-direction: column; gap: 12px; padding: 16px; };
+<span class="k">const</span> ROW: Style = <span class="k">css!</span> { display: flex; gap: 8px; };
+<span class="k">const</span> FIELD: Style = <span class="k">css!</span> { flex: 1; padding: 8px 12px; border: 1px solid $border; border-radius: 8px; };
+<span class="k">const</span> COUNT: Style = <span class="k">css!</span> { color: $text-2; font-size: 14px; };
+<span class="k">const</span> BUTTON: Style = <span class="k">css!</span> {
+    padding: 8px 16px; border-radius: 8px; background: $accent; color: $on-accent;
+    transition: background 120ms ease-out;
+    &amp;:hover { background: $accent-strong; }
+    &amp;:disabled { opacity: 0.5; }
+};</code></pre>
+<p>The implementation is a plain struct. It works with <code>new</code> in a test, without the framework running:</p>
+<p class="file">src/todos/todo_list_vm.rs</p>
+<pre tabindex="0"><code><span class="k">pub</span> <span class="k">struct</span> TodoListVm {
+    draft: Value&lt;String&gt;,
+    todos: Rc&lt;TodoModel&gt;,
+}
+
+<span class="k">#[service]</span>
+<span class="k">impl</span> TodoListVm {
+    <span class="k">pub</span> <span class="k">fn</span> new(todos: Rc&lt;TodoModel&gt;) -&gt; <span class="k">Self</span> {
+        <span class="k">Self</span> { draft: Value::default(), todos }
+    }
+}
+
+<span class="k">impl</span> TodoListViewModel <span class="k">for</span> TodoListVm {
+    <span class="k">fn</span> items(&amp;<span class="k">self</span>) -&gt; Snapshot&lt;Rc&lt;Todo&gt;&gt; { <span class="k">self</span>.todos.items.snapshot() }
+    <span class="k">fn</span> loading(&amp;<span class="k">self</span>) -&gt; bool { <span class="k">self</span>.todos.loading.get() }
+    <span class="k">fn</span> draft(&amp;<span class="k">self</span>) -&gt; &amp;Value&lt;String&gt; { &amp;<span class="k">self</span>.draft }
+
+    <span class="k">#[computed]</span>
+    <span class="k">fn</span> remaining(&amp;<span class="k">self</span>) -&gt; usize {
+        <span class="k">self</span>.items().iter().filter(|t| !t.done.get()).count()
+    }
+
+    <span class="k">fn</span> add(&amp;<span class="k">self</span>) {
+        <span class="k">let</span> title = <span class="k">self</span>.draft.get().trim().to_owned();
+        <span class="k">if</span> title.is_empty() { <span class="k">return</span> }
+        <span class="k">self</span>.todos.add(title);
+        <span class="k">self</span>.draft.set(String::new());
+    }
+}</code></pre>
+<p>The model loads in <code>start</code>, never in its constructor:</p>
+<p class="file">src/todos/todo_model.rs</p>
+<pre tabindex="0"><code><span class="k">pub</span> <span class="k">struct</span> Todo { <span class="k">pub</span> id: TodoId, <span class="k">pub</span> title: Value&lt;String&gt;, <span class="k">pub</span> done: Value&lt;bool&gt; }
+
+<span class="k">pub</span> <span class="k">trait</span> TodoApi { <span class="k">fn</span> list(&amp;<span class="k">self</span>) -&gt; Task&lt;Vec&lt;Rc&lt;Todo&gt;&gt;&gt;; }   <span class="c">// Task: a boxed future, so the trait stays dyn</span>
+
+<span class="k">pub</span> <span class="k">struct</span> TodoModel {
+    <span class="k">pub</span> items: List&lt;Rc&lt;Todo&gt;&gt;,
+    <span class="k">pub</span> loading: Value&lt;bool&gt;,
+    api: Rc&lt;<span class="k">dyn</span> TodoApi&gt;,
+}
+
+<span class="k">#[service]</span>
+<span class="k">impl</span> TodoModel {
+    <span class="k">pub</span> <span class="k">fn</span> new(api: Rc&lt;<span class="k">dyn</span> TodoApi&gt;) -&gt; <span class="k">Self</span> {
+        <span class="k">Self</span> { items: List::default(), loading: Value::new(<span class="k">false</span>), api }
+    }
+
+    <span class="k">fn</span> start(<span class="k">self</span>: Rc&lt;<span class="k">Self</span>&gt;, life: Life) {
+        life.spawn(<span class="k">async</span> <span class="k">move</span> {
+            <span class="k">self</span>.loading.set(<span class="k">true</span>);
+            <span class="k">self</span>.items.replace(<span class="k">self</span>.api.list().<span class="k">await</span>);
+            <span class="k">self</span>.loading.set(<span class="k">false</span>);
+        });
+    }
+}</code></pre>
+<p>The app's root view lists what it provides. Its entry supplies the real API:</p>
+<p class="file">src/todo_app.rs and src/main.rs</p>
+<pre tabindex="0"><code><span class="k">container!</span> {
+    <span class="k">pub</span> TodoAppContainer {
+        needs: [<span class="k">dyn</span> TodoApi],
+        provides: [
+            TodoModel,
+            TodoAppVm =&gt; <span class="k">dyn</span> TodoAppViewModel,
+            TodoListVm =&gt; <span class="k">dyn</span> TodoListViewModel,
+            TodoItemVm =&gt; <span class="k">dyn</span> TodoItemViewModel,
+        ],
+    }
+}
+
+<span class="k">#[view(container = TodoAppContainer)]</span>
+<span class="k">impl</span> View <span class="k">for</span> TodoApp { <span class="c">/* … */</span> }
+
+<span class="k">#[derive(Boundary)]</span>
+<span class="k">struct</span> Boundary { api: Rc&lt;<span class="k">dyn</span> TodoApi&gt; }
+
+<span class="k">fn</span> main() {
+    App::new(Boundary { api: Rc::new(HttpTodoApi::new()) })
+        .window(Window::titled(<span class="s">"Todos"</span>).size(480, 640))
+        .run::&lt;TodoApp&gt;();
+}</code></pre>
+
+<h2 id="components">The component tree</h2>
+<p>There are two kinds of component, split the way Earkeep splits them. A <b>view</b> draws a ViewModel and its props. A <b>UI element</b> draws only its props, like a native control.</p>
+<p class="file">src/ui/tag_chip.rs</p>
+<pre tabindex="0"><code><span class="k">#[derive(Props)]</span>
+<span class="k">pub</span> <span class="k">struct</span> TagChipProps { <span class="k">pub</span> label: String, <span class="k">#[prop(default)]</span> <span class="k">pub</span> removable: bool }
+
+<span class="k">#[derive(Events)]</span>
+<span class="k">pub</span> <span class="k">enum</span> TagChipEvent { Remove }          <span class="c">// the parent writes on:remove</span>
+
+<span class="k">#[derive(Default)]</span>
+<span class="k">pub</span> <span class="k">struct</span> TagChip;
+
+<span class="k">#[ui]</span>
+<span class="k">impl</span> Ui <span class="k">for</span> TagChip {
+    <span class="k">type</span> Props = TagChipProps;
+    <span class="k">type</span> Events = TagChipEvent;
+
+    <span class="k">fn</span> render(<span class="k">self</span>: Rc&lt;<span class="k">Self</span>&gt;, props: Props&lt;TagChipProps&gt;) -&gt; Template {
+        <span class="k">view!</span> {
+            &lt;box style={CHIP}&gt;
+                &lt;text&gt;{props.label()}&lt;/text&gt;
+                {props.removable().then(|| <span class="k">view!</span> {
+                    &lt;button label=<span class="s">"Remove"</span> on:click={emit(TagChipEvent::Remove)}&gt;&lt;Icon name=<span class="s">"close"</span> /&gt;&lt;/button&gt;
+                })}
+            &lt;/box&gt;
+        }
+    }
+}</code></pre>
+<ul class="rules">
+<li><b class="id">VW-1</b>When a view connects, it gets its ViewModel from the nearest container above it, then renders once.</li>
+<li><b class="id">VW-5</b>A ViewModel that takes no <code>Props</code> is built once per container instance and shared, so a draft survives its view being removed and drawn again.</li>
+<li><b class="id">VW-7</b>A ViewModel whose constructor takes <code>Props&lt;P&gt;</code> is built once per element, with that element's props, and dropped with it.</li>
+<li><b class="id">VW-8</b>Props are tracked one by one. When a parent sets a prop again, the same ViewModel sees the new value.</li>
+<li><b class="id">BLD-2</b>A UI element cannot draw a view. It provides an empty scope, so the bound every view carries fails to compile. <span class="tried">tried</span></li>
+<li><b class="id">BLD-13</b>Props carry data, never callbacks. A child tells its parent what happened with an event.</li>
+<li><b class="id">BLD-15</b>A ViewModel never receives an input event. <code>on:click={vm.add}</code> calls <code>vm.add()</code>; <code>on:keydown={self.key}</code> calls the view's own method with the event.</li>
+</ul>
+<p>The attribute macros fill in associated types you leave out (<code>Props</code> and <code>Events</code> default to <code>()</code>), as stable Rust has no defaults for them. Slots work as in Earkeep: <code>&lt;slot /&gt;</code> and <code>&lt;slot name="title" /&gt;</code> mark where given children go, with their own children as the fallback. Given children keep the scope of the view that wrote them.</p>
+
+<h3 id="elements">Native elements</h3>
+<p>The set is small, and names behaviour rather than meaning. Meaning goes in <code>role</code> and <code>label</code>, which feed the accessibility tree.</p>
+<div class="tw"><table><tr><th>Element</th><th>What it is</th></tr>
+<tr><td><code>box</code></td><td>A layout box. The only one most views need</td></tr>
+<tr><td><code>text</code>, <code>span</code></td><td>One shaped paragraph, and a styled run inside it</td></tr>
+<tr><td><code>button</code>, <code>form</code></td><td>Focusable, with keyboard activation; submit on Enter</td></tr>
+<tr><td><code>input</code>, <code>textarea</code>, <code>checkbox</code></td><td>Editing with selection, undo and IME; a toggle</td></tr>
+<tr><td><code>scroll</code></td><td>A box whose content may be larger than it is</td></tr>
+<tr><td><code>image</code>, <code>icon</code></td><td>Bitmaps; SVG paths rasterised at the screen's scale</td></tr>
+<tr><td><code>layer</code></td><td>Content in the window's top layer, anchored to an element: menus, popovers, dialogs</td></tr>
+<tr><td><code>canvas</code></td><td>Draws its own primitives, for waveforms and charts</td></tr>
+</table></div>
+
+<h2 id="mvvm">MVVM in depth</h2>
+<p>Each layer knows only the one to its right, and only through a type it can be given a stand-in for.</p>
+<ol class="pipe four"><li><b>View</b><span>Draws, and turns input into commands</span></li><li><b>ViewModel trait</b><span>What this view reads, writes and calls</span></li><li><b>ViewModel</b><span>Screen state, display-ready values</span></li><li><b>Model</b><span>App state, loading, saving</span></li></ol>
+<div class="tw"><table><tr><th>Question</th><th>Goes in</th><th>Example</th></tr>
+<tr><td>Would another screen need it?</td><td>Model</td><td>The todos, the signed-in user, a recording in progress</td></tr>
+<tr><td>Does it belong to this screen?</td><td>ViewModel</td><td>The draft, the open menu, the selected row</td></tr>
+<tr><td>Is it about pixels or a pointer?</td><td>View</td><td>A drag in progress, where a popover sits, what has focus</td></tr>
+<tr><td>Is it from outside the process?</td><td>Boundary</td><td>HTTP, the file system, the microphone, the clock</td></tr></table></div>
+<ul class="rules">
+<li><b class="id">MV-1</b>The trait's signatures say how each member is used. <code>-&gt; T</code> is read, <code>-&gt; &amp;Value&lt;T&gt;</code> is read and written, and no return value is a command.</li>
+<li><b class="id">MV-2</b>A ViewModel never names a view, an element, an event or a pixel. <code>cargo earkeep check</code> reports one that does.</li>
+<li><b class="id">MV-3</b>A command returns nothing. If it does slow work, its progress is state: <code>Op&lt;T&gt;</code> is idle, running, done or failed, and the view matches on it. Nobody writes a <code>loading</code> flag and an <code>error</code> string by hand.</li>
+<li><b class="id">MV-4</b>The same ViewModel serves every platform. A phone layout is another view of it, picked by <code>platform()</code> or a container query.</li>
+<li><b class="id">VW-13</b>The trait holds exactly what the view uses. <code>cargo earkeep check</code> reports the rest.</li>
+</ul>
+<p class="file">Op: slow work as state</p>
+<pre tabindex="0"><code><span class="k">pub</span> <span class="k">trait</span> MeetingViewModel {
+    <span class="k">fn</span> notes(&amp;<span class="k">self</span>) -&gt; Op&lt;Notes&gt;;
+    <span class="k">fn</span> write_notes(&amp;<span class="k">self</span>);
+}
+
+match vm.notes() {
+    Op::Idle        =&gt; <span class="k">view!</span> { &lt;button on:click={vm.write_notes}&gt;<span class="s">"Write notes"</span>&lt;/button&gt; },
+    Op::Running     =&gt; <span class="k">view!</span> { &lt;Spinner label=<span class="s">"Writing notes"</span> /&gt; },
+    Op::Done(notes) =&gt; <span class="k">view!</span> { &lt;NotesBody notes={notes} /&gt; },
+    Op::Failed(e)   =&gt; <span class="k">view!</span> { &lt;Failure text={e.to_string()} on:retry={|_| vm.write_notes()} /&gt; },
+}</code></pre>
+<h3 id="alt-vm">Alternatives: what a ViewModel is</h3>
+<div class="alts">
+<section data-t="Trait object" data-best><h4>Trait object</h4><p>The view names a trait. A struct implements it, and the container hands over <code>Rc&lt;dyn Trait&gt;</code>. This is what the rest of the page uses.</p>
+<p class="file">A</p>
+<pre tabindex="0"><code><span class="k">#[view_model]</span>
+<span class="k">pub</span> <span class="k">trait</span> TodoListViewModel {
+    <span class="k">fn</span> remaining(&amp;<span class="k">self</span>) -&gt; usize;
+    <span class="k">fn</span> draft(&amp;<span class="k">self</span>) -&gt; &amp;Value&lt;String&gt;;
+    <span class="k">fn</span> add(&amp;<span class="k">self</span>);
+}
+<span class="k">impl</span> View <span class="k">for</span> TodoList { <span class="k">type</span> Vm = <span class="k">dyn</span> TodoListViewModel; <span class="c">/* … */</span> }</code></pre>
+<p><b>For:</b> reads like Earkeep; logic is ordinary methods; implementation and interface are clearly apart. <b>Against:</b> needs a generated stub for stories.</p></section>
+<section data-t="Struct of handles"><h4>Struct of handles</h4><p>The ViewModel is a plain struct of readable and writable handles and commands. A function builds it.</p>
+<p class="file">B</p>
+<pre tabindex="0"><code><span class="k">#[derive(Clone)]</span>
+<span class="k">pub</span> <span class="k">struct</span> TodoListVm {
+    <span class="k">pub</span> remaining: Read&lt;usize&gt;,
+    <span class="k">pub</span> draft: Value&lt;String&gt;,
+    <span class="k">pub</span> add: Command,
+}
+
+<span class="k">pub</span> <span class="k">fn</span> todo_list_vm(todos: Rc&lt;TodoModel&gt;) -&gt; TodoListVm {
+    <span class="k">let</span> draft = Value::default();
+    TodoListVm {
+        remaining: Read::new({ <span class="k">let</span> t = todos.clone(); <span class="k">move</span> || t.remaining() }),
+        add: Command::new({ <span class="k">let</span> d = draft.clone(); <span class="k">move</span> || todos.add(d.take()) }),
+        draft,
+    }
+}</code></pre>
+<p><b>For:</b> no trait, no generated stub: a story fills in the struct. Closest to TypeScript's plain object. <b>Against:</b> every member is a closure with its own clones, and larger ViewModels turn into one long function. The runner-up.</p></section>
+<section data-t="Generic view"><h4>Generic view</h4><p>The view is generic over its ViewModel, so there is no dynamic dispatch.</p>
+<p class="file">C</p>
+<pre tabindex="0"><code><span class="k">pub</span> <span class="k">struct</span> TodoList&lt;V: TodoListViewModel&gt;(PhantomData&lt;V&gt;);
+
+<span class="k">impl</span>&lt;V: TodoListViewModel&gt; View <span class="k">for</span> TodoList&lt;V&gt; { <span class="k">type</span> Vm = V; <span class="c">/* … */</span> }
+
+<span class="k">view!</span> { &lt;TodoList::&lt;TodoListVm&gt; /&gt; }   <span class="c">// the parent must now name the implementation</span></code></pre>
+<p><b>For:</b> fastest calls. <b>Against:</b> every parent names its children's implementations, so the separation is gone, and views compile once per ViewModel. A virtual call costs nothing you could notice here.</p></section>
+<section data-t="State and messages"><h4>State and messages</h4><p>As in Elm and iced: one state, an enum of messages, one update function.</p>
+<p class="file">D</p>
+<pre tabindex="0"><code><span class="k">pub</span> <span class="k">enum</span> Msg { Draft(String), Add, Toggle(TodoId) }
+
+<span class="k">fn</span> update(state: &amp;mut State, msg: Msg) -&gt; Task&lt;Msg&gt; { <span class="c">/* match */</span> }
+<span class="k">fn</span> view(state: &amp;State) -&gt; Template&lt;Msg&gt; { <span class="c">/* … */</span> }</code></pre>
+<p><b>For:</b> <code>&amp;mut</code> just works; every change can be logged and replayed. <b>Against:</b> it is not MVVM. The view runs whole on each message, and children must be wired through the parent's enum.</p></section>
+</div>
+
+<h2 id="templates">Templates</h2>
+<p>The names are those of Earkeep's JSX, so a view reads the same in both. A hole is a <b>part</b>: it runs in its own reactive scope and updates on its own.</p>
+<div class="tw"><table><tr><th>Binding</th><th>Written</th><th>Does</th></tr>
+<tr><td>Child</td><td><code>{value}</code></td><td>Text, a <code>Template</code>, an <code>Option</code> of one, or a <code>repeat</code></td></tr>
+<tr><td>Attribute or prop</td><td><code>name={v}</code></td><td>Sets it, checked by type. <code>prop:</code> and <code>bool:</code> are gone: there are no string attributes to tell apart</td></tr>
+<tr><td>Style</td><td><code>style={[ROW, on.then_some(ON)]}</code></td><td>One style or a list; later wins, property by property</td></tr>
+<tr><td>Event</td><td><code>on:click$stop={vm.save}</code></td><td>With the modifiers <code>prevent</code>, <code>stop</code>, <code>self</code>, <code>capture</code></td></tr>
+<tr><td>Window event</td><td><code>window:keydown={self.key}</code></td><td>Listens while the element is drawn</td></tr>
+<tr><td>Two-way</td><td><code>bind={vm.draft()}</code></td><td>Takes a <code>&amp;Value&lt;T&gt;</code>, so a read-only getter does not compile</td></tr>
+<tr><td>Reference</td><td><code>ref={self.field}</code></td><td>Gives code the element, to focus or measure</td></tr>
+</table></div>
+<p>The macro splits the markup into a static plan and one closure per part. This is roughly what the last line of <code>TodoList</code> becomes, and it is the same builder API you can call by hand:</p>
+<p class="file">generated, simplified</p>
+<pre tabindex="0"><code>el::text()
+    .style(COUNT)
+    .child({ <span class="k">let</span> vm = vm.clone(); <span class="k">move</span> || vm.remaining() })
+    .child(<span class="s">" left"</span>)</code></pre>
+<ul class="rules">
+<li><b class="id">TPL-11</b><code>repeat</code> matches items by key. A matched item's element is moved, so it keeps focus, scroll position, running transitions and its ViewModel.</li>
+<li><b class="id">TPL-17</b>A part runs again when something it read changes, without <code>render</code> running again.</li>
+<li><b class="id">TPL-18</b>What <code>render</code> reads outside a part, such as the early return on <code>loading</code>, runs <code>render</code> again. The template it returns updates in place.</li>
+<li><b class="id">RS-1</b>Each local variable a part names is cloned into it, so it must be <code>Clone</code>. This spares the <code>let vm = vm.clone()</code> before every closure, which is the usual complaint about closures in Rust GUIs.</li>
+<li><b class="id">RS-2</b>Text in markup is a quoted string. A macro receives tokens and cannot see the spaces between them.</li>
+</ul>
+
+<h3 id="alt-markup">Alternatives: how a view is written</h3>
+<p>The same row, four ways. The first two are both planned: the macro produces what the second one is.</p>
+<div class="alts">
+<section data-t="JSX-like macro" data-best><h4>JSX-like macro</h4>
+<p class="file">A</p>
+<pre tabindex="0"><code><span class="k">view!</span> {
+    &lt;box style={[ROW, vm.done().then_some(DONE)]}&gt;
+        &lt;checkbox checked={vm.done()} on:change={vm.toggle} /&gt;
+        &lt;text&gt;{vm.title()}&lt;/text&gt;
+    &lt;/box&gt;
+}</code></pre>
+<p><b>For:</b> same names as Earkeep; clones and closures are written for you; live edits and source lines for the gallery are possible. <b>Against:</b> rustfmt leaves it alone, so <code>cargo earkeep fmt</code> is needed, and completion depends on how well the macro recovers from errors.</p></section>
+<section data-t="Builder"><h4>Builder</h4>
+<p class="file">B</p>
+<pre tabindex="0"><code>row()
+    .style([ROW, DONE.when(&amp;vm, |vm| vm.done())])
+    .child(checkbox().checked(<span class="k">bind!</span>(vm =&gt; vm.done())).on_change(<span class="k">bind!</span>(vm =&gt; vm.toggle())))
+    .child(text(<span class="k">bind!</span>(vm =&gt; vm.title())))</code></pre>
+<p><b>For:</b> plain Rust: formatting, completion and errors all work, and Rune and GPUI users will feel at home. <b>Against:</b> each part needs its own closure and clone, which <code>bind!</code> only shortens. Forget it, and the value is read once and never updates.</p></section>
+<section data-t="Brace macro"><h4>Brace macro</h4>
+<p class="file">C</p>
+<pre tabindex="0"><code><span class="k">view!</span> {
+    box { style: [ROW, vm.done().then_some(DONE)],
+        checkbox { checked: vm.done(), on_change: vm.toggle }
+        text { <span class="s">"{vm.title()}"</span> }
+    }
+}</code></pre>
+<p><b>For:</b> looks like Rust struct syntax, no closing tags, familiar from Dioxus. <b>Against:</b> further from Earkeep, and attributes and children are harder to tell apart. Easy to offer later, as it would lower to the same plan.</p></section>
+<section data-t="Template file"><h4>Template file</h4>
+<p class="file">D</p>
+<pre tabindex="0"><code>&lt;!-- todo_item.view, compiled by build.rs --&gt;
+&lt;box class:done={vm.done} style=<span class="s">"@row"</span>&gt;
+  &lt;checkbox checked={vm.done} on:change={vm.toggle} /&gt;
+  &lt;text&gt;{vm.title}&lt;/text&gt;
+&lt;/box&gt;</code></pre>
+<p><b>For:</b> best tooling in the end, edits need no compile, and designers can work on it. <b>Against:</b> a second language, with its own type checker and editor plugin to write. Slint shows it can work, and how much it takes.</p></section>
+</div>
+
+<h2 id="reactivity">Reactivity</h2>
+<p>State lives in cells that know who read them. Everything is on the UI thread, so there are no locks and no <code>Send</code> bounds on your models.</p>
+<div class="tw"><table><tr><th>Type</th><th>For</th><th>Notifies</th></tr>
+<tr><td><code>Value&lt;T&gt;</code></td><td>One value: <code>get</code>, <code>with</code>, <code>set</code>, <code>update</code></td><td>When the new value differs (<code>PartialEq</code>)</td></tr>
+<tr><td><code>List&lt;T&gt;</code>, <code>Dict&lt;K, V&gt;</code></td><td>Collections. Reads give a <code>Snapshot</code>, copied only if someone writes while it is held</td><td>Once per operation</td></tr>
+<tr><td><code>#[computed]</code></td><td>A cached getter on any shared struct</td><td>When its result differs</td></tr>
+<tr><td><code>Selector&lt;K&gt;</code></td><td>"Is this row selected?" in long lists</td><td>Only the two keys that changed</td></tr>
+</table></div>
+<p>Snapshots matter: adding to a list while iterating over it is normal in UI code, and with a plain <code>RefCell</code> it would panic. <span class="tried">tried</span></p>
+<h3>How a getter is cached without touching the struct</h3>
+<p>The attribute replaces the body with a call that looks up a cache by instance and function. The container creates every service with <code>share</code>, which registers the instance:</p>
+<p class="file">what #[computed] expands to</p>
+<pre tabindex="0"><code><span class="k">fn</span> remaining(&amp;<span class="k">self</span>) -&gt; usize {
+    computed(<span class="k">self</span>, |this| this.items().iter().filter(|t| !t.done.get()).count())
+}</code></pre>
+<p>Earkeep keeps the same cache in a <code>WeakMap</code>. Here it is a thread-local map holding weak references, swept when the queue empties. An instance nobody shared still gives the right answer, uncached. Nothing is <code>unsafe</code>. <span class="tried">tried</span></p>
+<ul class="rules">
+<li><b class="id">RX-2</b>A computed getter runs once, keeps its result until something it read changes, and runs again only when read. <span class="tried">tried</span></li>
+<li><b class="id">RX-6</b>An effect never sees half-updated state: every getter that depends on a write is marked stale before any reader runs.</li>
+<li><b class="id">RX-7</b>A stale getter is worked out again when the queue runs, and tells its readers only if the result differs. <span class="tried">tried</span></li>
+<li><b class="id">RX-9</b>Writes are queued. The queue runs when the current turn ends (an event handler returns, or a future yields), so two writes in one turn cause one update. <span class="tried">tried</span></li>
+<li><b class="id">TPL-8</b>What an event handler changes is drawn in that event's frame.</li>
+<li><b class="id">RS-3</b>A write from another thread does not compile, as the cells are not <code>Send</code>. Work on another thread returns its result through <code>life.background(…).await</code>.</li>
+</ul>
+
+<h3 id="alt-state">Alternatives: how state is read and written</h3>
+<div class="alts">
+<section data-t="Cells" data-best><h4>Cells</h4>
+<p class="file">A</p>
+<pre tabindex="0"><code><span class="k">pub</span> <span class="k">struct</span> TodoListVm { draft: Value&lt;String&gt;, count: Value&lt;u32&gt; }
+
+<span class="k">fn</span> add(&amp;<span class="k">self</span>) {
+    <span class="k">self</span>.todos.add(<span class="k">self</span>.draft.get());
+    <span class="k">self</span>.draft.set(String::new());
+    <span class="k">self</span>.count.update(|n| *n += 1);
+}</code></pre>
+<p><b>For:</b> the type tells you what is tracked. No macro, so every tool understands it. <b>Against:</b> <code>.get()</code> and <code>.set()</code> everywhere. <span class="tried">tried</span></p></section>
+<section data-t="Generated accessors"><h4>Generated accessors</h4>
+<p class="file">B</p>
+<pre tabindex="0"><code><span class="k">#[observable]</span>
+<span class="k">pub</span> <span class="k">struct</span> TodoListVm { draft: String, count: u32 }
+
+<span class="k">fn</span> add(&amp;<span class="k">self</span>) {
+    <span class="k">self</span>.todos.add(<span class="k">self</span>.draft());
+    <span class="k">self</span>.set_draft(<span class="s">""</span>);
+    <span class="k">self</span>.update_count(|n| *n += 1);
+}</code></pre>
+<p><b>For:</b> plain field types, and a getter can implement a trait method as it is. <b>Against:</b> the fields you see are not the fields that exist, and constructors must go through a generated <code>new</code>. Can be added on top of cells for those who want it. The runner-up. <span class="tried">accessors tried by hand</span></p></section>
+<section data-t="Rewritten fields"><h4>Rewritten fields</h4>
+<p class="file">C</p>
+<pre tabindex="0"><code><span class="k">#[tracked]</span>
+<span class="k">impl</span> TodoListVm {
+    <span class="k">fn</span> add(&amp;<span class="k">self</span>) {
+        <span class="k">self</span>.todos.add(<span class="k">self</span>.draft.clone());
+        <span class="k">self</span>.draft = String::new();       <span class="c">// becomes self.draft.set(…)</span>
+        <span class="k">self</span>.count += 1;
+        println!(<span class="s">"{}"</span>, <span class="k">self</span>.count);       <span class="c">// does not compile</span>
+    }
+}</code></pre>
+<p><b>For:</b> looks like Earkeep. <b>Against:</b> I built it, and it breaks inside <code>format!</code>, <code>println!</code> and every other macro, since one macro cannot see into another's arguments. The error then points at a type the author never wrote. Not recommended. <span class="tried">tried</span></p></section>
+<section data-t="Plain &amp;mut"><h4>Plain &amp;mut</h4>
+<p class="file">D</p>
+<pre tabindex="0"><code><span class="k">pub</span> <span class="k">struct</span> TodoListVm { draft: String, count: u32 }
+
+<span class="k">fn</span> add(&amp;mut <span class="k">self</span>, cx: &amp;mut Cx&lt;<span class="k">Self</span>&gt;) {
+    <span class="k">self</span>.draft.clear();
+    <span class="k">self</span>.count += 1;
+    cx.notify();                          <span class="c">// the whole ViewModel changed</span>
+}</code></pre>
+<p><b>For:</b> the most natural Rust, and what Rune and GPUI users know. <b>Against:</b> nothing knows which field changed, so every part reading this ViewModel runs again. Two services that call each other can fail with a double borrow at run time. It would give up the updates shown at the top of this page. <span class="tried">tried</span></p></section>
+</div>
+
+<h2 id="styling">Styling</h2>
+<p>If you know CSS, you know the names, the values and how the boxes behave. What is gone is everything that lets one rule affect an element somewhere else.</p>
+<div class="two"><div>
+<p class="file">an app shell in grid</p>
+<pre tabindex="0"><code><span class="k">const</span> SHELL: Style = <span class="k">css!</span> {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: <span class="s">"side head"</span> <span class="s">"side main"</span>;
+    gap: 8px;
+    height: 100%;
+};
+<span class="k">const</span> SIDE: Style = <span class="k">css!</span> { grid-area: side; };
+<span class="k">const</span> HEAD: Style = <span class="k">css!</span> {
+    grid-area: head;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+};</code></pre>
+</div><figure><div class="shell"><div class="side"><b>Meetings</b><span>Today</span><span>This week</span><span>Archive</span></div><div class="head"><b>Today</b><span class="btn">Record</span></div><div class="mainb"><span></span><span></span><span></span></div></div><figcaption>The same declarations, drawn here by your browser. Taffy should give the same boxes, and comparing the two is <a href="#css-tests">how layout gets tested</a>.</figcaption></figure></div>
+<ul class="rules">
+<li><b class="id">ST-1</b>A style applies to the element it is set on and to nothing else. There are no selectors, no specificity and no <code>!important</code>.</li>
+<li><b class="id">ST-2</b><code>style</code> takes one style or a list. Later wins, property by property. <code>None</code> and <code>false</code> entries are skipped.</li>
+<li><b class="id">ST-3</b>Nothing is inherited between boxes. A <code>span</code> takes what it does not set from its <code>text</code>, since they are one paragraph. Text starts from the theme's base style.</li>
+<li><b class="id">ST-4</b>A nested block may name only a state of the element itself: <code>&amp;:hover</code>, <code>&amp;:active</code>, <code>&amp;:focus-visible</code>, <code>&amp;:disabled</code>, <code>&amp;:checked</code>. To style a child by its parent's state, pass the state down.</li>
+<li><b class="id">ST-5</b><code>css!</code> without a <code>{…}</code> hole is a <code>const</code> and costs nothing at run time. With one, as in <code>width: {vm.progress()}%</code>, it is a part like any other. <span class="tried">const tried</span></li>
+<li><b class="id">ST-6</b>An unknown property, a value of the wrong type or an unknown token is a compile error at that word.</li>
+<li><b class="id">ST-7</b><code>@container (width &lt; 480px) { … }</code> asks about the nearest ancestor marked <code>container-type: inline-size</code>. <code>@media</code> asks only about the window and the user's preferences.</li>
+</ul>
+<h3>Tokens and themes</h3>
+<p>A token stands in for a value, as a custom property does, but it is a typed field. A window has one theme, and switching it repaints without running any part.</p>
+<p class="file">src/theme.rs</p>
+<pre tabindex="0"><code><span class="k">tokens!</span> {
+    <span class="k">pub</span> Paper {
+        ink:     color = light_dark(<span class="s">"#322e27"</span>, <span class="s">"#ece6dc"</span>),
+        text-2:  color = light_dark(<span class="s">"#6f685b"</span>, <span class="s">"#b5ac9c"</span>),
+        border:  color = light_dark(<span class="s">"#e6ddcd"</span>, <span class="s">"#3a352e"</span>),
+        accent:  color = <span class="s">"#4a9eff"</span>,
+        body:    font  = <span class="s">"15px/1.5 Hanken Grotesk, system-ui"</span>,
+    }
+}</code></pre>
+<h3>Where it differs from CSS</h3>
+<div class="tw"><table><tr><th>CSS</th><th>Here</th><th>Reason</th></tr>
+<tr><td><code>box-sizing: content-box</code></td><td><code>border-box</code></td><td>What every reset does anyway</td></tr>
+<tr><td>Inline boxes among blocks</td><td>Only inside <code>text</code></td><td>Inline layout with nested boxes is where most of a browser's complexity lives</td></tr>
+<tr><td><code>1.5em</code></td><td><code>em(1.5)</code></td><td>Rust's lexer rejects <code>1.5em</code> as a broken exponent. <span class="tried">tried</span></td></tr>
+<tr><td><code>#0b1020</code></td><td><code>"#0b1020"</code></td><td>Same cause: it reads as a binary literal. Tokens are the better answer. <span class="tried">tried</span></td></tr>
+<tr><td><code>z-index</code> with stacking contexts</td><td>Orders siblings only</td><td>Menus and dialogs go in a <code>layer</code> instead</td></tr>
+<tr><td><code>rem</code></td><td>Left out</td><td>A window has a text scale that applies to every font size</td></tr>
+<tr><td><code>float</code>, <code>table</code>, <code>subgrid</code></td><td>Left out of the first version</td><td>Taffy has floats if we want them. Its docs do not mention subgrid</td></tr>
+</table></div>
+<p>What stays, even where it surprises people: <code>flex-shrink: 1</code>, <code>min-width: auto</code>, and <code>display: block</code> as the default for <code>box</code>. Changing those would break the promise that CSS knowledge transfers.</p>
+<h3>Motion</h3>
+<p><code>transition</code> works as in CSS, and also takes <code>spring(stiffness, damping)</code> as a timing function. The renderer runs it between two styles, so no part runs while something animates. Enter and leave animations are the <code>@starting</code> and <code>@leaving</code> blocks; an element being removed stays in the tree, inert, until its leaving transition ends. With reduced motion on, transitions jump to the end.</p>
+
+<h2 id="css-tests">Proving the CSS</h2>
+<p>"If you know CSS, you know this" is only true if something checks it. Good suites exist, and I tried whether they can run without a browser. They can.</p>
+<div class="big"><p><b>1,077 of 1,106</b> layout cases taken from the browsers' own test suite pass on Taffy 0.17, with no HTML or JavaScript involved.</p>
+<div class="bars"><div><span>Pass</span><i style="width:97.4%"></i><b>1,077</b></div><div><span>Differ</span><i class="w" style="width:2.6%"></i><b>29</b></div></div></div>
+<p>The browsers share <a href="https://github.com/web-platform-tests/wpt">Web Platform Tests</a> (WPT). A layout test there is a page whose elements carry their expected size and position. My converter opened each page in Chromium, kept only the pages Chromium itself passes, and wrote out every element's computed style and box. A small Rust program then built the same tree in Taffy and compared the boxes, within WPT's own tolerance of 1 px.</p>
+<div class="tw"><table><tr><th>Step</th><th>Count</th></tr>
+<tr><td>WPT pages with expected boxes, in six CSS folders</td><td>1,042</td></tr>
+<tr><td>Pages that gave at least one usable case</td><td>149</td></tr>
+<tr><td>Cases from them (a page often holds many)</td><td>1,117</td></tr>
+<tr><td>Cases my runner could not read, such as <code>calc()</code> in a gap</td><td>11</td></tr>
+<tr><td>Cases that passed, and that differed</td><td>1,077 and 29</td></tr>
+<tr><td>Pages where every case passed</td><td>129 of 149</td></tr></table></div>
+<p class="note">Read this number with care. The converter skipped 7,603 other cases, mostly because they contain text (4,448), depend on a containing block further up (3,806) or use vertical writing (3,487); some have several reasons. The 29 differences are not explained yet: some may be my converter's fault, not Taffy's. The six folders are flexbox, grid, align, sizing, position and box.</p>
+<h3>Suites that exist</h3>
+<div class="tw"><table><tr><th>Suite</th><th>Holds</th><th>Licence</th><th>Use here</th></tr>
+<tr><td><b>WPT layout pages</b></td><td>1,042 pages with expected boxes in the six folders</td><td>BSD 3-clause</td><td>Convert, as above. Text next, using WPT's Ahem font, where every glyph is a square</td></tr>
+<tr><td><b>WPT value tests</b></td><td>2,422 valid, 2,161 invalid and 2,471 computed-value checks in the 15 folders I looked at</td><td>BSD 3-clause</td><td>One line each, so they can be extracted as text and run against <code>css!</code></td></tr>
+<tr><td><b>WPT reference pairs</b></td><td>Two pages that must look the same. 585 in <code>css-backgrounds</code>, 796 in <code>css-transforms</code></td><td>BSD 3-clause</td><td>Freeze both sides, draw both ourselves, compare. Not tried</td></tr>
+<tr><td><b>Taffy's cases</b></td><td>1,857 HTML cases, also stored as 7,360 XML files with styles and expected boxes</td><td>MIT</td><td>Ready to read, no converter. Run through our style layer, not only Taffy's. I counted these but did not run them</td></tr>
+<tr><td><b>Yoga's cases</b></td><td>Flexbox and grid pages from React Native's engine</td><td>MIT</td><td>Little to add: Taffy has a tool that imports them</td></tr>
+<tr><td><b>css-parsing-tests</b></td><td>JSON cases for the CSS tokenizer and parser</td><td>Not checked</td><td>Little: Rust's lexer replaces that stage in <code>css!</code></td></tr>
+<tr><td><b>Unicode text rendering tests</b></td><td>Shaping cases to compare engines</td><td>Not checked</td><td>For Parley and our glyph drawing</td></tr></table></div>
+<h3>The suite to build: css-cases</h3>
+<p>None of these covers our own surface: the <code>css!</code> macro, states, transitions and painting. So the plan is a repository of small files that any Rust UI library could use, written by a tool and never by hand.</p>
+<p class="file">cases/flexbox/multiline-min-max.7.case</p>
+<pre tabindex="0"><code>source   wpt/css/css-flexbox/multiline-min-max.html @ 4bd9b96d
+measured chromium, checked against firefox and webkit
+viewport 800
+
+box { display: flex; flex-wrap: wrap; width: 600px }        =&gt; 0 0 600 50
+  box { flex: 1 0 200px; max-width: 250px; height: 50px }   =&gt; 0 0 250 50
+  box { flex: 1 0 200px; height: 50px }                     =&gt; 250 0 350 50</code></pre>
+<p class="caption">An illustration of the format, not a real case.</p>
+<div class="tw"><table><tr><th>Layer</th><th>Asserts</th><th>Expected result comes from</th></tr>
+<tr><td>Values</td><td>What parses, and to what computed value</td><td>WPT value tests</td></tr>
+<tr><td>Boxes</td><td>Position and size of every box</td><td>Browsers. A case enters only if all three engines agree</td></tr>
+<tr><td>Text</td><td>Line breaks, baselines, intrinsic widths</td><td>Browsers, with Ahem first, then one bundled real font</td></tr>
+<tr><td>Paint</td><td>Corners, borders, shadows, gradients, clipping, transforms</td><td>WPT pairs, then browser screenshots with a tolerance</td></tr>
+<tr><td>Differences</td><td>That each row of "Where it differs from CSS" really differs in that way</td><td>Written by us</td></tr></table></div>
+<ul class="rules">
+<li><b class="id">CSS-1</b>Every property in the docs shows its pass count, generated from the suite. A property with no cases is marked experimental.</li>
+<li><b class="id">CSS-2</b>A known failure is listed with its reason. CI fails when a case starts failing, and also when a listed one starts passing.</li>
+<li><b class="id">CSS-3</b>A bug report about layout ends as a new case. The gallery can export a selected element as one.</li>
+</ul>
+<h3 id="alt-css">Alternatives: how to test CSS compatibility</h3>
+<div class="alts">
+<section data-t="Frozen cases" data-best><h4>Frozen cases</h4><p>Browsers write the cases once; tests read files.</p><p><b>For:</b> fast, offline and usable on a phone. <b>Against:</b> only styles that survive freezing: script-driven tests are lost, and cases must be refreshed from WPT now and then.</p></section>
+<section data-t="Run WPT itself"><h4>Run WPT itself</h4><p>Blitz, the engine behind Dioxus Native, has a runner for the real pages.</p><p><b>For:</b> the largest coverage and a comparable score. <b>Against:</b> it needs an HTML parser, selectors and the cascade, all of which we leave out on purpose.</p></section>
+<section data-t="Compare live"><h4>Compare live</h4><p>Generate random trees, lay them out in Chromium and in ours, and shrink what differs.</p><p><b>For:</b> finds what nobody thought to write. <b>Against:</b> needs a browser, and results are not repeatable unless saved. Recommended as a nightly job that feeds the frozen cases.</p></section>
+<section data-t="Trust Taffy"><h4>Trust Taffy</h4><p>Use its suite and test only our wiring.</p><p><b>For:</b> least work. <b>Against:</b> says nothing about parsing, text, painting or our defaults, which is where our own bugs will be.</p></section>
+</div>
+
+<h2 id="container">The container</h2>
+<p>This is what sets the framework apart, and the part with the most to prove in Rust. The idea is one marker trait. A container implements <code>Has&lt;T&gt;</code> for everything it provides or takes from above, and each view carries a bound saying what its parent's scope must have.</p>
+<p class="file">what the macros emit</p>
+<pre tabindex="0"><code><span class="k">impl</span> Has&lt;TodoModel&gt; <span class="k">for</span> TodoAppContainer {}
+<span class="k">impl</span> Has&lt;<span class="k">dyn</span> TodoListViewModel&gt; <span class="k">for</span> TodoAppContainer {}
+
+<span class="c">// from #[view(needs(…))] on TodoList</span>
+<span class="k">impl</span>&lt;S&gt; MountIn&lt;S&gt; <span class="k">for</span> TodoList
+<span class="k">where</span> S: Has&lt;<span class="k">dyn</span> TodoListViewModel&gt; + Has&lt;<span class="k">dyn</span> TodoItemViewModel&gt; {}
+
+<span class="c">// from &lt;TodoList /&gt; in TodoApp's template</span>
+<span class="k">const</span> _: <span class="k">fn</span>() = || assert_mounts::&lt;TodoList, TodoAppContainer&gt;();</code></pre>
+<p>Forget to provide <code>TodoItemViewModel</code>, and this is the compiler's own output from the prototype, paths shortened:</p>
+<pre class="err"><code><b>error[E0277]</b>: `(dyn TodoItemViewModel + 'static)` is not provided to `App`
+   |
+26 |     assert_mounts::&lt;TodoItem, App&gt;();
+   |                     ^^^^^^^^ needed here, and nothing on this path provides it</code></pre>
+<p>There is no generic parameter on your views and nothing to monomorphise: the bounds exist only for checking. At run time a request walks up the container instances by <code>TypeId</code>. Since every step was checked against the one above, the walk always finds an answer.</p>
+<div class="tw"><table><tr><th>Check</th><th>Rule</th><th>Who finds it</th></tr>
+<tr><td>A view or service needs something its path does not provide</td><td>DI-5</td><td><code>rustc</code> <span class="tried">tried</span></td></tr>
+<tr><td>Two services provide the same thing</td><td>DI-6</td><td><code>rustc</code>, as conflicting impls <span class="tried">tried</span></td></tr>
+<tr><td>A UI element draws a view</td><td>BLD-2</td><td><code>rustc</code> <span class="tried">tried</span></td></tr>
+<tr><td>The root needs something the entry did not supply</td><td>DI-17</td><td><code>rustc</code></td></tr>
+<tr><td>A need is listed but unused</td><td>DI-5</td><td><code>cargo earkeep check</code></td></tr>
+<tr><td>A ViewModel method the view never uses</td><td>VW-13</td><td><code>cargo earkeep check</code></td></tr>
+<tr><td>Services depend on each other in a circle</td><td>DI-7</td><td><code>cargo earkeep check</code>; otherwise a panic that prints the chain</td></tr>
+</table></div>
+<p><code>cargo earkeep check</code> parses the sources with <code>syn</code>, so it sees names and not types. It is a linter that runs in CI, and a build never depends on it.</p>
+<h3>Where instances live</h3>
+<div class="nest"><p><b>Boundary</b> from <code>main</code>: <code>dyn TodoApi</code></p>
+<div><p><b>TodoApp</b> keeps <code>TodoModel</code>, <code>TodoListVm</code> as long as the window</p>
+<div class="r"><div><p><b>TodoList</b> has no container</p><div><p><b>TodoItem</b> keeps its own <code>TodoItemVm</code>, one per row</p></div></div>
+<div><p><b>TodoEditor</b> keeps <code>EditedTodo</code>, gone when the editor closes</p></div></div></div></div>
+<ul class="rules">
+<li><b class="id">DI-9</b>A view with a container gets a new instance store when it connects, and the store is dropped when it disconnects. Moving the view keeps it.</li>
+<li><b class="id">DI-10</b>A service is built on first use, once per store, in the nearest one above that provides it.</li>
+<li><b class="id">DI-19</b><code>Lazy&lt;T&gt;</code>, <code>Factory&lt;T, P&gt;</code> and <code>Started&lt;T&gt;</code> work as constructor parameters, as in Earkeep. <code>Lazy</code> holds its store weakly, so it cannot leak a cycle.</li>
+</ul>
+
+<h3 id="service-sets">Services from many crates</h3>
+<p>Earkeep is about ten packages, so one flat list of services does not scale. A crate can export a <b>set</b>, and a container includes it. The set expands inside the container's own macro call, so doubled and missing services are still found by the compiler. <span class="tried">tried across crates</span></p>
+<p class="file">a set in one crate, used in another</p>
+<pre tabindex="0"><code><span class="c">// crate earkeep-files</span>
+<span class="k">services!</span> {
+    <span class="k">pub</span> files_services {
+        needs: [<span class="k">dyn</span> FileApi],
+        provides: [FilesModel, FilesVm =&gt; <span class="k">dyn</span> FilesViewModel],
+    }
+}
+
+<span class="c">// the app</span>
+<span class="k">container!</span> {
+    <span class="k">pub</span> AppContainer {
+        needs: [<span class="k">dyn</span> FileApi, <span class="k">dyn</span> TodoApi],
+        include: [earkeep_files::files_services, crate::todos::todo_services],
+        provides: [AppVm =&gt; <span class="k">dyn</span> AppViewModel],
+    }
+}</code></pre>
+<p>Props are checked too. Giving a view a ViewModel built from other props fails with "this ViewModel is built from other props than the view has". <span class="tried">tried</span></p>
+<h3>How long things live</h3>
+<div class="tw"><table><tr><th>Constructor takes</th><th>One instance per</th><th>Dropped when</th></tr>
+<tr><td>Only services</td><td>Container instance</td><td>The view with the container disconnects</td></tr>
+<tr><td><code>Props&lt;P&gt;</code></td><td>Element that asks</td><td>That element disconnects</td></tr>
+<tr><td>Made by <code>Factory&lt;T, P&gt;</code></td><td><code>create</code> call</td><td>The caller drops it</td></tr>
+<tr><td>Given in the <code>Boundary</code></td><td>App</td><td>The app quits</td></tr></table></div>
+<p>On phones the process outlives its window. Android may destroy the surface and the activity while the app keeps running, so containers belong to the app's view tree and not to the native window. Coming back redraws the same instances.</p>
+<h3 id="alt-di">Alternatives: who wires the app</h3>
+<div class="alts">
+<section data-t="Compiler-checked container" data-best><h4>Compiler-checked container</h4><p>What this page describes: lists of types, checked through trait bounds, resolved at run time by type.</p>
+<p class="file">A</p>
+<pre tabindex="0"><code><span class="k">container!</span> { <span class="k">pub</span> App { needs: [<span class="k">dyn</span> TodoApi], provides: [TodoModel, TodoListVm =&gt; <span class="k">dyn</span> TodoListViewModel] } }</code></pre>
+<p><b>For:</b> errors appear in the editor as you type; no build step; views stay free of generics. <b>Against:</b> unused needs and circular services are left to a lint.</p></section>
+<section data-t="Source-scanning build step"><h4>Source-scanning build step</h4><p>As the Vite plugin does: <code>build.rs</code> reads all sources, works out the graph and writes the wiring.</p>
+<p class="file">B</p>
+<pre tabindex="0"><code><span class="c">// build.rs</span>
+<span class="k">fn</span> main() { earkeep_build::scan(<span class="s">"src"</span>).boundaries([<span class="s">"TodoApi"</span>]).generate(); }</code></pre>
+<p><b>For:</b> sees everything, so <code>needs</code> lines could disappear and every check is an error. <b>Against:</b> it works on names without types, so re-exports, generics and <code>cfg</code> can fool it. It reruns on each edit, and does not see other crates without extra work.</p></section>
+<section data-t="Written by hand"><h4>Written by hand</h4><p>A composition root: plain constructors in one function, and views take what they need as arguments.</p>
+<p class="file">C</p>
+<pre tabindex="0"><code><span class="k">let</span> todos = share(TodoModel::new(api));
+<span class="k">let</span> list = share(TodoListVm::new(todos.clone()));
+<span class="k">let</span> item = <span class="k">move</span> |t| share(TodoItemVm::new(t, todos.clone()));
+app.run(TodoApp::new(list, item));</code></pre>
+<p><b>For:</b> no framework at all, and errors are plain Rust. <b>Against:</b> a ViewModel for a deep view passes through every view above it, which is the problem containers exist to solve.</p></section>
+<section data-t="Generic scope"><h4>Generic scope</h4><p>The scope is a type parameter on every view, and resolution happens fully at compile time.</p>
+<p class="file">D</p>
+<pre tabindex="0"><code><span class="k">impl</span>&lt;S: Has&lt;<span class="k">dyn</span> TodoListViewModel&gt;&gt; View&lt;S&gt; <span class="k">for</span> TodoList {
+    <span class="k">fn</span> render(<span class="k">self</span>: Rc&lt;<span class="k">Self</span>&gt;, scope: &amp;S) -&gt; Template&lt;S&gt; { <span class="c">/* … */</span> }
+}</code></pre>
+<p><b>For:</b> no lookup at run time. <b>Against:</b> the parameter spreads to every view and helper, compile times grow with depth, and views can no longer be stored as one type. The first option takes its checks from this idea and drops the parameter.</p></section>
+</div>
+
+<h2 id="lifecycle">Lifecycle and async</h2>
+<p>Every lifetime (a service, a connected ViewModel, an element) hands out a <code>Life</code>. What is started with it ends with it.</p>
+<p class="file">everything a Life can own</p>
+<pre tabindex="0"><code><span class="k">fn</span> start(<span class="k">self</span>: Rc&lt;<span class="k">Self</span>&gt;, life: Life) {
+    life.spawn(<span class="k">async</span> <span class="k">move</span> { <span class="c">/* on the UI thread; dropped, so cancelled, when the life ends */</span> });
+    life.every(Duration::from_secs(30), { <span class="k">let</span> me = <span class="k">self</span>.clone(); <span class="k">move</span> || me.refresh() });
+    life.watch({ <span class="k">let</span> me = <span class="k">self</span>.clone(); <span class="k">move</span> || me.items.snapshot().len() }, |now, before| log(now, before));
+    life.on_end(<span class="k">move</span> || <span class="k">self</span>.socket.close());
+}
+
+<span class="c">// off the UI thread: the closure is Send, its result comes back by await</span>
+<span class="k">let</span> peaks = life.background(<span class="k">move</span> || waveform::peaks(&amp;samples)).<span class="k">await</span>;</code></pre>
+<ul class="rules">
+<li><b class="id">LC-1</b>A service starts as soon as it is built, after the services it depends on.</li>
+<li><b class="id">LC-5</b>Ending a store first drops the futures its services spawned, then stops the services in reverse build order (LC-6).</li>
+<li><b class="id">RS-4</b>The framework brings a small single-threaded executor for the UI thread and a thread pool. A <code>tokio</code> feature enters a Tokio runtime while polling, so <code>reqwest</code> and the like work.</li>
+</ul>
+
+<h2 id="rendering">From a write to pixels</h2>
+<ol class="pipe">
+<li><b>Write</b><span>A handler sets a <code>Value</code></span></li>
+<li><b>Parts</b><span>Stale getters settle, then parts patch elements</span></li>
+<li><b>Layout</b><span>Taffy, only under dirty boxes</span></li>
+<li><b>Paint</b><span>Dirty elements write primitives</span></li>
+<li><b>GPU</b><span>wgpu draws the frame</span></li>
+</ol>
+<p>Each step does work only for what the step before marked. An idle window draws no frames at all.</p>
+<div class="tw"><table class="mx"><tr><th>What changed</th><th>Shape text</th><th>Layout</th><th>Paint</th><th>Composite</th></tr>
+<tr><td>Text, font, letter spacing</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>Size, gap, padding, grid tracks</td><td>wrap only</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>Background, border colour, shadow</td><td></td><td></td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>Transform, opacity, scroll offset</td><td></td><td></td><td></td><td class="y">yes</td></tr>
+</table></div>
+<h3>Layout</h3>
+<p>Our element tree implements Taffy's low-level traits (<code>LayoutPartialTree</code>, <code>CacheTree</code> and the per-mode container traits), so there is one tree and not a copy of it. A change clears cached sizes up to the first ancestor whose size cannot depend on its content, and layout starts there.</p>
+<h3>Text</h3>
+<p>Parley shapes and breaks lines. Shaped paragraphs are cached by text and font, and broken lines by width, so a resize re-breaks but does not re-shape. Glyphs are rasterised at the screen's scale into an atlas texture. <code>swash</code> is the first candidate for that, behind a trait so macOS can use Core Text if the difference shows.</p>
+<h3>GPU</h3>
+<div class="tw"><table><tr><th>Pipeline</th><th>Draws</th></tr>
+<tr><td>Rectangle</td><td>Rounded corners, borders, linear and radial gradients, and shadows, from one distance function in the shader</td></tr>
+<tr><td>Glyph</td><td>Text and icons from the atlas, as coverage masks or in colour for emoji</td></tr>
+<tr><td>Image</td><td>Bitmaps, with <code>object-fit</code> and rounded corners</td></tr>
+<tr><td>Layer</td><td>Offscreen texture, only for group opacity, <code>backdrop-filter</code> and nested rounded clips</td></tr>
+</table></div>
+<p>Primitives are instances in one buffer, drawn in tree order and batched while the pipeline stays the same. Each element keeps its own range, so an unchanged subtree is copied and not repainted. SVG paths are rasterised on the CPU with <code>vello_cpu</code> and stored in the atlas. Drawing them on the GPU can wait until something needs large animated paths.</p>
+<h3>Threads</h3>
+<p>The first version runs everything on the UI thread. A finished frame is plain <code>Send</code> data with no references into the tree, so a render thread can take it over later without changing any API. Scrolling and transitions would then stay smooth while a handler is slow. macOS live resize needs the two threads in step, which is why it is not first.</p>
+
+<h2 id="input">Input, focus and accessibility</h2>
+<ul>
+<li><b>Events</b> are hit tested against the last painted frame, then go down (capture) and up (bubble) the element tree, as in the DOM.</li>
+<li><b>Focus</b> follows tree order. A <code>layer</code> with <code>modal</code> keeps focus inside and gives it back when it closes. Enter and Space activate buttons.</li>
+<li><b>Shortcuts</b> are declared on elements (<code>shortcut="cmd+s"</code>) and shown by menus and tooltips from the same source.</li>
+<li><b>IME</b> composition is part of <code>input</code> from its first version, since adding it later means rewriting the editor.</li>
+<li><b>Accessibility</b> is built from the same tree through AccessKit. A <code>button</code>, <code>input</code> or <code>image</code> with neither text nor a <code>label</code> is a compile error, as far as the macro can see. Tests find elements through this tree too, so a control the tests can click is one a screen reader can reach.</li>
+</ul>
+
+<h2 id="platforms">Five platforms</h2>
+<p>macOS, Windows, Linux, iOS and Android are all first class. Phones change more than the window, so they shape the design from the start.</p>
+<div class="tw"><table><tr><th></th><th>Host</th><th>GPU</th><th>Text input</th><th>Accessibility</th></tr>
+<tr><td><b>macOS</b></td><td>winit</td><td>Metal</td><td>NSTextInputClient</td><td>NSAccessibility</td></tr>
+<tr><td><b>Windows</b></td><td>winit</td><td>Direct3D 12</td><td>Text Services</td><td>UI Automation</td></tr>
+<tr><td><b>Linux</b></td><td>winit, on Wayland and X11</td><td>Vulkan, then GL</td><td>Wayland text-input, IBus</td><td>AT-SPI</td></tr>
+<tr><td><b>iOS</b></td><td>Own <code>UIView</code></td><td>Metal</td><td><code>UITextInput</code></td><td>UIAccessibility</td></tr>
+<tr><td><b>Android</b></td><td>Own <code>View</code>, in Kotlin</td><td>Vulkan, then GLES</td><td><code>InputConnection</code></td><td>AccessibilityNodeProvider</td></tr></table></div>
+<p class="caption">wgpu covers the GPU column. AccessKit has released adapters for all five, though its README says they do not cover every element type, and rich text is missing.</p>
+<ul class="rules">
+<li><b class="id">PL-1</b><b>Safe areas</b> are values in styles: <code>padding-top: max(16px, env(safe-area-inset-top))</code>. The keyboard is <code>env(keyboard-inset-bottom)</code>, and a focused field scrolls above it by default.</li>
+<li><b class="id">PL-2</b><b>Touch</b> has its own rules. <code>&amp;:hover</code> never applies to it, a press is cancelled when a scroll begins, and <code>on:pan</code>, <code>on:pinch</code> and <code>on:long-press</code> take turns through one gesture arena.</li>
+<li><b class="id">PL-3</b><b>Scrolling</b> follows the platform: rubber band on iOS and macOS, stretch on Android, wheel steps on Windows.</li>
+<li><b class="id">PL-4</b><b>Text size</b> set by the user in the system scales every font. Layouts are tested at 200%.</li>
+<li><b class="id">PL-5</b><b>In the background</b>, frames stop, GPU surfaces are dropped and <code>life.on_suspend</code> runs. State stays. All GPU resources can be rebuilt, which also covers a lost device on desktop.</li>
+<li><b class="id">PL-6</b><b>Embedding</b> works both ways: a <code>View</code> in an existing Swift or Kotlin screen, and a native view, such as a camera preview, in a <code>&lt;native&gt;</code> element.</li>
+</ul>
+<h3 id="alt-shell">Alternatives: the layer that talks to the system</h3>
+<div class="alts">
+<section data-t="winit on desktop, own hosts on phones" data-best><h4>winit on desktop, own hosts on phones</h4><p>One internal <code>Host</code> trait with three implementations: winit, a small Swift package, a small Kotlin library.</p><p><b>For:</b> each phone gets its real keyboard, selection handles and frame timing, and embedding works. Rune's docs describe the same split for phones. <b>Against:</b> Swift and Kotlin to maintain.</p></section>
+<section data-t="winit everywhere"><h4>winit everywhere</h4><p>winit lists iOS and Android as supported. On Android it needs <code>GameActivity</code> for a keyboard; plain <code>NativeActivity</code> has none.</p><p><b>For:</b> the fastest way to pixels on a phone, so good for the first prototype. <b>Against:</b> I found no documentation of soft keyboards or safe areas in the winit pages I read, and it owns the event loop, which makes embedding hard.</p></section>
+<section data-t="Own hosts everywhere"><h4>Own hosts everywhere</h4><p>AppKit, Win32 and Wayland directly.</p><p><b>For:</b> full control: native menus, panels and live resize without workarounds. <b>Against:</b> five backends before the first app. The <code>Host</code> trait leaves this open, one platform at a time.</p></section>
+</div>
+
+<h2 id="stories">Stories</h2>
+<p>A story is one state of one component, by name. Earkeep has 727 of them in 67 files today, so the format has to be short and quick to compile.</p>
+<p class="file">src/todos/todo_list.stories.rs</p>
+<pre tabindex="0"><code><span class="k">stories!</span> { title: <span class="s">"Components/Todo list"</span>, component: TodoList, rows: { States: [empty, loading, with_items], Data: [from_api] } }
+
+<span class="k">#[story]</span> <span class="k">fn</span> empty() -&gt; Story&lt;TodoList&gt; { TodoListStub::default().into() }
+
+<span class="k">#[story]</span> <span class="k">fn</span> loading() -&gt; Story&lt;TodoList&gt; {
+    TodoListStub { loading: <span class="k">true</span>.into(), ..Default::default() }.into()
+}
+
+<span class="k">#[story]</span> <span class="k">fn</span> with_items() -&gt; Story&lt;TodoList&gt; {
+    Story::of(TodoListStub {
+        items: todos([<span class="s">"Buy milk"</span>, <span class="s">"Write docs"</span>]),
+        remaining: 1.into(),
+        ..Default::default()
+    })
+    .nested::&lt;TodoItem&gt;(|p| TodoItemStub { title: p.todo().title.get().into(), ..Default::default() })
+}
+
+<span class="c">/// The real services over a fake API</span>
+<span class="k">#[story]</span> <span class="k">fn</span> from_api() -&gt; Story&lt;TodoList&gt; { Story::real::&lt;TestApp&gt;() }
+
+<span class="c">/// A proposal, shown beside the story it would replace</span>
+<span class="k">#[story(variant_of = with_items, label = "compact")]</span>
+<span class="k">fn</span> with_items_compact() -&gt; Story&lt;TodoListCompact&gt; { with_items().drawn_by() }</code></pre>
+<ul class="rules">
+<li><b class="id">GAL-2</b>A stub story works when used: its values are live, so typing in the field changes the story. Commands only count their calls, unless given a closure.</li>
+<li><b class="id">GAL-3</b>A child view gets its stub from <code>nested</code>. With none given, it uses the first story of its own component.</li>
+<li><b class="id">GAL-4</b>A <code>real</code> story runs a test container, so its fakes are checked by the compiler like any other wiring.</li>
+<li><b class="id">GAL-5</b>Stories compile against the trait. Change the interface and every outdated story fails to build.</li>
+<li><b class="id">GAL-6</b>A variant sits beside its original. Adopting it means moving its code and deleting the story.</li>
+<li><b class="id">ST-S1</b>A story may <code>.play(…)</code> steps on mount to reach a state that cannot be built directly, such as an open menu.</li>
+<li><b class="id">ST-S2</b>Stories compile only with the <code>stories</code> feature, so a release build contains none.</li>
+</ul>
+<h3 id="alt-story">Alternatives: how a story is written and found</h3>
+<div class="alts">
+<section data-t="Functions, self-registering" data-best><h4>Functions, self-registering</h4><p>As above. Each function registers itself through the <code>inventory</code> crate, so there is no list to keep. <span class="tried">tried on macOS</span></p><p><b>For:</b> little to write, IDE run buttons work, and any crate that is linked takes part. <b>Against:</b> registration order is undefined, so rows need the <code>stories!</code> line. inventory's docs do not mention iOS or Android, so the device gallery must prove it.</p></section>
+<section data-t="One table per component"><h4>One table per component</h4><p>All states in one expression, listed by hand in the gallery's <code>main</code>.</p>
+<p class="file">B</p>
+<pre tabindex="0"><code><span class="k">pub</span> <span class="k">const</span> STORIES: Stories&lt;TodoList&gt; = <span class="k">stories!</span>[
+    <span class="s">"Empty"</span>     =&gt; TodoListStub::default(),
+    <span class="s">"Loading"</span>   =&gt; TodoListStub { loading: <span class="k">true</span>.into(), ..Default::default() },
+];
+<span class="k">fn</span> main() { <span class="k">gallery!</span>[todos::STORIES, ui::chip::STORIES] }</code></pre>
+<p><b>For:</b> order is source order, with no linker tricks. <b>Against:</b> a forgotten entry goes missing in silence, and one long table is rebuilt for every edit. This is the fallback if registration fails on a phone.</p></section>
+<section data-t="Data files"><h4>Data files</h4><p>States in RON or JSON, read at run time.</p>
+<p class="file">C</p>
+<pre tabindex="0"><code><span class="c">// todo_list.stories.ron</span>
+(title: <span class="s">"Components/Todo list"</span>, stories: {
+    <span class="s">"Loading"</span>: (loading: <span class="k">true</span>, items: [], remaining: 0, draft: <span class="s">""</span>),
+})</code></pre>
+<p><b>For:</b> editing a story needs no compile, and the gallery could edit and save them. <b>Against:</b> no compile error when the interface changes, no closures, and every value type must be deserialisable. It could be added for large fixtures only.</p></section>
+</div>
+
+<h2 id="gallery">Gallery</h2>
+<p>The gallery is an app built with the framework. It links your crates with their stories and lays each component's stories on a canvas you can pan and zoom.</p>
+<div class="gal" aria-label="Sketch of the gallery"><div class="gside"><b>Components</b><span class="cur">Todo list</span><span>Tag chip</span><span>Confirm dialog</span><b>Screens</b><span>Meeting</span></div><div class="gcan"><div class="gpick"><span>Theme: light</span><span>Platform: iOS</span><span>Text: 130%</span><span>Width: 390</span></div><div class="grow"><small>States</small><div class="gf"><i>empty</i><u class="e"></u></div><div class="gf"><i>loading</i><u class="l"></u></div><div class="gf"><i>with_items</i><u></u><u></u><em>1</em></div><div class="gf v"><i>compact, a proposal</i><u class="n"></u><u class="n"></u></div></div></div></div>
+<p class="caption">A sketch. The numbered pin is a comment left for a person or an agent.</p>
+<div class="tw"><table><tr><th>Feature</th><th>How it works here</th></tr>
+<tr><td><b>Frames</b></td><td>Each story has its own root, container, theme and clock. Units such as <code>vw</code> and <code>@media</code> refer to the frame. No iframes are needed (GAL-10)</td></tr>
+<tr><td><b>Picks</b></td><td>Theme, platform, text size, width and language, plus your own. The iOS pick on a Mac gives safe areas, a keyboard inset, touch input and larger targets. Fonts and the native keyboard stay the Mac's (GAL-12)</td></tr>
+<tr><td><b>Entering a frame</b></td><td>Double click to use a story, Esc to leave, so a story that takes focus never steals the canvas shortcuts (GAL-11)</td></tr>
+<tr><td><b>Comments</b></td><td>The same <code>.earkeep/&lt;id&gt;.md</code> files and skill as today. Each also carries the element's source file and line, which the <code>view!</code> macro knows, so an agent does not have to search (GAL-14)</td></tr>
+<tr><td><b>Inspector</b></td><td>Pick an element to see its box, the styles set on it with the line of each, and which parts ran last. With no cascade, "where does this style come from?" has one answer</td></tr>
+<tr><td><b>On a phone</b></td><td><code>cargo earkeep gallery --device</code> installs the same gallery on an iPhone or Android phone. Selecting a story on the desktop opens it there too, over the local network</td></tr>
+<tr><td><b>Links and shots</b></td><td><code>earkeep://story/…?theme=dark</code> opens one story; <code>cargo earkeep screenshot</code> renders it to a PNG with no window (GAL-13)</td></tr>
+<tr><td><b>Graph</b></td><td>The wiring as boxes and edges, taken from data <code>container!</code> already emits, with each box linked to its stories (GAL-17)</td></tr></table></div>
+<h3 id="alt-gallery">Alternatives: where the gallery runs</h3>
+<div class="alts">
+<section data-t="Native app" data-best><h4>Native app</h4><p>Stories and canvas in one process, drawn by the framework.</p><p><b>For:</b> what you see is what ships, including fonts and GPU. It is also the framework's largest test. <b>Against:</b> a story that panics must be caught at its frame, and after a rebuild the process restarts and restores the camera.</p></section>
+<section data-t="In the browser"><h4>In the browser</h4><p>The same app compiled to WebAssembly on WebGPU.</p><p><b>For:</b> a link anyone can open, good for reviews and for public docs. <b>Against:</b> it needs a web backend that is not on your platform list, and it shows neither native fonts nor native text input. Worth doing later, for the open-source site.</p></section>
+<section data-t="Static report"><h4>Static report</h4><p>CI renders every story to PNG and writes an HTML page of them.</p><p><b>For:</b> cheap, since the screenshots exist anyway; ideal to attach to a pull request. <b>Against:</b> nothing can be clicked. Recommended as an addition, not instead.</p></section>
+<section data-t="Editor preview"><h4>Editor preview</h4><p>A pane beside the code, as in Xcode and Android Studio, fed by the screenshot command.</p><p><b>For:</b> closest to the code. <b>Against:</b> one extension per editor to maintain. Leave it to the community, on top of the command line.</p></section>
+</div>
+
+<h2 id="story-tests">Testing stories</h2>
+<p>There are two kinds. Every story gets a set of checks for free, and a story that behaves gets tests you write. Earkeep has 134 of the second kind.</p>
+<h3>Checks every story gets</h3>
+<p>One line, <code>earkeep::test_stories!();</code>, makes a separate named test for each story and pick. They run in parallel, without windows.</p>
+<div class="tw"><table><tr><th>Check</th><th>Fails when</th></tr>
+<tr><td>Renders</td><td>It panics, logs an error, or has not settled after 10 s of story time</td></tr>
+<tr><td>Accessible</td><td>A control has no name, focus cannot reach it, or text contrast is under 4.5:1</td></tr>
+<tr><td>Fits</td><td>Text is cut off without an ellipsis, or content leaves the frame, also at 200% text size</td></tr>
+<tr><td>Touchable</td><td>With a phone pick, a target is under 44 pt (iOS) or 48 dp (Android)</td></tr>
+<tr><td>Cleans up</td><td>A service, timer or future is still alive after the story is removed</td></tr>
+<tr><td>Looks the same</td><td>The picture differs from the approved one</td></tr></table></div>
+<h3>Tests you write</h3>
+<p class="file">src/todos/todo_list.stories.test.rs</p>
+<pre tabindex="0"><code><span class="k">#[story_test(with_items)]</span>
+<span class="k">async</span> <span class="k">fn</span> adds_what_was_typed(ui: Ui&lt;TodoList&gt;) {
+    ui.by_role(TextInput, <span class="s">"New todo"</span>).type_text(<span class="s">"Bread"</span>).<span class="k">await</span>;
+    ui.by_role(Button, <span class="s">"Add"</span>).click().<span class="k">await</span>;
+    assert_eq!(ui.stub().add.calls(), 1);           <span class="c">// a stub story: the command was called</span>
+}
+
+<span class="k">#[story_test(from_api, platforms = [Ios, Android]</span>)]
+<span class="k">async</span> <span class="k">fn</span> keeps_the_field_above_the_keyboard(ui: Ui&lt;TodoList&gt;) {
+    ui.by_role(TextInput, <span class="s">"New todo"</span>).tap().<span class="k">await</span>;
+    assert!(ui.by_role(Button, <span class="s">"Add"</span>).is_visible());
+    ui.advance(Duration::from_secs(30)).<span class="k">await</span>;      <span class="c">// story time, not real time</span>
+    ui.assert_screenshot(<span class="s">"keyboard open"</span>);
+}</code></pre>
+<ul class="rules">
+<li><b class="id">STT-1</b>Tests find elements by role and name in the accessibility tree. There are no selectors, so a refactored view keeps its tests.</li>
+<li><b class="id">STT-2</b>Each action settles before it returns: no queued parts, no future ready to run, no transition under way. Earkeep's helper waits for 150 ms of quiet in the DOM; here the framework knows, so there is no waiting and no guess.</li>
+<li><b class="id">STT-3</b>Time is virtual. Timers, transitions, caret blink and <code>life.every</code> follow the test's clock, so a 30-second refresh is tested at once.</li>
+<li><b class="id">STT-4</b>Input goes in as platform events at a point, through hit testing. A button covered by something else cannot be clicked.</li>
+<li><b class="id">STT-5</b>A failure prints the accessibility tree and saves the picture. An agent can read the first without opening the second.</li>
+<li><b class="id">STT-6</b>The same test runs on a device or simulator with <code>--device</code>, for what only a real one shows: its keyboard, its fonts, VoiceOver or TalkBack.</li>
+</ul>
+<h3 id="alt-story-test">Alternatives: where the steps live</h3>
+<div class="alts">
+<section data-t="Tests that name a story" data-best><h4>Tests that name a story</h4><p>As above: stories stay short, and one story serves many tests. This is how Earkeep does it now.</p><p><b>For:</b> gallery and tests change separately. <b>Against:</b> watching a test run in the gallery needs a "play this test" button, which the registry makes possible.</p></section>
+<section data-t="Steps inside the story"><h4>Steps inside the story</h4><p>Storybook's <code>play</code> with assertions in it.</p>
+<p class="file">B</p>
+<pre tabindex="0"><code><span class="k">#[story]</span> <span class="k">fn</span> adds_an_item() -&gt; Story&lt;TodoList&gt; {
+    with_items().play(<span class="k">async</span> |ui| {
+        ui.by_role(Button, <span class="s">"Add"</span>).click().<span class="k">await</span>;
+        ui.expect_text(<span class="s">"2 left"</span>);
+    })
+}</code></pre>
+<p><b>For:</b> the steps are visible in the gallery. <b>Against:</b> one story per scenario, so the canvas fills with near copies. Kept for reaching a state, without assertions.</p></section>
+<section data-t="Recorded"><h4>Recorded</h4><p>Use the story in the gallery, press save, and get the test as Rust code.</p>
+<p><b>For:</b> quick to start with, and good for bug reports. <b>Against:</b> recordings assert little until someone edits them. A later addition that writes the first form.</p></section>
+</div>
+<h3 id="alt-shots">Alternatives: how pictures are compared</h3>
+<p>GPUs and system fonts differ between machines, so a picture from one Mac rarely equals one from CI, byte for byte.</p>
+<div class="alts">
+<section data-t="Paint list first" data-best><h4>Paint list first</h4><p>Compare the list of primitives as text (rectangles, glyph runs, colours, rounded to 0.1 px). Compare pixels only on one fixed setup in CI: software Vulkan (lavapipe) with bundled fonts.</p>
+<p class="file">a readable diff</p>
+<pre tabindex="0"><code>  rect  16,16  328x40  radius 8  fill #fdfbf7
+- glyphs 28,42  <span class="s">"New todo"</span>  14px  #6f685b
++ glyphs 28,42  <span class="s">"New todo"</span>  14px  #7a7263</code></pre>
+<p><b>For:</b> same result on every machine, fast, and the diff says what changed. Pixels still guard the shaders. <b>Against:</b> two kinds of snapshot to approve.</p></section>
+<section data-t="Pixels with tolerance"><h4>Pixels with tolerance</h4><p>Render on whatever GPU is there and allow small differences. egui's test kit does this: a default threshold of 0.6 per pixel and no failed pixels, with overrides per system.</p><p><b>For:</b> one mechanism, on the real renderer. <b>Against:</b> any tolerance wide enough for other GPUs also hides real changes, and baselines multiply by system.</p></section>
+<section data-t="CPU renderer"><h4>CPU renderer</h4><p>A second painter in software, used for all snapshots.</p><p><b>For:</b> exact pixels everywhere, and a fallback for machines without a GPU, as Rune has. <b>Against:</b> two renderers to keep alike, and the tests check the one users do not see.</p></section>
+</div>
+<h2 id="hmr">Live editing</h2>
+<p>MVVM helps here. A view holds almost no state: the draft, the selection and the loaded data live in services. So a view can be replaced while the app runs, and the new one picks up where the old one stopped. The question is only how the new code gets in, and Rust has no single good answer. This design uses four, and always takes the fastest one that is safe for the edit.</p>
+<ol class="pipe four"><li><b>1. Values</b><span>Styles, tokens, text, images. Sent as data</span></li><li><b>2. Markup</b><span>The new <code>view!</code> is run without compiling</span></li><li><b>3. Code</b><span>Function bodies are compiled and swapped in</span></li><li><b>4. Restart</b><span>A new process, with its state put back</span></li></ol>
+<div class="tw"><table><tr><th>You edit</th><th>Level</th><th>Target time</th><th>What survives</th></tr>
+<tr><td>A colour, a gap, a token, a label, an icon</td><td>1</td><td>Next frame</td><td>Everything</td></tr>
+<tr><td>Elements, order, conditions, bindings to the ViewModel</td><td>2</td><td>Under 50 ms</td><td>Everything. Unchanged elements keep focus, scroll position and half-typed text</td></tr>
+<tr><td>The body of a view's or ViewModel's method</td><td>3</td><td>1 to 3 s</td><td>All services and their values. <code>connected</code> runs again on views whose code changed</td></tr>
+<tr><td>A field, constructor, trait, prop, container or <code>start</code></td><td>4</td><td>A normal build</td><td>Window, open screen, scroll, focus, and values marked to be kept</td></tr></table></div>
+<p class="caption">Times are targets, from save to screen. What I measured is below.</p>
+
+<h3>Level 2: markup without a compiler</h3>
+<p>This is the level that matters most, as most view edits are markup, and it follows from the ViewModel being a trait. In dev builds <code>#[view_model]</code> and <code>#[derive(Props)]</code> also emit a table from member name to function. The dev server sends the new markup as text, and the app reads it and calls members by name. So an edit may use a member the old view never touched. <span class="tried">tried</span></p>
+<p class="file">an edit that needs no compile</p>
+<pre tabindex="0"><code>  <span class="k">view!</span> {
+      &lt;box style={PANEL}&gt;
++         {(vm.remaining() &gt; 1).then(|| <span class="k">view!</span> {
++             &lt;button on:click={vm.clear}&gt;<span class="s">"Clear all"</span>&lt;/button&gt;      <span class="c">// clear is in the trait, new to this view</span>
++         })}
+          &lt;text&gt;{vm.remaining()} <span class="s">" to go"</span>&lt;/text&gt;
+      &lt;/box&gt;
+  }</code></pre>
+<p>It understands members, props, literals, comparisons, <code>!</code>, <code>&amp;&amp;</code>, <code>if</code>, <code>match</code>, <code>.then</code>, <code>repeat</code>, component tags, named styles and a short list of methods such as <code>is_empty</code>. An expression already in the compiled view also works, by its text, whatever it contains. For anything else, such as a call to a new helper, the old view stays and level 3 starts.</p>
+<p>The compiler runs in the background either way. When it finishes, compiled code replaces the interpreted markup, so what you look at for long is what ships. If the compiler disagrees, for example about a type, its error appears then.</p>
+
+<h3>Level 3: swapping compiled code</h3>
+<p>In dev, each of your crates is a dynamic library, and so is the framework, so there is one runtime and one set of cells. After an edit the crate is rebuilt, the new library is loaded beside the old one, and the framework points each view and service at its new functions.</p>
+<p><b>The danger is a struct that changed shape</b>, since new code would read old memory wrongly. Rust's <code>TypeId</code> does not protect you: in my test, changing a field from <code>u32</code> to <code>i32</code> kept the same <code>TypeId</code>. <span class="tried">tried</span> So the dev server compares the old and new source. Level 3 is allowed only if nothing but function bodies and new functions differ. Any change to a struct, enum, trait, constant, import or dependency goes to level 4. As a second check, each library carries a hash of its types' fields, and a mismatch refuses to load.</p>
+
+<h3>Level 4: restart, without losing your place</h3>
+<p>The dev server keeps what the app was doing and hands it to the new process before any <code>start</code> runs. It is the job Earkeep's <code>Snapshot.restore</code> does after a server render.</p>
+<p class="file">what a service wants back after a restart</p>
+<pre tabindex="0"><code><span class="k">#[service(keep(draft, selected))]</span>
+<span class="k">impl</span> TodoListVm { <span class="c">/* … */</span> }        <span class="c">// the fields must be Serialize; one that no longer fits starts fresh</span></code></pre>
+
+<h3>Rules</h3>
+<ul class="rules">
+<li><b class="id">HMR-1</b>After levels 1 to 3 every service instance is the same instance, with its values. Views draw again; services do not start again.</li>
+<li><b class="id">HMR-2</b>New markup is matched to the old by tag, key and order. A matched element is kept, so editing beside a field does not empty it.</li>
+<li><b class="id">HMR-3</b>The dev server picks the level from the source, prints it with its reason ("restart: field <code>draft</code> added to <code>TodoListVm</code>"), and never guesses. When unsure it restarts.</li>
+<li><b class="id">HMR-5</b>A failed edit changes nothing. With markup half typed or a compile error, the running view stays and a strip in the window shows the message.</li>
+<li><b class="id">HMR-6</b>A new view that panics is caught at its own border. It shows the error in its place, and the rest of the app goes on. This needs <code>panic = "unwind"</code>, which dev builds have.</li>
+<li><b class="id">HMR-7</b>Level 3 clears all cached getters, since a cache is keyed by its function and may outlive a changed body.</li>
+<li><b class="id">HMR-8</b>Old libraries are never unloaded. A future or timer already running finishes with its old code. The dev server suggests a restart when they add up.</li>
+<li><b class="id">HMR-9</b>None of this is in a release build: no name tables, no interpreter, no dynamic libraries, no open port.</li>
+</ul>
+
+<h3>On phones</h3>
+<div class="tw"><table><tr><th></th><th>1. Values</th><th>2. Markup</th><th>3. Code</th><th>4. Restart</th></tr>
+<tr><td>macOS, Windows, Linux</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Android</td><td>Yes</td><td>Yes</td><td>Likely, not tried</td><td>Reinstalls</td></tr>
+<tr><td>iOS simulator</td><td>Yes</td><td>Yes</td><td>Likely, not tried</td><td>Reinstalls</td></tr>
+<tr><td>iPhone, iPad</td><td>Yes</td><td>Yes</td><td><b>No</b></td><td>Reinstalls</td></tr></table></div>
+<p>iOS does not let an app load new native code; Subsecond's docs give code signing as the reason it lacks iOS devices. Levels 1 and 2 send only data, so they still work there. That is the strongest argument for building level 2 at all: without it, moving a button on an iPhone means a build, a signature and an install.</p>
+<p>A phone connects to the dev server over the local network, after you scan a code that holds a one-time key. One edit then updates the desktop, the simulator and the phone together.</p>
+
+<h3>The gallery and agents</h3>
+<ul>
+<li>In the gallery, levels 1 to 3 update the frames that use the changed view and leave the camera, picks and comments alone. A restart puts them back.</li>
+<li>A story whose own code changed is simply mounted again, since its state is written in the story.</li>
+<li><code>cargo earkeep dev --events</code> prints one JSON line per update: the level, the views, the time, or the error. An agent waits for that line rather than sleeping before it looks.</li>
+<li><code>cargo earkeep screenshot</code> uses the running gallery when there is one, so checking a style change costs a frame and not a build.</li>
+</ul>
+
+<h3 id="alt-markup-reload">Alternatives: how markup updates</h3>
+<div class="alts">
+<section data-t="Run it by name" data-best><h4>Run it by name</h4><p>As above.</p><p><b>For:</b> covers new bindings and conditions, on every platform. <b>Against:</b> the same markup has two implementations, which must agree. Every story is therefore drawn both ways in CI and the trees are compared.</p></section>
+<section data-t="Move what exists"><h4>Move what exists</h4><p>Dioxus 0.7 does this: elements, text and literals change at once, and existing expressions can move, but a new expression needs a compile.</p><p><b>For:</b> no interpreter, so nothing to disagree. <b>Against:</b> adding <code>{vm.count()}</code> or a condition, a very common edit, is no longer instant, and on an iPhone it means a reinstall. A good first step towards the option above.</p></section>
+<section data-t="Interpreted template files"><h4>Interpreted template files</h4><p>Slint does this: in dev its files are read by an interpreter and reloaded on save, keeping properties and callbacks.</p><p><b>For:</b> the language is small and fully known, so all of it reloads. <b>Against:</b> markup leaves Rust for a language of its own, with the costs listed under <a href="#alt-markup">how a view is written</a>.</p></section>
+<section data-t="Compile everything"><h4>Compile everything</h4><p>Skip levels 1 and 2 and make compiling fast.</p><p><b>For:</b> one mechanism. <b>Against:</b> every nudge of a margin waits for the compiler, and iPhones get nothing.</p></section>
+</div>
+<h3 id="alt-code-reload">Alternatives: how code updates</h3>
+<div class="alts">
+<section data-t="A library per crate" data-best><h4>A library per crate</h4><p>As above. <span class="tried">tried on macOS</span></p><p><b>For:</b> works for every crate in the workspace, and Earkeep has about ten. We control what is kept. <b>Against:</b> dev builds are linked differently from release ones, a dependency with global state must exist only once, and Windows limits how many symbols a library can export.</p></section>
+<section data-t="Subsecond"><h4>Subsecond</h4><p>Dioxus's hot-patching engine: compiles only the changed functions and redirects calls to them. Rune's <code>dev</code> command uses it too.</p><p><b>For:</b> exists, is fast (its docs claim under 500 ms), and lists all our platforms but iOS devices. <b>Against:</b> its docs say only the crate with <code>main.rs</code> is patched, so edits in other workspace crates are ignored, and that crate's thread locals reset on each patch. It also needs Dioxus's command-line tool. Worth switching to if the first limit goes away, so level 3 sits behind one interface.</p></section>
+<section data-t="Restart only"><h4>Restart only</h4><p>Skip level 3 and rely on a quick restart with state put back.</p><p><b>For:</b> far simpler, and never wrong about memory. <b>Against:</b> loses whatever was not marked to be kept, such as an open socket or a recording under way. <b>This is what to build first</b>, and it may turn out to be enough.</p></section>
+<section data-t="Logic in WebAssembly"><h4>Logic in WebAssembly</h4><p>In dev, ViewModels run as WebAssembly inside an interpreter, which even an iPhone allows.</p><p><b>For:</b> code reload on every device. <b>Against:</b> every call between view, ViewModel and native services crosses a border, so dev and release would differ a great deal. Not worth it for one platform.</p></section>
+</div>
+<h3>What was measured</h3>
+<div class="tw"><table><tr><th>Test, on a Mac</th><th>Result</th></tr>
+<tr><td>Read and draw edited markup against a ViewModel by name</td><td>0.6 ms the first time, then under 0.2 ms</td></tr>
+<tr><td>Markup half typed, or needing real Rust</td><td>Refused with a reason, old view kept</td></tr>
+<tr><td>Change a method, rebuild and swap the library</td><td>About 0.35 s to compile and 0.3 s to load. State kept</td></tr>
+<tr><td>Change <code>u32</code> to <code>i32</code> in a field</td><td>Same <code>TypeId</code>. Caught only by the extra check</td></tr>
+<tr><td>Add a field</td><td><code>TypeId</code> changed that time, so old state was not found</td></tr></table></div>
+<p class="note">The compile times are a floor: the test crate has 5 lines. A real crate takes longer, which is why level 3's target is 1 to 3 seconds. The markup test drew to text, not to a screen, and covered members, text, attributes, comparisons, <code>if</code> and <code>.then</code>, but not <code>repeat</code>, <code>match</code> or styles.</p>
+<h3>What this changes elsewhere</h3>
+<ul>
+<li><b>Markup macro over builder.</b> A builder chain is ordinary Rust, so level 2 cannot run it. Views written that way start at level 3.</li>
+<li><b>Trait ViewModels over generic ones.</b> The name table needs one known interface per view. A struct of handles would work as well.</li>
+<li><b>Styles as named constants.</b> <code>css!</code> without holes is data, so level 1 can replace it. Styles computed in functions cannot be.</li>
+<li><b>Views in crates of their own</b>, with few dependencies, since that decides how long level 3 takes.</li>
+</ul>
+<h2 id="tools">Other tests and tools</h2>
+<p>Below stories, a view or a ViewModel can be tested directly. The fakes are a container like any other, so a missing one fails to compile:</p>
+<p class="file">tests/todo_list.rs</p>
+<pre tabindex="0"><code><span class="k">container!</span> {
+    Test { needs: [], provides: [
+        FakeApi =&gt; <span class="k">dyn</span> TodoApi, TodoModel,
+        TodoListVm =&gt; <span class="k">dyn</span> TodoListViewModel, TodoItemVm =&gt; <span class="k">dyn</span> TodoItemViewModel,
+    ] }
+}
+
+<span class="k">#[earkeep::test]</span>
+<span class="k">async</span> <span class="k">fn</span> adds_a_todo() {
+    <span class="k">let</span> ui = mount::&lt;TodoList, Test&gt;(()).<span class="k">await</span>;          <span class="c">// headless: real layout, no window</span>
+    ui.by_role(Role::TextInput, <span class="s">"New todo"</span>).type_text(<span class="s">"Buy milk"</span>);
+    ui.by_role(Role::Button, <span class="s">"Add"</span>).click();
+    assert!(ui.has_text(<span class="s">"1 left"</span>));
+    ui.assert_screenshot(<span class="s">"one_todo"</span>);
+}</code></pre>
+<div class="tw"><table><tr><th>Command</th><th>Does</th></tr>
+<tr><td><code>cargo earkeep dev</code></td><td>Runs the app and updates it as you save, on phones too. See <a href="#hmr">live editing</a></td></tr>
+<tr><td><code>cargo earkeep gallery</code></td><td>Every story on one pannable canvas, drawn by the framework itself</td></tr>
+<tr><td><code>cargo earkeep screenshot "Components/Todo list/with_items"</code></td><td>One story to a PNG, for agents and CI</td></tr>
+<tr><td><code>cargo earkeep needs</code>, <code>check</code>, <code>graph</code></td><td>The matching <code>needs</code> line for each view; the lints; the wiring as a graph</td></tr>
+</table></div>
+
+
+<h2 id="open-source">Open source, and Earkeep's own use</h2>
+<p>Both, so one rule keeps them honest: Earkeep uses only the published crates and the public API.</p>
+<div class="tw"><table><tr><th>Topic</th><th>Proposal</th><th>Alternatives</th></tr>
+<tr><td>Licence</td><td>MIT or Apache-2.0, the Rust custom, which adds a patent grant</td><td>MIT only, like the TypeScript framework</td></tr>
+<tr><td>Name</td><td><code>earkeep</code>, <code>earkeep-core</code> and <code>cargo-earkeep</code> are free on crates.io today</td><td>A name of its own, if the framework should not depend on the app's reputation</td></tr>
+<tr><td>Repository</td><td>Its own, with <code>css-cases</code> separate so others can use it</td><td>Inside the Earkeep monorepo with a public mirror, as the TypeScript framework appears to be</td></tr>
+<tr><td>Stability</td><td>0.x with a changelog; code the macros write calls a hidden, versioned module</td><td>Pinned git revisions only, as Rune advises before its release</td></tr>
+<tr><td>Docs</td><td>The same shape as now: chapters, rules with IDs, a spec index. Rule IDs shared with the TypeScript framework where the behaviour is the same</td><td>Only docs.rs</td></tr>
+<tr><td>For agents</td><td>An installable skill, antipatterns page and text output from every command</td><td></td></tr></table></div>
+<p>CI runs logic, stories and <code>css-cases</code> on macOS, Windows and Linux for each change, and on an iOS simulator and an Android emulator before a merge. Compile errors are part of the product, so their text is tested too, with <code>trybuild</code>.</p>
+
+<h2 id="crates">Crates and dependencies</h2>
+<div class="tw"><table><tr><th>Crate</th><th>Holds</th></tr>
+<tr><td><code>earkeep-framework</code></td><td>What apps import: the prelude and re-exports</td></tr>
+<tr><td><code>earkeep-reactive</code>, <code>earkeep-lifecycle</code>, <code>earkeep-container</code></td><td>Values, tasks and timers, services. No GPU or window, so logic tests build fast</td></tr>
+<tr><td><code>earkeep-style</code>, <code>earkeep-text</code>, <code>earkeep-scene</code>, <code>earkeep-tree</code></td><td>CSS, text, what is to be drawn, and the elements with their layout and events</td></tr>
+<tr><td><code>earkeep-view</code>, <code>earkeep-macros</code></td><td>Templates and components, and the macros that write them</td></tr>
+<tr><td><code>earkeep-render</code>, <code>earkeep-shell</code></td><td>Drawing with wgpu; the window, keyboard, clipboard and screen readers</td></tr>
+<tr><td><code>earkeep-stories</code>, <code>earkeep-testing</code>, <code>earkeep-gallery</code></td><td>Stories, tests without a window, and the gallery</td></tr>
+<tr><td><code>earkeep-ios</code>, <code>earkeep-android</code>, <code>cargo-earkeep</code></td><td>Not built yet: the phone hosts and the command</td></tr>
+</table></div>
+<p>Versions on crates.io today: <code>taffy</code> 0.17.0, <code>parley</code> 0.14.0, <code>wgpu</code> 31.0.1, <code>accesskit</code> 0.25.2, <code>swash</code> 0.2.11, <code>vello_cpu</code> 0.5.0, <code>muda</code> 0.22.3. For <code>winit</code>, use the stable 0.30.13, as 0.31 is still in beta. All are before 1.0 except wgpu, so none of their types appear in our public API. Parley requires Rust 1.96, and that sets our minimum.</p>
+
+<h2 id="compared">Next to the others</h2>
+<div class="tw"><table><tr><th></th><th>What runs on a change</th><th>State</th><th>Styling</th><th>Layout and drawing</th></tr>
+<tr><td><b>This design</b></td><td>The parts that read it</td><td>Services behind interfaces</td><td>CSS values on elements, no cascade</td><td>Taffy, Parley, own wgpu renderer</td></tr>
+<tr><td><b>Rune</b></td><td>The view function; hover, springs and live values skip it</td><td>One app state <code>S</code>, handlers take <code>&amp;mut S</code></td><td>Builder methods</td><td>Own flex, grid and block engine; Parley; Metal and wgpu</td></tr>
+<tr><td><b>GPUI</b> 0.3</td><td>The entity's <code>render</code></td><td>Entities owned by the app</td><td>Builder methods</td><td>Taffy; Metal, DirectX 11, wgpu</td></tr>
+<tr><td><b>Dioxus Native</b></td><td>The component, then a virtual tree diff</td><td>Signals and hooks</td><td>Real CSS, with the cascade</td><td>Blitz: Stylo, Taffy, Parley, Vello</td></tr>
+<tr><td><b>egui</b></td><td>Everything, each drawn frame</td><td>Your own structs</td><td>Global style plus code</td><td>Immediate mode</td></tr>
+</table></div>
+<p class="caption">Rune from its README and architecture notes; Blitz from its README; GPUI's backends and layout from docs.rs. GPUI's styling and re-rendering, the Dioxus state model and the egui row are from general knowledge, not looked up for this page.</p>
+<p>Two ideas are worth taking from Rune: every app can run headless, and high-frequency values such as scrolling bypass the view. What I did not find in the docs I read is a check that a view's dependencies are met where it is drawn, or a view that knows only an interface. That is the reason to build this. If those two did not matter, using Rune or GPUI would be the better choice.</p>
+
+<h2 id="risks">What could go wrong</h2>
+<div class="tw"><table><tr><th>Risk</th><th>How likely it bites</th><th>Answer</th></tr>
+<tr><td>Text editing (selection, IME, bidirectional text) takes longer than the rest together</td><td>High</td><td>Start it early, on Parley's editor support where that holds up</td></tr>
+<tr><td>Errors inside <code>view!</code> are hard to read, and completion is weak</td><td>High</td><td>Keep source spans on every token, recover from half-typed markup, and keep the builder API first class</td></tr>
+<tr><td>Two phone hosts in Swift and Kotlin, each with its own text input, are a lot of platform work</td><td>High</td><td>Prove pixels on phones early with winit, then replace it with own hosts behind the same trait</td></tr>
+<tr><td>Markup run by name behaves differently from compiled markup</td><td>Medium</td><td>The compiled version replaces it within seconds, and CI draws every story both ways and compares</td></tr>
+<tr><td>Code swapping corrupts memory in a case the checks miss</td><td>Low, but costly to debug</td><td>Dev builds only, a restart whenever unsure, and a switch to turn it off</td></tr>
+<tr><td>Hundreds of stories make builds slow</td><td>Medium</td><td>Stories in their own crates behind a feature; literals and styles patched without a rebuild. Measure with 700 generated stories</td></tr>
+<tr><td><code>Rc</code> cycles leak</td><td>Medium</td><td>Closures belong to a <code>Life</code> or an element, which drop them. Tests assert that nothing outlives its store</td></tr>
+<tr><td>A getter lookup costs a hash each read</td><td>Low</td><td>Measure in the first milestone. A cache slot in the struct is the fallback</td></tr>
+</table></div>
+
+<h2 id="order">Build order</h2>
+<p>Each step ends in something that can be run, and the riskiest come first.</p>
+<ol class="steps">
+<li><b>Core.</b> Reactivity, container and lifecycle, with Earkeep's rule tests ported by ID. One real screen's logic in two styles. <span>Done when the first three decisions below are settled.</span></li>
+<li><b>First pixels, everywhere.</b> <code>css!</code>, Taffy, rectangles and text, in a window on all five platforms and in a PNG. <code>css-cases</code> begins here. <span>Done when the converted WPT cases run in CI and on a phone.</span></li>
+<li><b>Views, stories and live markup.</b> <code>view!</code>, parts, <code>repeat</code>, events, focus, stubs, story checks. Live editing levels 1, 2 and 4, since they shape what the macros emit. <span>Done when a story runs as a test and a screenshot, and an edit shows on an iPhone without a build.</span></li>
+<li><b>Gallery.</b> Canvas, picks, comments, and level 3 if restarts prove too slow. Early, since every later step is easier with it. <span>Done when the gallery is itself written in the framework.</span></li>
+<li><b>Text input and phone hosts.</b> Selection, undo, IME, AccessKit, safe areas, gestures. <span>Done when Czech dead keys, Japanese input, VoiceOver and TalkBack work in the todo app.</span></li>
+<li><b>One real screen, then a release.</b> A meeting screen from Earkeep, on desktop and phone. <span>Done when we can say honestly whether it is better than what it replaces.</span></li>
+</ol>
+
+<h2 id="open">Decisions for you</h2>
+<p>Each has a default, so work can start without an answer. The first two are expensive to change later.</p>
+<div class="tw"><table><tr><th>Decision</th><th>Default</th><th>Runner-up</th><th>Hard to change?</th></tr>
+<tr><td><a href="#alt-state">How state is read and written</a></td><td>Cells</td><td>Generated accessors, on top</td><td>Yes: every model uses it</td></tr>
+<tr><td><a href="#alt-vm">What a ViewModel is</a></td><td>Trait object</td><td>Struct of handles</td><td>Yes: every view and story</td></tr>
+<tr><td><a href="#alt-markup">How a view is written</a></td><td>JSX-like macro over a builder</td><td>Builder only</td><td>No: both use one plan</td></tr>
+<tr><td><a href="#alt-di">Who wires the app</a></td><td>Compiler-checked container</td><td>Source scanning</td><td>Partly</td></tr>
+<tr><td><a href="#alt-story">How stories are found</a></td><td>Self-registering functions</td><td>One table per component</td><td>No</td></tr>
+<tr><td><a href="#alt-gallery">Where the gallery runs</a></td><td>Native app, plus a static report</td><td>Browser, later</td><td>No</td></tr>
+<tr><td><a href="#alt-markup-reload">How markup updates live</a></td><td>Run by name, on every device</td><td>Move what exists, as a first step</td><td>Partly: it favours the macro and trait ViewModels</td></tr>
+<tr><td><a href="#alt-code-reload">How code updates live</a></td><td>Restart with state first, then a library per crate</td><td>Subsecond</td><td>No: behind one interface</td></tr>
+<tr><td><a href="#alt-shots">How pictures are compared</a></td><td>Paint list first</td><td>Pixels with tolerance</td><td>No</td></tr>
+<tr><td><a href="#alt-shell">The system layer</a></td><td>winit on desktop, own hosts on phones</td><td>winit everywhere, for a prototype</td><td>No: behind one trait</td></tr>
+<tr><td><a href="#alt-css">CSS compatibility</a></td><td>Frozen cases</td><td>Live comparison, as a nightly extra</td><td>No</td></tr></table></div>
+<p>The cheapest way to settle the first three is to write one real Earkeep screen in two of the combinations, before the renderer exists. The logic, the wiring and the feel of the code can all be judged without a pixel.</p>
+
+<h2 id="tried">What was tried</h2>
+<p>Five throwaway programs, on Rust 1.100 on a Mac. Everything not listed here is design only, including all GPU, text and phone work.</p>
+<ul>
+<li><b>Core.</b> Cached getters, one run for two writes, no run when a result stays the same, writing while iterating, and sweeping the cache held as assertions. Macros were expanded by hand.</li>
+<li><b>Container.</b> A missing need, a doubled service, a service with an unmet dependency, a view inside a UI element and mismatched props each failed to compile with an error naming the type. A service set from another crate could be included.</li>
+<li><b>Alternatives.</b> All four ways to hold state compile, and rewriting fields fails inside <code>format!</code>. Trait, generic and handle ViewModels compile. <code>inventory</code> registers a story on macOS.</li>
+<li><b>Live editing.</b> Swapping a rebuilt library with state kept, and running edited markup by name, with the <a href="#hmr">results above</a>.</li>
+<li><b>CSS.</b> The WPT conversion above. Separately, <code>2em</code>, <code>1.5em</code>, <code>#0b1020</code> and <code>#12e</code> are refused by Rust's lexer before any macro sees them.</li>
+</ul>
+<h3>Sources</h3>
+<p><a href="https://github.com/web-platform-tests/wpt">WPT</a> at 4bd9b96d, <a href="https://github.com/DioxusLabs/taffy">Taffy</a> at 6552ae5, <a href="https://github.com/facebook/yoga">Yoga</a> at 314274d, <a href="https://github.com/DioxusLabs/blitz">Blitz</a> at 5a130bc, <a href="https://github.com/simonSapin/css-parsing-tests">css-parsing-tests</a>, <a href="https://github.com/icu-project/text-rendering-tests">text-rendering-tests</a>, <a href="https://github.com/anomalyco/rune">Rune</a> with its iOS and Android notes, <a href="https://docs.rs/gpui/latest/gpui/">GPUI</a>, <a href="https://docs.rs/winit/latest/winit/platform/index.html">winit</a>, <a href="https://github.com/AccessKit/accesskit">AccessKit</a>, <a href="https://github.com/rust-mobile/android-activity">android-activity</a>, <a href="https://docs.rs/inventory/latest/inventory/">inventory</a>, <a href="https://github.com/emilk/egui/tree/main/crates/egui_kittest">egui_kittest</a>, <a href="https://storybook.js.org/docs/writing-tests">Storybook</a>, <a href="https://docs.rs/subsecond/latest/subsecond/">Subsecond</a>, <a href="https://dioxuslabs.com/learn/0.7/essentials/ui/hotreload">Dioxus hot reload</a>, <a href="https://docs.rs/hot-lib-reloader/latest/hot_lib_reloader/">hot-lib-reloader</a>, <a href="https://docs.slint.dev/latest/docs/slint/guide/tooling/live-preview/">Slint live preview</a>. The native text input names, Elm, iced and the Windows symbol limit are from general knowledge.</p>
+</main></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+$('nav').innerHTML=[...document.querySelectorAll('main h2')].map(h=>`<a href="#${h.id}">${h.textContent}</a>`).join('');
+// The update rules in miniature: tracked cells, one cached getter, parts that run on their own.
+let active=null,queue=new Set(),stale=new Set(),ran=[],id=0,items,draft,remaining,parts;
+const cell=v=>{const subs=new Set();return{get(){if(active){subs.add(active);active.deps.add(subs)}return v},set(n){if(n===v)return;v=n;for(const s of[...subs])s.tell()}}};
+const track=(o,f)=>{for(const d of o.deps)d.delete(o);o.deps.clear();const p=active;active=o;try{return f()}finally{active=p}};
+const computed=f=>{const out=cell();const o={deps:new Set(),tell(){stale.add(o)},settle(){out.set(track(o,f))}};o.settle();return out};
+const part=(name,stage,f)=>{const p={name,stage,deps:new Set(),tell(){queue.add(p)},run(){ran.push(p);track(p,f)},end(){for(const d of p.deps)d.delete(p);parts.delete(p);queue.delete(p)}};parts.add(p);p.run();return p};
+const flush=()=>{while(stale.size||queue.size){const s=[...stale];stale.clear();s.forEach(o=>o.settle());if(stale.size)continue;const q=[...queue];queue.clear();q.forEach(p=>parts.has(p)&&p.run())}};
+const STAGES=['Shape text','Layout','Paint','Composite'],COST={text:[1,1,1,1],box:[0,1,1,1],paint:[0,0,1,1]};
+const show=msg=>{
+  const hit=new Set(ran);
+  $('d-parts').innerHTML='';
+  for(const p of parts){const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');a.textContent=p.name;b.textContent=hit.has(p)?'ran':'';if(hit.has(p))li.className='on';li.append(a,b);$('d-parts').append(li)}
+  const on=[0,1,2,3].map(i=>[...hit].some(p=>COST[p.stage][i]));
+  $('d-stages').innerHTML=STAGES.map((s,i)=>`<span class="${on[i]?'on':''}">${s}</span>`).join('');
+  if(msg)$('d-event').textContent=msg;
+  $('d-sum').textContent=`${hit.size} of ${parts.size} parts ran.`;
+};
+const act=(msg,f)=>{ran=[];f();flush();show(msg)};
+const todo=(title,done)=>({id:++id,title,done:cell(done)});
+const start=()=>{
+  parts=new Set();queue.clear();stale.clear();ran=[];$('d-list').innerHTML='';
+  items=cell([todo('Send the meeting notes',true),todo('Book the review room',false),todo('Reply to Petra',false)]);draft=cell('');
+  remaining=computed(()=>items.get().filter(t=>!t.done.get()).length);
+  part('input  bind={vm.draft()}','text',()=>{const v=draft.get();if($('d-input').value!==v)$('d-input').value=v});
+  part('button disabled={…}','paint',()=>{$('d-add').disabled=!draft.get().trim()});
+  const rows=new Map();
+  part('repeat(vm.items())','box',()=>{
+    for(const t of items.get())if(!rows.has(t.id)){
+      const li=document.createElement('li'),l=document.createElement('label'),c=document.createElement('input'),s=document.createElement('span');
+      c.type='checkbox';s.textContent=t.title;l.append(c,s);li.append(l);$('d-list').append(li);rows.set(t.id,li);
+      c.onchange=()=>act(`Ticked "${t.title}": one write to done.`,()=>t.done.set(c.checked));
+      const p=active;active=null;
+      part(`TodoItem ${t.id}  done`,'paint',()=>{c.checked=t.done.get();s.className=t.done.get()?'done':''});active=p;
+    }});
+  part('text   {vm.remaining()} " left"','text',()=>{$('d-count').textContent=remaining.get()+' left'});
+};
+$('d-input').oninput=e=>act('Typed: one write to draft.',()=>draft.set(e.target.value));
+$('d-form').onsubmit=e=>{e.preventDefault();const v=draft.get().trim();if(v)act('Added: two writes, one update.',()=>{items.set([...items.get(),todo(v,false)]);draft.set('')})};
+$('d-swap').onclick=()=>{const l=items.get(),a=l.find(t=>t.done.get()),b=l.find(t=>!t.done.get());
+  if(!a||!b){show('Swapping needs one ticked and one open todo.');return}
+  act('Swapped two ticks: the count was worked out again and came out the same.',()=>{a.done.set(false);b.done.set(true)})};
+$('d-reset').onclick=()=>{start();show('First render: every part runs once.')};
+start();const first=items.get()[1];act('Ticked "Book the review room": one write to done.',()=>first.done.set(true));
+document.querySelectorAll('.alts').forEach((box,n)=>{
+  const secs=[...box.children],bar=document.createElement('div');bar.className='tabs';bar.setAttribute('role','tablist');
+  const pick=i=>{secs.forEach((s,j)=>s.hidden=j!==i);[...bar.children].forEach((b,j)=>{b.setAttribute('aria-selected',j===i);b.tabIndex=j===i?0:-1})};
+  secs.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.id=`tab-${n}-${i}`;b.textContent=s.dataset.t;s.setAttribute('role','tabpanel');s.setAttribute('aria-labelledby',b.id);
+    s.querySelector('h4')?.remove();
+    if('best' in s.dataset){const m=document.createElement('small');m.textContent='proposed';b.append(m)}
+    b.onclick=()=>pick(i);b.onkeydown=e=>{const k={ArrowRight:1,ArrowLeft:-1}[e.key];if(k){const j=(i+k+secs.length)%secs.length;pick(j);bar.children[j].focus()}};bar.append(b)});
+  box.prepend(bar);pick(0);
+});
+}
+</script>
+</body></html>

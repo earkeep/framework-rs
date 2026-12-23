@@ -1,0 +1,30 @@
+window
+  navigation "Lists"
+    heading "Todos"
+    button "All, 3"
+    button "Open, 2"
+    button "Done, 1"
+    button "Use dark colours"
+  main "Everything"
+    heading "Everything"
+    button "Clear done"
+    form
+      textbox "New todo" = "" (focused)
+      button "Add" (disabled)
+    list "Todos"
+      listitem "Buy milk"
+        checkbox "Done"
+        text "Buy milk"
+        button "Edit"
+        button "Delete"
+      listitem "Water the plants"
+        checkbox "Done" (checked)
+        text "Water the plants"
+        button "Edit"
+        button "Delete"
+      listitem "Write to Alex"
+        checkbox "Done"
+        text "Write to Alex"
+        button "Edit"
+        button "Delete"
+    status "2 left"

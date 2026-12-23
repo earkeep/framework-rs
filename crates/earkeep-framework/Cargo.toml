@@ -1,0 +1,25 @@
+[package]
+name = "earkeep-framework"
+description = "A GUI framework: views, ViewModels, checked dependency injection and CSS without the cascade, on the GPU"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+earkeep-reactive.workspace = true
+earkeep-lifecycle.workspace = true
+earkeep-container.workspace = true
+earkeep-style.workspace = true
+earkeep-scene.workspace = true
+earkeep-text.workspace = true
+earkeep-tree.workspace = true
+earkeep-view.workspace = true
+earkeep-macros.workspace = true
+earkeep-render.workspace = true
+earkeep-shell.workspace = true
+earkeep-stories.workspace = true
+earkeep-testing.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,163 @@
+//! A GUI framework: views, ViewModels, dependency injection that the compiler checks, and CSS
+//! without the cascade, drawn on the GPU.
+//!
+//! ```no_run
+//! use earkeep_framework::prelude::*;
+//!
+//! #[derive(Default)]
+//! struct Counter {
+//!     count: Value<i32>,
+//! }
+//!
+//! #[component]
+//! impl View for Counter {
+//!     fn render(self: Rc<Self>) -> Template {
+//!         view! {
+//!             <button style={css! { padding: 8px 16px; }} on:click={|_| self.count.update(|n| *n += 1)}>
+//!                 "Clicked " {self.count.get()} " times"
+//!             </button>
+//!         }
+//!     }
+//! }
+//!
+//! fn main() {
+//!     App::new(()).window(Window::titled("Counter").size(320.0, 200.0)).run::<Counter>();
+//! }
+//! ```
+//!
+//! This crate only gathers what the others hold; each can be used by itself.
+//!
+//! # What the compiler refuses
+//!
+//! A container that provides everything its services ask for compiles:
+//!
+//! ```
+//! # use earkeep_framework::prelude::*;
+//! pub struct Api;
+//! #[service]
+//! impl Api { pub fn new() -> Self { Self } }
+//! pub struct Model { api: Rc<Api> }
+//! #[service]
+//! impl Model { pub fn new(api: Rc<Api>) -> Self { Self { api } } }
+//! container! { pub App { provides: [Api, Model] } }
+//! # fn main() {}
+//! ```
+//!
+//! One that forgets a service does not:
+//!
+//! ```compile_fail
+//! # use earkeep_framework::prelude::*;
+//! pub struct Api;
+//! #[service]
+//! impl Api { pub fn new() -> Self { Self } }
+//! pub struct Model { api: Rc<Api> }
+//! #[service]
+//! impl Model { pub fn new(api: Rc<Api>) -> Self { Self { api } } }
+//! container! { pub App { provides: [Model] } }
+//! # fn main() {}
+//! ```
+//!
+//! A component with its props compiles:
+//!
+//! ```
+//! # use earkeep_framework::prelude::*;
+//! #[derive(Props)]
+//! pub struct BadgeProps { pub text: String }
+//! #[derive(Default)]
+//! pub struct Badge;
+//! #[component]
+//! impl View for Badge {
+//!     fn render(&self, props: Props<BadgeProps>) -> Template { view! { <text>{props.text()}</text> } }
+//! }
+//! fn page() -> Template { view! { <Badge text="New" /> } }
+//! # fn main() {}
+//! ```
+//!
+//! Without a required one it does not:
+//!
+//! ```compile_fail
+//! # use earkeep_framework::prelude::*;
+//! #[derive(Props)]
+//! pub struct BadgeProps { pub text: String }
+//! #[derive(Default)]
+//! pub struct Badge;
+//! #[component]
+//! impl View for Badge {
+//!     fn render(&self, props: Props<BadgeProps>) -> Template { view! { <text>{props.text()}</text> } }
+//! }
+//! fn page() -> Template { view! { <Badge /> } }
+//! # fn main() {}
+//! ```
+//!
+//! A button that says nothing to a screen reader is refused:
+//!
+//! ```compile_fail
+//! # use earkeep_framework::prelude::*;
+//! #[derive(Props)]
+//! pub struct BadgeProps { pub text: String }
+//! #[derive(Default)]
+//! pub struct Badge;
+//! #[component]
+//! impl View for Badge {
+//!     fn render(&self, props: Props<BadgeProps>) -> Template { view! { <text>{props.text()}</text> } }
+//! }
+//! fn page() -> Template { view! { <button><icon path="M0 0h8" /></button> } }
+//! # fn main() {}
+//! ```
+//!
+//! And so is a property that does not exist:
+//!
+//! ```compile_fail
+//! # use earkeep_framework::prelude::*;
+//! const ROW: Style = css! { colr: "#ff0000"; };
+//! ```
+
+pub use earkeep_macros::{
+    Boundary, Props, component, computed, container, css, service, services, stories, story, story_test, tokens, view,
+    view_model,
+};
+
+pub use earkeep_container as container;
+pub use earkeep_lifecycle as lifecycle;
+pub use earkeep_reactive as reactive;
+pub use earkeep_render as render;
+pub use earkeep_scene as scene;
+pub use earkeep_shell as shell;
+pub use earkeep_stories as stories;
+pub use earkeep_style as style;
+pub use earkeep_testing as testing;
+pub use earkeep_text as text;
+pub use earkeep_tree as tree;
+pub use earkeep_view as view;
+
+/// What the macros refer to. Not for use by hand.
+#[doc(hidden)]
+pub mod __rt {
+    pub use earkeep_container as container;
+    pub use earkeep_lifecycle as lifecycle;
+    pub use earkeep_reactive as reactive;
+    pub use earkeep_stories as stories;
+    pub use earkeep_style as style;
+    pub use earkeep_tree as tree;
+    pub use earkeep_view as view;
+}
+
+/// Everything a module with views usually needs.
+pub mod prelude {
+    pub use std::{rc::Rc, time::Duration};
+
+    pub use earkeep_container::{Boundary, Factory, Lazy, Owned, Props};
+    pub use earkeep_lifecycle::{Life, Op, Task};
+    pub use earkeep_macros::{
+        Boundary, Props, component, computed, container, css, service, services, stories, story, story_test, tokens,
+        view, view_model,
+    };
+    pub use earkeep_reactive::{Dict, List, Selector, Snapshot, Value};
+    pub use earkeep_scene::Image;
+    pub use earkeep_shell::{App, Window};
+    pub use earkeep_stories::Story;
+    pub use earkeep_style::{Style, Theme, token};
+    pub use earkeep_testing::Ui;
+    pub use earkeep_tree::{ElementRef, Event, Role};
+    pub use earkeep_view::{Callback, Children, IntoTemplate, Template, View, repeat};
+}

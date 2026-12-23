@@ -1,0 +1,298 @@
+use earkeep_scene::{Affine, Clip, Fill, Image, Point, Prim, Rect, Scene, Shape};
+use earkeep_style::{Color, ObjectFit, Overflow, TextAlign, Visibility, token};
+use earkeep_text::{Paragraph, Span};
+
+use crate::{NodeId, Tag, animate::Look, frame::BLINK, node::Placed, tree::Inner};
+
+const CHECK: &str = "M5 12.5l4.5 4.5L19 7.5";
+pub(crate) const SCROLLBAR: f32 = 10.0;
+
+struct Brush<'a> {
+    scene: &'a mut Scene,
+    transform: Affine,
+    clip: Clip,
+    opacity: f32,
+}
+
+impl Brush<'_> {
+    fn draw(&mut self, shape: Shape) {
+        self.scene.prims.push(Prim { shape, transform: self.transform, clip: self.clip, opacity: self.opacity });
+    }
+    fn rect(&mut self, rect: Rect, color: Color, radius: f32) {
+        self.draw(Shape::Quad {
+            rect,
+            radii: [radius; 4],
+            fill: Fill::Solid(color),
+            border: [0.0; 4],
+            border_colors: [Color::TRANSPARENT; 4],
+        });
+    }
+    /// `runs` as they come from the text crate, moved to `at`.
+    fn text(&mut self, runs: (Vec<earkeep_scene::GlyphRun>, Vec<(Rect, Color)>), at: Point) {
+        let scale = self.scene.scale;
+        for mut run in runs.0 {
+            for glyph in &mut run.glyphs {
+                glyph.x += at.x;
+                glyph.y = ((glyph.y + at.y) * scale).round() / scale;
+            }
+            self.draw(Shape::Glyphs(run));
+        }
+        for (line, color) in runs.1 {
+            let line = Rect::new(line.x + at.x, line.y + at.y, line.w, line.h);
+            let snapped = line.snap(scale);
+            self.rect(Rect::new(line.x, snapped.y, line.w, snapped.h.max(1.0 / scale)), color, 0.0);
+        }
+    }
+}
+
+impl Inner {
+    pub fn paint(&mut self, now: f64) -> Scene {
+        self.repaint = false;
+        self.embedded_next.clear();
+        let mut scene =
+            Scene { prims: vec![], size: self.size, scale: self.scale, background: self.theme.color(&token::paper) };
+        self.paint_node(self.root, &mut scene, now);
+        for layer in self.stacked_layers() {
+            self.paint_node(layer, &mut scene, now);
+        }
+        scene
+    }
+
+    fn paint_node(&mut self, id: NodeId, scene: &mut Scene, now: f64) {
+        let node = &self.nodes[id];
+        let Placed { rect, transform, clip, opacity, visible } = node.placed.clone();
+        if !visible || opacity <= 0.0 {
+            return;
+        }
+        let look = node.look_at(now);
+        let hidden = node.sheet.visibility == Visibility::Hidden;
+        let around = look.shadows.iter().map(|(s, _)| s[0].abs().max(s[1].abs()) + s[2] + s[3]).fold(0.0, f32::max);
+        let around = around.max(look.outline.0 + look.outline.1).max(0.0);
+        let on_screen = !transform.bounds(rect.grow(around)).intersect(clip.rect).is_empty();
+        let inside = node.inside;
+        let mut brush = Brush { scene, transform, clip, opacity };
+
+        if on_screen && !hidden && node.tag != Tag::Chars {
+            let borders = node.borders();
+            paint_box(&mut brush, rect, borders, &look);
+        }
+        if on_screen && !hidden {
+            brush.clip = inside;
+            self.paint_content(id, &mut brush, &look, now);
+        }
+        if inside.rect.is_empty() {
+            return;
+        }
+        for child in self.stacked(id) {
+            self.paint_node(child, scene, now);
+        }
+        if on_screen && !hidden {
+            let mut brush = Brush { scene, transform, clip: inside, opacity };
+            for vertical in [false, true] {
+                if let Some(thumb) = self.scrollbar(id, vertical) {
+                    let held = self.pointer.scrollbar.is_some_and(|(n, v, _)| n == id && v == vertical);
+                    let color = self.theme.color(&token::text_3).fade(if held { 0.9 } else { 0.5 });
+                    let thumb = thumb.grow(-2.0);
+                    brush.rect(thumb, color, thumb.w.min(thumb.h) / 2.0);
+                }
+            }
+            brush.clip = clip;
+            let (width, offset, color) = look.outline;
+            if width > 0.0 && color.a > 0 {
+                let ring = rect.grow(offset + width);
+                let corners =
+                    look.corners(rect).map(|r| if r > 0.0 { (r + offset + width).max(0.0) } else { offset.max(0.0) });
+                brush.draw(Shape::Quad {
+                    rect: ring,
+                    radii: corners,
+                    fill: Fill::None,
+                    border: [width; 4],
+                    border_colors: [color; 4],
+                });
+            }
+        }
+    }
+
+    /// Where a scrollbar's thumb is, if there is something to scroll.
+    pub fn scrollbar(&self, id: NodeId, vertical: bool) -> Option<Rect> {
+        let node = &self.nodes[id];
+        let overflow = if vertical { node.sheet.overflow_y } else { node.sheet.overflow_x };
+        let wants = matches!(overflow, Overflow::Auto | Overflow::Scroll) || (node.tag == Tag::TextArea && vertical);
+        let (limit, inner) = (node.scroll_limit(), self.inner_rect(id));
+        let (limit, scroll, room) =
+            if vertical { (limit.y, node.scroll.y, inner.h) } else { (limit.x, node.scroll.x, inner.w) };
+        if !wants || limit < 1.0 || room < 24.0 {
+            return None;
+        }
+        let length = (room * room / (room + limit)).max(24.0);
+        let at = scroll / limit * (room - length);
+        Some(if vertical {
+            Rect::new(inner.right() - SCROLLBAR, inner.y + at, SCROLLBAR, length)
+        } else {
+            Rect::new(inner.x + at, inner.bottom() - SCROLLBAR, length, SCROLLBAR)
+        })
+    }
+
+    fn paint_content(&mut self, id: NodeId, brush: &mut Brush, look: &Look, now: f64) {
+        let content = self.nodes[id].content_rect();
+        match self.nodes[id].tag {
+            Tag::Text | Tag::Chars => {
+                let owner = self.paragraph_owner(id);
+                let mut paragraph = self.take_paragraph(id);
+                let node = &self.nodes[id];
+                let insets = node.insets();
+                // From layout, not from the rounded box, which could be too narrow by a hair.
+                let width = node.layout.size.width - insets[1] - insets[3];
+                let colors: Vec<_> = node.span_owners.iter().map(|o| self.nodes[*o].look_at(now).color).collect();
+                let color = |span: usize| colors.get(span).copied().unwrap_or(look.color);
+                if !paragraph.text().is_empty() {
+                    let drawn = if self.has_ellipsis(owner) { paragraph.with_ellipsis(width) } else { &mut paragraph };
+                    drawn.fit(Some(width));
+                    brush.text(drawn.runs(color), Point::new(content.x, content.y));
+                }
+                self.nodes[id].paragraph = Some(paragraph);
+            }
+            Tag::Input | Tag::TextArea => self.paint_input(id, brush, look, content, now),
+            Tag::Checkbox if self.is(id, earkeep_style::State::Checked) => {
+                let size = content.w.min(content.h);
+                brush.draw(Shape::Icon {
+                    path: CHECK.into(),
+                    rect: Rect::new(content.x, content.y, size, size),
+                    view_box: 24.0,
+                    stroke: Some(3.5),
+                    color: self.theme.color(&token::on_accent),
+                });
+            }
+            Tag::Icon => {
+                let attrs = &self.nodes[id].attrs;
+                if !attrs.path.is_empty() {
+                    brush.draw(Shape::Icon {
+                        path: (*attrs.path).into(),
+                        rect: content,
+                        view_box: attrs.view_box.unwrap_or(24.0),
+                        stroke: attrs.stroke,
+                        color: look.color,
+                    });
+                }
+            }
+            Tag::Embed => {
+                let Some(inner) = self.nodes[id].attrs.tree.clone() else { return };
+                if inner.size() != (content.w, content.h) || inner.read(|s| s.scale != self.scale) {
+                    inner.resize((content.w, content.h), self.scale);
+                }
+                let frame = inner.frame();
+                self.embedded_next.push(frame.next);
+                let there = brush.transform.then_inner(&Affine::translate(content.x, content.y));
+                let outer = brush.clip.and(Clip::new(brush.transform.bounds(content)));
+                brush.rect(content, frame.scene.background, 0.0);
+                for mut prim in frame.scene.prims {
+                    prim.transform = there.then_inner(&prim.transform);
+                    prim.clip = outer.and(Clip { rect: there.bounds(prim.clip.rect), radii: prim.clip.radii });
+                    prim.opacity *= brush.opacity;
+                    brush.scene.prims.push(prim);
+                }
+            }
+            Tag::Image => {
+                let node = &self.nodes[id];
+                if let Some(image) = &node.attrs.image {
+                    let (rect, source) = fit(image, content, node.sheet.object_fit);
+                    let radii = if node.insets() == [0.0; 4] { look.corners(content) } else { [0.0; 4] };
+                    brush.draw(Shape::Image { image: image.clone(), rect, source, radii });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn paint_input(&mut self, id: NodeId, brush: &mut Brush, look: &Look, content: Rect, now: f64) {
+        let focused = self.focused == Some(id);
+        let placeholder = self.theme.color(&token::text_3);
+        let selection = self.theme.color(&token::accent).fade(0.3);
+        let style = self.text_style(id);
+        let shows_caret = (((now - self.caret_since.as_secs_f64()).max(0.0) / BLINK) as u64).is_multiple_of(2);
+        let node = &mut self.nodes[id];
+        let room = Rect::new(content.x - 1.0, content.y - 1.0, content.w + 2.0, content.h + 2.0);
+        brush.clip = brush.clip.and(Clip::new(brush.transform.bounds(room)));
+        let editor = node.editor.as_mut().expect("inputs have an editor");
+        // One line sits in the middle however high the input is.
+        let above = if node.tag == Tag::Input { ((content.h - editor.size().1) / 2.0).max(0.0) } else { 0.0 };
+        let at = Point::new(content.x - node.scroll.x, content.y + above - node.scroll.y);
+        if editor.text().is_empty() && !node.attrs.placeholder.is_empty() {
+            let text = node.attrs.placeholder.to_string();
+            let paragraph = node.paragraph.get_or_insert_with(|| {
+                Paragraph::new(vec![Span { text, style }], node.tag == Tag::TextArea, TextAlign::Start)
+            });
+            paragraph.fit(Some(content.w));
+            brush.text(paragraph.runs(|_| placeholder), at);
+        }
+        let moved = |r: Rect| Rect::new(r.x + at.x, r.y + at.y, r.w, r.h);
+        if focused {
+            for part in editor.selection() {
+                brush.rect(moved(part), selection, 0.0);
+            }
+        }
+        brush.text(editor.runs(look.color), at);
+        if focused
+            && shows_caret
+            && !node.attrs.read_only
+            && let Some(caret) = editor.caret()
+        {
+            brush.rect(moved(caret), look.caret, 0.0);
+        }
+    }
+
+    pub fn caret_rect(&mut self) -> Option<Rect> {
+        let node = &mut self.nodes[self.focused?];
+        if node.attrs.read_only {
+            return None;
+        }
+        let content = node.content_rect();
+        let area = node.editor.as_mut()?.ime_area();
+        let rect = Rect::new(content.x + area.x - node.scroll.x, content.y + area.y - node.scroll.y, area.w, area.h);
+        Some(node.placed.transform.bounds(rect))
+    }
+}
+
+fn paint_box(brush: &mut Brush, rect: Rect, borders: [f32; 4], look: &Look) {
+    let radii = look.corners(rect);
+    // The first shadow is the one on top.
+    for ([x, y, blur, spread], color) in look.shadows.iter().rev() {
+        if color.a > 0 {
+            let moved = Rect::new(rect.x + x, rect.y + y, rect.w, rect.h).grow(*spread);
+            let radii = radii.map(|r| if r > 0.0 { (r + spread).max(0.0) } else { 0.0 });
+            brush.draw(Shape::Shadow { rect: moved, radii, blur: *blur, color: *color });
+        }
+    }
+    let filled = match &look.background {
+        Fill::None => false,
+        Fill::Solid(c) => c.a > 0,
+        Fill::Linear { .. } => true,
+    };
+    let bordered = borders.iter().zip(&look.borders).any(|(w, c)| *w > 0.0 && c.a > 0);
+    if filled || bordered {
+        brush.draw(Shape::Quad {
+            rect,
+            radii,
+            fill: if filled { look.background.clone() } else { Fill::None },
+            border: borders,
+            border_colors: look.borders,
+        });
+    }
+}
+
+/// Where an image goes in its box, and which part of it is seen.
+fn fit(image: &Image, rect: Rect, how: ObjectFit) -> (Rect, Rect) {
+    let whole = Rect::new(0.0, 0.0, 1.0, 1.0);
+    let (w, h) = (image.width().max(1) as f32, image.height().max(1) as f32);
+    let (least, most) = ((rect.w / w).min(rect.h / h), (rect.w / w).max(rect.h / h));
+    let zoom = match how {
+        ObjectFit::Fill => return (rect, whole),
+        ObjectFit::Contain => least,
+        ObjectFit::Cover => most,
+    };
+    let center = rect.center();
+    let full = Rect::new(center.x - w * zoom / 2.0, center.y - h * zoom / 2.0, w * zoom, h * zoom);
+    let seen = full.intersect(rect);
+    let part = Rect::new((seen.x - full.x) / full.w, (seen.y - full.y) / full.h, seen.w / full.w, seen.h / full.h);
+    (seen, part)
+}

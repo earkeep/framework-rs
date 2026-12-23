@@ -1,0 +1,21 @@
+[package]
+name = "earkeep-testing"
+description = "Runs views without a window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+earkeep-reactive.workspace = true
+earkeep-lifecycle.workspace = true
+earkeep-container.workspace = true
+earkeep-style.workspace = true
+earkeep-scene.workspace = true
+earkeep-tree.workspace = true
+earkeep-view.workspace = true
+earkeep-render.workspace = true
+earkeep-stories.workspace = true
+
+[lints]
+workspace = true

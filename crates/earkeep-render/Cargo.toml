@@ -1,0 +1,18 @@
+[package]
+name = "earkeep-render"
+description = "Draws a scene with wgpu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+earkeep-scene.workspace = true
+earkeep-style.workspace = true
+earkeep-text.workspace = true
+wgpu.workspace = true
+bytemuck.workspace = true
+pollster.workspace = true
+
+[lints]
+workspace = true

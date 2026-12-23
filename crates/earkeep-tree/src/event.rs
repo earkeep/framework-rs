@@ -1,0 +1,233 @@
+use std::{cell::Cell, fmt, rc::Rc};
+
+use earkeep_scene::{Point, Rect};
+use earkeep_style::Str;
+
+use crate::{NodeId, Tree};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EventKind {
+    Click,
+    DoubleClick,
+    ContextMenu,
+    PointerDown,
+    PointerMove,
+    PointerUp,
+    PointerEnter,
+    PointerLeave,
+    Wheel,
+    KeyDown,
+    KeyUp,
+    /// The text of an input was edited.
+    Input,
+    /// A checkbox was toggled, or an input was edited and then left.
+    Change,
+    Submit,
+    Focus,
+    Blur,
+    /// Esc, or a click beside the content of a layer.
+    Dismiss,
+}
+
+impl EventKind {
+    fn bubbles(self) -> bool {
+        use EventKind::*;
+        !matches!(self, PointerEnter | PointerLeave | Focus | Blur | Dismiss)
+    }
+}
+
+/// When a handler listens: the event, and the modifiers written after `$`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct On {
+    pub kind: EventKind,
+    /// On the way down, before the elements inside.
+    pub capture: bool,
+    pub prevent: bool,
+    pub stop: bool,
+    /// Only when the event happened on this element and not inside it.
+    pub only_self: bool,
+    /// Anywhere in the window.
+    pub window: bool,
+}
+
+impl On {
+    pub const fn new(kind: EventKind) -> Self {
+        Self { kind, capture: false, prevent: false, stop: false, only_self: false, window: false }
+    }
+}
+
+#[derive(Clone)]
+pub struct Handler {
+    pub on: On,
+    pub call: Rc<dyn Fn(&Event)>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Button {
+    #[default]
+    Left,
+    Right,
+    Middle,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Modifiers {
+    pub shift: bool,
+    pub ctrl: bool,
+    pub alt: bool,
+    /// Cmd on a Mac, the Windows key elsewhere.
+    pub meta: bool,
+}
+impl Modifiers {
+    pub const NONE: Modifiers = Modifiers { shift: false, ctrl: false, alt: false, meta: false };
+    pub const SHIFT: Modifiers = Modifiers { shift: true, ..Self::NONE };
+    /// The key for commands on this system: Cmd on a Mac, Ctrl elsewhere.
+    pub const CMD: Modifiers = if cfg!(target_vendor = "apple") {
+        Modifiers { meta: true, ..Self::NONE }
+    } else {
+        Modifiers { ctrl: true, ..Self::NONE }
+    };
+
+    pub fn cmd(self) -> bool {
+        if cfg!(target_vendor = "apple") { self.meta } else { self.ctrl }
+    }
+    /// The key that moves by words: Alt on a Mac, Ctrl elsewhere.
+    pub(crate) fn word(self) -> bool {
+        if cfg!(target_vendor = "apple") { self.alt } else { self.ctrl }
+    }
+}
+
+/// A key as the DOM names it: `Enter`, `ArrowLeft`, `a`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct KeyPress {
+    pub key: Str,
+    /// What it types, if anything.
+    pub text: Option<Str>,
+    pub modifiers: Modifiers,
+    pub repeat: bool,
+}
+
+pub struct Event {
+    pub kind: EventKind,
+    /// In the window.
+    pub position: Point,
+    pub button: Button,
+    /// How many clicks came in a row.
+    pub clicks: u32,
+    /// For `wheel`, in pixels.
+    pub delta: Point,
+    pub key: KeyPress,
+    pub modifiers: Modifiers,
+    pub target: NodeId,
+    pub(crate) value: Option<String>,
+    pub(crate) checked: bool,
+    pub(crate) current: Cell<NodeId>,
+    pub(crate) stopped: Cell<bool>,
+    pub(crate) prevented: Cell<bool>,
+    pub(crate) tree: Tree,
+}
+
+impl fmt::Debug for Event {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Event").field("kind", &self.kind).field("position", &self.position).finish_non_exhaustive()
+    }
+}
+
+impl Event {
+    pub(crate) fn new(tree: &Tree, kind: EventKind, target: NodeId) -> Self {
+        Self {
+            kind,
+            position: Point::default(),
+            button: Button::Left,
+            clicks: 0,
+            delta: Point::default(),
+            key: KeyPress::default(),
+            modifiers: Modifiers::default(),
+            target,
+            value: None,
+            checked: false,
+            current: Cell::new(target),
+            stopped: Cell::new(false),
+            prevented: Cell::new(false),
+            tree: tree.clone(),
+        }
+    }
+
+    /// The text of the input this is about.
+    pub fn value(&self) -> String {
+        self.value.clone().or_else(|| self.tree.value_of(self.target)).unwrap_or_default()
+    }
+    /// What the checkbox is changing to.
+    pub fn checked(&self) -> bool {
+        self.checked
+    }
+    /// Ends the event's way through the tree.
+    pub fn stop(&self) {
+        self.stopped.set(true);
+    }
+    /// Keeps the framework from doing what it does by default, such as typing the key.
+    pub fn prevent_default(&self) {
+        self.prevented.set(true);
+    }
+    /// The element whose handler is running.
+    pub fn current(&self) -> NodeId {
+        self.current.get()
+    }
+    /// Where the current element is, in the window.
+    pub fn bounds(&self) -> Rect {
+        self.tree.bounds(self.current.get()).unwrap_or_default()
+    }
+    /// The position from the current element's top left corner.
+    pub fn local(&self) -> Point {
+        let bounds = self.bounds();
+        self.position - Point::new(bounds.x, bounds.y)
+    }
+    /// Sends the pointer's moves to the current element until the button is released, wherever
+    /// the pointer goes. For dragging.
+    pub fn capture_pointer(&self) {
+        self.tree.capture(self.current.get());
+    }
+}
+
+/// Sends an event down and up the path from the window to `event.target`. Returns false if a
+/// handler prevented the default.
+pub(crate) fn dispatch(tree: &Tree, event: &Event) -> bool {
+    let call = |node: NodeId, pick: &dyn Fn(&On) -> bool| {
+        event.current.set(node);
+        // Taken out first: a handler may change the element it is on.
+        for handler in tree.handlers(node, event.kind, pick) {
+            if handler.on.only_self && node != event.target {
+                continue;
+            }
+            if handler.on.prevent {
+                event.prevented.set(true);
+            }
+            if handler.on.stop {
+                event.stopped.set(true);
+            }
+            (handler.call)(event);
+        }
+    };
+    let path = tree.path(event.target);
+    for node in tree.window_listeners() {
+        call(node, &|on| on.window && on.capture);
+    }
+    for &node in path.iter().rev() {
+        if event.stopped.get() {
+            break;
+        }
+        call(node, &|on| on.capture && !on.window);
+    }
+    for &node in &path {
+        if event.stopped.get() || (!event.kind.bubbles() && node != event.target) {
+            break;
+        }
+        call(node, &|on| !on.capture && !on.window);
+    }
+    if !event.stopped.get() {
+        for node in tree.window_listeners() {
+            call(node, &|on| on.window && !on.capture);
+        }
+    }
+    !event.prevented.get()
+}

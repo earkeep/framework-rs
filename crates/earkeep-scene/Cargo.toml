@@ -1,0 +1,14 @@
+[package]
+name = "earkeep-scene"
+description = "What a frame is made of: plain data between the element tree and a renderer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+earkeep-style.workspace = true
+png.workspace = true
+
+[lints]
+workspace = true

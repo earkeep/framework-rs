@@ -1,0 +1,23 @@
+//! The elements on screen, and everything that happens to them without a view knowing.
+//!
+//! A view layer creates elements and sets their attributes. The tree works out what to redo:
+//! [`Tree::frame`] restyles the elements marked for it, lays out under those whose size may have
+//! changed and paints. A host feeds it input, and draws the [`Scene`](earkeep_scene::Scene).
+
+mod animate;
+mod event;
+mod focus;
+mod frame;
+mod input;
+mod layout;
+mod node;
+mod paint;
+mod restyle;
+mod semantics;
+mod tree;
+
+pub use event::{Button, Event, EventKind, Handler, KeyPress, Modifiers, On};
+pub use frame::{Frame, Next};
+pub use node::{Attr, AttrKind, NodeId, Tag};
+pub use semantics::{Role, Semantics};
+pub use tree::{ElementRef, Host, Tree};

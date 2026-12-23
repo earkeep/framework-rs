@@ -1,0 +1,57 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "examples/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+earkeep-framework = { path = "crates/earkeep-framework" }
+earkeep-reactive = { path = "crates/earkeep-reactive" }
+earkeep-lifecycle = { path = "crates/earkeep-lifecycle" }
+earkeep-container = { path = "crates/earkeep-container" }
+earkeep-style = { path = "crates/earkeep-style" }
+earkeep-text = { path = "crates/earkeep-text" }
+earkeep-scene = { path = "crates/earkeep-scene" }
+earkeep-tree = { path = "crates/earkeep-tree" }
+earkeep-view = { path = "crates/earkeep-view" }
+earkeep-macros = { path = "crates/earkeep-macros" }
+earkeep-render = { path = "crates/earkeep-render" }
+earkeep-shell = { path = "crates/earkeep-shell" }
+earkeep-stories = { path = "crates/earkeep-stories" }
+earkeep-testing = { path = "crates/earkeep-testing" }
+earkeep-gallery = { path = "crates/earkeep-gallery" }
+
+taffy = "0.17"
+parley = "0.14"
+swash = "0.2"
+wgpu = "31"
+winit = "0.30.13"
+accesskit = "0.25"
+accesskit_winit = "0.34"
+arboard = "3"
+bytemuck = { version = "1", features = ["derive"] }
+png = "0.18"
+pollster = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+inventory = "0.3"
+slotmap = "1"
+syn = { version = "2", features = ["full", "visit", "visit-mut", "extra-traits"] }
+quote = "1"
+proc-macro2 = { version = "1", features = ["span-locations"] }
+
+# Shaping, rasterising and layout are too slow to use unoptimised.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+[profile.dev]
+debug = "line-tables-only"
+
+[workspace.lints.clippy]
+# Types of callbacks and of a glyph's place are clearer in full.
+type_complexity = "allow"
+too_many_arguments = "allow"

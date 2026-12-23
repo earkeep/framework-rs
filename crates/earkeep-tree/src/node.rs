@@ -1,0 +1,273 @@
+use std::rc::Rc;
+
+use earkeep_scene::{Affine, Clip, Image, Point, Rect};
+use earkeep_style::{Sheet, State, Str, Style};
+use earkeep_text::{Editor, Paragraph};
+
+use crate::{
+    Handler, Role, Tree,
+    animate::{Animation, Look},
+};
+
+slotmap::new_key_type! {
+    pub struct NodeId;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Tag {
+    Box,
+    /// One paragraph. Its children are strings and spans.
+    Text,
+    Span,
+    Button,
+    Input,
+    TextArea,
+    Checkbox,
+    Image,
+    Icon,
+    Form,
+    /// Covers the window, above everything else. For dialogs and menus.
+    Layer,
+    /// Another tree, with its own size, theme, focus and layers. For the gallery.
+    Embed,
+    /// A string inside an element.
+    Chars,
+}
+
+/// One attribute of an element.
+#[derive(Clone)]
+pub enum Attr {
+    Styles(Vec<Style>),
+    Label(Str),
+    Role(Role),
+    Disabled(bool),
+    Checked(bool),
+    Placeholder(Str),
+    /// The text of an input.
+    Value(String),
+    ReadOnly(bool),
+    /// Whether Tab stops here, for elements that are not controls by themselves.
+    Focusable(bool),
+    AutoFocus(bool),
+    /// `cmd+s`: a click from anywhere in the window. `cmd` is Ctrl where there is no Cmd key.
+    Shortcut(Str),
+    Image(Option<Image>),
+    /// An icon's SVG path.
+    Path(Str),
+    Tree(Option<Tree>),
+    /// The size of the icon's coordinates, `24` unless set.
+    ViewBox(f32),
+    /// Draws the icon's lines this wide instead of filling it.
+    Stroke(f32),
+    /// Keeps focus and the pointer inside this layer.
+    Modal(bool),
+    /// Not visible to screen readers.
+    Decorative(bool),
+    OnEdit(Rc<dyn Fn(&str)>),
+    OnCheck(Rc<dyn Fn(bool)>),
+}
+
+macro_rules! kinds {
+    ($($kind:ident),+) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+        pub enum AttrKind { $($kind),+ }
+        impl Attr {
+            pub fn kind(&self) -> AttrKind {
+                match self { $(Attr::$kind(..) => AttrKind::$kind),+ }
+            }
+        }
+    };
+}
+kinds!(
+    Styles,
+    Label,
+    Role,
+    Disabled,
+    Checked,
+    Placeholder,
+    Value,
+    ReadOnly,
+    Focusable,
+    AutoFocus,
+    Shortcut,
+    Image,
+    Path,
+    Tree,
+    ViewBox,
+    Stroke,
+    Modal,
+    Decorative,
+    OnEdit,
+    OnCheck
+);
+
+/// Attributes most elements do not have.
+#[derive(Default)]
+pub(crate) struct Attrs {
+    pub label: Option<Str>,
+    pub role: Option<Role>,
+    pub disabled: bool,
+    pub checked: Option<bool>,
+    pub placeholder: Str,
+    pub read_only: bool,
+    pub focusable: Option<bool>,
+    pub auto_focus: bool,
+    pub shortcut: Option<Str>,
+    pub image: Option<Image>,
+    pub path: Str,
+    pub tree: Option<Tree>,
+    pub view_box: Option<f32>,
+    pub stroke: Option<f32>,
+    pub modal: bool,
+    pub decorative: bool,
+    pub on_edit: Option<Rc<dyn Fn(&str)>>,
+    pub on_check: Option<Rc<dyn Fn(bool)>>,
+}
+
+/// A set of [`State`]s.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct States(u8);
+impl States {
+    pub fn has(self, state: State) -> bool {
+        self.0 & (1 << state as u8) != 0
+    }
+    pub fn set(&mut self, state: State, on: bool) {
+        if on { self.0 |= 1 << state as u8 } else { self.0 &= !(1 << state as u8) }
+    }
+}
+
+/// Where layout put an element.
+#[derive(Clone, Debug)]
+pub(crate) struct Placed {
+    /// The border box in the window, before transforms.
+    pub rect: Rect,
+    /// Applies to the element and what is in it.
+    pub transform: Affine,
+    pub clip: Clip,
+    pub opacity: f32,
+    pub visible: bool,
+}
+impl Default for Placed {
+    fn default() -> Self {
+        Self {
+            rect: Rect::default(),
+            transform: Affine::IDENTITY,
+            clip: Clip::new(Rect::default()),
+            opacity: 1.0,
+            visible: false,
+        }
+    }
+}
+
+pub(crate) struct Node {
+    pub tag: Tag,
+    pub parent: Option<NodeId>,
+    pub children: Vec<NodeId>,
+    pub attrs: Attrs,
+    pub handlers: Vec<Handler>,
+
+    pub styles: Vec<Style>,
+    /// States and conditions the styles ask about, so that others cause no work.
+    pub asks: States,
+    pub asks_surroundings: bool,
+    pub is: States,
+    pub sheet: Sheet,
+    pub font_size: f32,
+    /// Has been styled at least once.
+    pub styled: bool,
+
+    pub taffy: taffy::Style,
+    pub cache: taffy::Cache,
+    pub layout: taffy::Layout,
+    /// The children that take part in layout: strings side by side count as one.
+    pub boxes: Vec<NodeId>,
+    /// Absolute descendants that this element positions.
+    pub hoisted: Vec<NodeId>,
+
+    /// For `Chars`.
+    pub chars: String,
+    /// For `Text`, and for the first of a row of strings in a box.
+    pub paragraph: Option<Paragraph>,
+    /// The element each span of the paragraph takes its colour from.
+    pub span_owners: Vec<NodeId>,
+    pub editor: Option<Editor>,
+
+    pub scroll: Point,
+    pub content: (f32, f32),
+    pub placed: Placed,
+    /// What clips the children.
+    pub inside: Clip,
+    /// The content's size when `@container` conditions were last answered.
+    pub container_was: (f32, f32),
+    pub look: Look,
+    pub animation: Option<Animation>,
+}
+
+impl Node {
+    pub fn new(tag: Tag) -> Self {
+        Self {
+            tag,
+            parent: None,
+            children: vec![],
+            attrs: Attrs::default(),
+            handlers: vec![],
+            styles: vec![],
+            asks: States::default(),
+            asks_surroundings: false,
+            is: States::default(),
+            sheet: Sheet::INITIAL,
+            font_size: 14.0,
+            styled: false,
+            taffy: taffy::Style::default(),
+            cache: taffy::Cache::new(),
+            layout: taffy::Layout::new(),
+            boxes: vec![],
+            hoisted: vec![],
+            chars: String::new(),
+            paragraph: None,
+            span_owners: vec![],
+            editor: matches!(tag, Tag::Input | Tag::TextArea).then(|| Editor::new(tag == Tag::TextArea)),
+            scroll: Point::default(),
+            content: (0.0, 0.0),
+            placed: Placed::default(),
+            inside: Clip::new(Rect::default()),
+            container_was: (-1.0, -1.0),
+            look: Look::default(),
+            animation: None,
+        }
+    }
+
+    /// Has no boxes of its own: it is part of a paragraph.
+    pub fn is_inline(&self) -> bool {
+        matches!(self.tag, Tag::Chars | Tag::Span)
+    }
+
+    pub fn is_control(&self) -> bool {
+        matches!(self.tag, Tag::Button | Tag::Input | Tag::TextArea | Tag::Checkbox | Tag::Embed)
+    }
+
+    pub fn can_focus(&self) -> bool {
+        self.attrs.focusable.unwrap_or(self.is_control()) && !self.attrs.disabled
+    }
+
+    pub fn borders(&self) -> [f32; 4] {
+        let b = self.layout.border;
+        [b.top, b.right, b.bottom, b.left]
+    }
+
+    /// Border and padding: top, right, bottom, left.
+    pub fn insets(&self) -> [f32; 4] {
+        let (b, p) = (self.layout.border, self.layout.padding);
+        [b.top + p.top, b.right + p.right, b.bottom + p.bottom, b.left + p.left]
+    }
+
+    /// Where the content goes, in the window, before transforms.
+    pub fn content_rect(&self) -> Rect {
+        self.placed.rect.inset(self.insets())
+    }
+
+    pub fn scroll_limit(&self) -> Point {
+        let inner = self.placed.rect.inset(self.borders());
+        Point::new((self.content.0 - inner.w).max(0.0), (self.content.1 - inner.h).max(0.0))
+    }
+}

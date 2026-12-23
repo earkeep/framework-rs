@@ -1,0 +1,276 @@
+use std::time::Duration;
+
+use earkeep_lifecycle::clock;
+use earkeep_scene::{Affine, Clip, Point, Rect, Scene};
+use earkeep_style::{ContainerType, Overflow, PointerEvents, Visibility};
+
+use crate::{
+    NodeId, Tag, Tree,
+    node::{Node, Placed},
+    tree::Inner,
+};
+
+/// When the picture changes next if nothing else happens.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Next {
+    /// Not by itself.
+    Idle,
+    /// An animation is running: draw again for the display's next refresh.
+    Now,
+    /// At this time of [`clock::now`], as for a blinking caret.
+    At(Duration),
+}
+
+pub struct Frame {
+    pub scene: Scene,
+    pub next: Next,
+}
+
+pub(crate) const BLINK: f64 = 0.53;
+
+impl Tree {
+    /// Brings everything up to date and paints it.
+    pub fn frame(&self) -> Frame {
+        self.frame_started();
+        self.open_layers();
+        let now = clock::now();
+        let seconds = now.as_secs_f64();
+        let scene = {
+            let mut inner = self.0.state.borrow_mut();
+            inner.update(seconds);
+            inner.paint(seconds)
+        };
+        // What is under the pointer may be something else now, without the pointer moving.
+        self.refresh_hover();
+        let next = self.read(|s| {
+            if s.nodes.values().any(|n| n.placed.visible && n.is_animating(seconds)) {
+                return Next::Now;
+            }
+            let blinks = s.focused.is_some_and(|id| s.nodes[id].editor.is_some());
+            if s.embedded_next.contains(&Next::Now) {
+                return Next::Now;
+            }
+            if !blinks {
+                let times = s.embedded_next.iter().filter_map(|n| if let Next::At(t) = n { Some(*t) } else { None });
+                return times.min().map_or(Next::Idle, Next::At);
+            }
+            let since = (now - s.caret_since.min(now)).as_secs_f64();
+            Next::At(s.caret_since + Duration::from_secs_f64(((since / BLINK).floor() + 1.0) * BLINK))
+        });
+        Frame { scene, next: if self.needs_frame() { Next::Now } else { next } }
+    }
+
+    /// Brings styles and layout up to date without painting, for code that needs [`Tree::bounds`].
+    pub fn update(&self) {
+        let now = clock::now().as_secs_f64();
+        self.0.state.borrow_mut().update(now);
+    }
+}
+
+impl Inner {
+    fn update(&mut self, now: f64) {
+        // Again when `@container` conditions have another answer in the new layout. CSS forbids
+        // the styles that could make this go on forever; here it ends after a few rounds.
+        for _ in 0..4 {
+            self.restyle_dirty(now);
+            if self.reflow {
+                self.run_layout();
+            }
+            self.place_all(now);
+            if !self.containers_changed() {
+                break;
+            }
+            self.check_containers();
+        }
+        if std::mem::take(&mut self.show_caret) && self.scroll_to_caret() {
+            self.place_all(now);
+        }
+    }
+
+    fn containers_changed(&mut self) -> bool {
+        let mut changed = false;
+        for node in self.nodes.values_mut().filter(|n| n.sheet.container_type != ContainerType::Normal) {
+            let r = node.content_rect();
+            changed |= std::mem::replace(&mut node.container_was, (r.w, r.h)) != (r.w, r.h);
+        }
+        changed
+    }
+
+    fn place_all(&mut self, now: f64) {
+        let window = Rect::new(0.0, 0.0, self.size.0, self.size.1);
+        let top = Placed { clip: Clip::new(window), visible: true, ..Placed::default() };
+        self.place(self.root, Point::default(), Clip::new(window), &top, now);
+        for layer in self.layers.clone() {
+            let shown = self.nodes[layer].parent.is_none_or(|p| self.nodes[p].placed.visible);
+            self.place(layer, Point::default(), Clip::new(window), &Placed { visible: shown, ..top.clone() }, now);
+        }
+    }
+
+    /// `origin` is where the box that positions the element starts, not yet on whole pixels:
+    /// rounding as late as here keeps errors from adding up.
+    fn place(&mut self, id: NodeId, origin: Point, clip: Clip, parent: &Placed, now: f64) {
+        let (scale, window) = (self.scale, self.size);
+        let node = &mut self.nodes[id];
+        let at = node.layout.location;
+        let origin = Point::new(origin.x + at.x, origin.y + at.y);
+        let exact = Rect::new(origin.x, origin.y, node.layout.size.width, node.layout.size.height);
+        let rect = exact.snap(scale);
+        let look = node.look_at(now);
+        let shown = parent.visible && node.taffy.display != taffy::Display::None;
+        let mut placed =
+            Placed { rect, transform: parent.transform, clip, opacity: parent.opacity * look.opacity, visible: shown };
+        if let Some(own) = look.transform(rect) {
+            placed.transform = placed.transform.then_inner(&own);
+        }
+        node.placed = placed.clone();
+        if !shown {
+            for child in node.children.clone() {
+                if self.nodes[child].tag != Tag::Layer {
+                    self.place(child, origin, clip, &placed, now);
+                }
+            }
+            return;
+        }
+
+        if node.editor.is_some() {
+            let insets = node.insets();
+            let width = (exact.w - insets[1] - insets[3]).max(0.0);
+            let (w, h) = self.fit_editor(id, width);
+            let node = &mut self.nodes[id];
+            // Room for the caret behind the last letter.
+            let w = if node.tag == Tag::Input { w + 2.0 } else { 0.0 };
+            node.content = (
+                w + node.layout.padding.left + node.layout.padding.right,
+                h + node.layout.padding.top + node.layout.padding.bottom,
+            );
+        } else {
+            let borders = node.borders();
+            let inner = exact.inset(borders);
+            node.content = (inner.w + node.layout.scroll_width(), inner.h + node.layout.scroll_height());
+        }
+        let node = &mut self.nodes[id];
+        let limit = node.scroll_limit();
+        node.scroll = Point::new(node.scroll.x.clamp(0.0, limit.x), node.scroll.y.clamp(0.0, limit.y));
+
+        let inner = rect.inset(node.borders());
+        let mut inside = clip;
+        let (cut_x, cut_y) = (node.sheet.overflow_x != Overflow::Visible, node.sheet.overflow_y != Overflow::Visible);
+        if cut_x || cut_y {
+            let mut own = inner;
+            let far = window.0.max(window.1) * 4.0;
+            if !cut_x {
+                (own.x, own.w) = (own.x - far, own.w + far * 2.0);
+            }
+            if !cut_y {
+                (own.y, own.h) = (own.y - far, own.h + far * 2.0);
+            }
+            let corners = look.corners(rect);
+            let widths = node.borders();
+            let radii = std::array::from_fn(|i| (corners[i] - widths[i].max(widths[(i + 3) % 4])).max(0.0));
+            let own = Clip { rect: placed.transform.bounds(own), radii: if cut_x && cut_y { radii } else { [0.0; 4] } };
+            inside = clip.and(own);
+        }
+        node.inside = inside;
+
+        let from = Point::new(origin.x - node.scroll.x, origin.y - node.scroll.y);
+        // Moved by a whole number of pixels, so that text does not shimmer.
+        let from = Point::new((from.x * scale).round() / scale, (from.y * scale).round() / scale);
+        let from = if node.scroll == Point::default() { origin } else { from };
+        let (boxes, hoisted) = (node.boxes.clone(), node.hoisted.clone());
+        for child in boxes {
+            if !self.nodes[child].taffy.position.is_out_of_flow()
+                || self.nodes[child].taffy.display == taffy::Display::None
+            {
+                self.place(child, from, inside, &placed, now);
+            }
+        }
+        for child in hoisted {
+            if !self.nodes.contains_key(child) {
+                continue;
+            }
+            // Positioned by this element, but it fades and moves with the one it is in.
+            let around = self.nodes[child].parent.map_or(placed.clone(), |p| self.nodes[p].placed.clone());
+            self.place(child, from, inside, &around, now);
+        }
+    }
+
+    /// What to paint in an element, back to front.
+    pub fn stacked(&self, id: NodeId) -> Vec<NodeId> {
+        let node = &self.nodes[id];
+        let mut list: Vec<_> = node.boxes.iter().copied().filter(|c| self.nodes[*c].tag != Tag::Layer).collect();
+        let level = |id: &NodeId| {
+            let child: &Node = &self.nodes[*id];
+            (child.sheet.z_index, child.taffy.position != taffy::Position::Static)
+        };
+        if list.windows(2).any(|pair| level(&pair[0]) > level(&pair[1])) {
+            list.sort_by_key(level);
+        }
+        list
+    }
+
+    /// Layers from the lowest to the highest: later ones above earlier ones, and one inside
+    /// another always above it.
+    pub fn stacked_layers(&self) -> Vec<NodeId> {
+        let depth = |id: &NodeId| self.path(*id).iter().filter(|p| self.nodes[**p].tag == Tag::Layer).count();
+        let mut layers = self.layers.clone();
+        layers.retain(|l| self.nodes[*l].parent.is_some());
+        layers.sort_by_key(depth);
+        layers
+    }
+
+    pub fn hit(&self, p: Point) -> Option<NodeId> {
+        for layer in self.stacked_layers().into_iter().rev() {
+            if let Some(hit) = self.hit_in(layer, p) {
+                return Some(hit);
+            }
+        }
+        self.hit_in(self.root, p)
+    }
+
+    fn hit_in(&self, id: NodeId, p: Point) -> Option<NodeId> {
+        let node = &self.nodes[id];
+        if !node.placed.visible {
+            return None;
+        }
+        if node.inside.rect.contains(p)
+            && let Some(hit) = self.stacked(id).into_iter().rev().find_map(|c| self.hit_in(c, p))
+        {
+            return Some(hit);
+        }
+        // An open layer without content under the pointer lets it through, unless it is modal
+        // or wants to know.
+        let through = node.tag == Tag::Layer && !node.attrs.modal && node.handlers.is_empty();
+        let off = node.sheet.pointer_events == PointerEvents::None || node.sheet.visibility == Visibility::Hidden;
+        if through || off || !node.placed.clip.rect.contains(p) {
+            return None;
+        }
+        let local =
+            if node.placed.transform == Affine::IDENTITY { p } else { node.placed.transform.inverse()?.apply(p) };
+        if !node.placed.rect.contains(local) {
+            return None;
+        }
+        // Text is not an element: the hit is on what it is in.
+        if node.tag == Tag::Chars { node.parent } else { Some(id) }
+    }
+
+    /// Returns whether it scrolled.
+    fn scroll_to_caret(&mut self) -> bool {
+        let Some(id) = self.focused else { return false };
+        let node = &mut self.nodes[id];
+        let content = node.content_rect();
+        let Some(caret) = node.editor.as_mut().and_then(|e| e.caret()) else { return false };
+        let old = node.scroll;
+        let nudge = |scroll: f32, start: f32, end: f32, room: f32| {
+            if start < scroll {
+                start
+            } else if end > scroll + room {
+                end - room
+            } else {
+                scroll
+            }
+        };
+        node.scroll.x = nudge(old.x, caret.x, caret.right(), content.w);
+        node.scroll.y = nudge(old.y, caret.y, caret.bottom(), content.h);
+        old != node.scroll
+    }
+}

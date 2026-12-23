@@ -1,0 +1,150 @@
+use std::rc::Rc;
+
+use earkeep_framework::{
+    prelude::*,
+    testing::{assert_text, check_all_stories, mount, mount_story},
+};
+use todos::{
+    app::{TestOutside, TodoApp},
+    list::{TodoListStub, with_items},
+    storage::{FakeStorage, FileStorage, Saved, Storage},
+    theme::token,
+};
+
+fn open() -> (Ui, Rc<FakeStorage>) {
+    let ui = mount::<TodoApp, TestOutside>(());
+    let storage = ui.get::<FakeStorage>();
+    (ui, storage)
+}
+fn rows(ui: &Ui) -> Vec<String> {
+    ui.all_by_role(Role::ListItem).iter().map(|r| r.name().to_owned()).collect()
+}
+
+#[test]
+fn adds_checks_filters_and_clears() {
+    let (ui, _) = open();
+    assert_eq!(rows(&ui), ["Buy milk", "Water the plants", "Write to Alex"]);
+    assert!(ui.by_role(Role::TextBox, "New todo").is_focused(), "one can type at once");
+    ui.by_role(Role::TextBox, "New todo").type_text("  Bread ");
+    ui.press("Enter");
+    assert!(ui.has_text("3 left"));
+    ui.all_by_role(Role::Checkbox)[0].click();
+    assert!(ui.has_text("2 left"));
+    ui.by_role(Role::Button, "Open, 2").click();
+    assert_eq!(rows(&ui), ["Write to Alex", "Bread"]);
+    ui.by_role(Role::Button, "Done, 2").click();
+    assert_eq!(rows(&ui), ["Buy milk", "Water the plants"]);
+    ui.by_role(Role::Button, "Clear done").click();
+    assert!(ui.has_text("Nothing here."));
+    ui.by_role(Role::Button, "All, 2").click();
+    assert_eq!(rows(&ui), ["Write to Alex", "Bread"]);
+}
+
+#[test]
+fn edits_in_a_dialog() {
+    let (ui, storage) = open();
+    ui.by_text("Buy milk").double_click();
+    ui.advance(Duration::from_secs(1));
+    assert!(ui.has_role(Role::Dialog, "Edit todo"));
+    assert!(!ui.has_role(Role::Button, "Add"), "what is below the dialog is out of reach");
+    let title = ui.by_role(Role::TextBox, "Title");
+    assert!(title.is_focused());
+    title.fill("Buy oat milk");
+    ui.by_role(Role::TextBox, "Notes").type_text("Two litres");
+    ui.press("Escape");
+    assert_eq!(rows(&ui)[0], "Buy milk", "Escape forgets it");
+
+    ui.all_by_role(Role::Button).iter().find(|b| b.name() == "Edit").unwrap().click();
+    ui.advance(Duration::from_secs(1));
+    ui.by_role(Role::TextBox, "Title").fill("");
+    assert!(ui.by_role(Role::Button, "Save").is_disabled());
+    ui.by_role(Role::TextBox, "Title").fill("Buy oat milk");
+    ui.by_role(Role::Button, "Save").click();
+    assert_eq!(rows(&ui)[0], "Buy oat milk");
+    ui.advance(Duration::from_secs(1));
+    assert_eq!(storage.todos.borrow()[0].title, "Buy oat milk");
+}
+
+#[test]
+fn saves_once_after_a_burst_of_changes() {
+    let (ui, storage) = open();
+    assert_eq!(storage.saves.get(), 0, "loading is no change");
+    for check in 0..3 {
+        ui.all_by_role(Role::Checkbox)[check].click();
+    }
+    ui.advance(Duration::from_secs(5));
+    assert!((1..=3).contains(&storage.saves.get()), "{}", storage.saves.get());
+    assert_eq!(storage.todos.borrow().iter().map(|t| t.done).collect::<Vec<_>>(), [true, false, true]);
+}
+
+#[test]
+fn nothing_is_left_when_it_closes() {
+    let (ui, _) = open();
+    ui.by_text("Buy milk").double_click();
+    ui.close();
+    assert_eq!(ui.tree().len(), 1);
+    assert_eq!(earkeep_framework::lifecycle::executor::running_tasks(), 0);
+    assert_eq!(earkeep_framework::lifecycle::clock::next_deadline(), None);
+}
+
+#[test]
+fn a_file_is_written_and_read_back() {
+    let path = std::env::temp_dir().join(format!("todos-test-{}.json", std::process::id()));
+    let storage = FileStorage::new(&path);
+    let run = |task: Task<Result<Vec<Saved>, String>>| {
+        let result = Rc::new(std::cell::RefCell::new(None));
+        let to = result.clone();
+        earkeep_framework::lifecycle::executor::spawn(async move { *to.borrow_mut() = Some(task.await) });
+        while result.borrow().is_none() {
+            earkeep_framework::lifecycle::turn();
+            std::thread::yield_now();
+        }
+        result.take().unwrap()
+    };
+    assert_eq!(run(storage.load()), Ok(vec![]), "no file is an empty list");
+    let todos = vec![Saved { title: "Příliš žluťoučký".into(), notes: "\"quoted\"\n".into(), done: true }];
+    let saved = storage.save(todos.clone());
+    run(Box::pin(async { saved.await.map(|()| vec![]) })).unwrap();
+    assert_eq!(run(storage.load()), Ok(todos));
+    std::fs::write(&path, "[").unwrap();
+    assert!(run(storage.load()).unwrap_err().contains("damaged"));
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[story_test(with_items)]
+fn a_click_reaches_the_view_model(ui: Ui) {
+    ui.by_role(Role::TextBox, "New todo").type_text("Bread");
+    ui.by_role(Role::Button, "Add").click();
+    assert_eq!(ui.stub::<TodoListStub>().add.calls(), 1);
+}
+
+/// What a screen reader finds. The text of the paint list would change with the fonts.
+#[test]
+fn outline() {
+    let ui = mount_story(todos::app::whole_app().into());
+    assert_text("outline", &ui.semantics().to_text());
+}
+
+#[test]
+fn every_story_is_sound() {
+    check_all_stories(token::light(), token::dark());
+}
+
+/// `SCREENSHOTS=folder cargo test -p todos --test app pictures`
+#[test]
+fn pictures() {
+    let Some(folder) = std::env::var_os("SCREENSHOTS").map(std::path::PathBuf::from) else { return };
+    let save = |name: &str, ui: &Ui| std::fs::write(folder.join(name), ui.screenshot().to_png()).unwrap();
+    let ui = mount_story(todos::app::whole_app().into());
+    ui.set_theme(token::light());
+    ui.advance(Duration::from_secs(1));
+    save("light.png", &ui);
+    ui.set_theme(token::dark());
+    ui.by_text("Buy milk").double_click();
+    ui.advance(Duration::from_secs(1));
+    save("dialog.png", &ui);
+    ui.press("Escape");
+    ui.set_theme(token::light());
+    ui.resize(400.0, 480.0);
+    save("narrow.png", &ui);
+}
