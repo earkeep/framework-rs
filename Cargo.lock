@@ -894,6 +894,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "earkeep-framework-shadcn"
+version = "0.1.0"
+dependencies = [
+ "earkeep-framework",
+ "earkeep-framework-kit",
+]
+
+[[package]]
 name = "earkeep-framework-shell"
 version = "0.1.0"
 dependencies = [
@@ -1727,6 +1735,7 @@ dependencies = [
  "earkeep-framework-gallery",
  "earkeep-framework-kit",
  "earkeep-framework-material",
+ "earkeep-framework-shadcn",
 ]
 
 [[package]]

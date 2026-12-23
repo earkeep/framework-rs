@@ -31,24 +31,7 @@ macro_rules! page {
                         <box style={WINDOW}>
                             <Navigation label="Places" places={places()} bind={props.place()} style={UNDER_BUTTONS} />
                             <box style={MAIN}>
-                                <box style={BAR}>
-                                    <Segmented
-                                        label="Kit" bind={props.settings().kit}
-                                        options={KITS.map(str::to_owned).to_vec()}
-                                    />
-                                    <Select
-                                        label="Brand" bind={props.settings().brand} style={WIDE}
-                                        options={BRANDS.iter().map(|b| b.name.to_owned()).collect::<Vec<_>>()}
-                                    />
-                                    <box style={LABELLED}>
-                                        <text style={SMALL}>"Roundness"</text>
-                                        <Slider label="Roundness" bind={props.settings().roundness} max={2.0} />
-                                    </box>
-                                    <box style={LABELLED}>
-                                        <text style={SMALL}>"Dark"</text>
-                                        <Switch label="Dark" bind={props.settings().is_dark} />
-                                    </box>
-                                </box>
+                                <Bar settings={props.settings()} />
                                 <box style={SCROLL}>
                                     {match props.place().get() {
                                         0 => view! { <Controls /> },
@@ -61,6 +44,75 @@ macro_rules! page {
                         </box>
                     }
                 }
+            }
+
+            #[derive(Props)]
+            pub struct BarProps {
+                pub settings: Settings,
+            }
+            /// What the window looks like, chosen with the controls of the kit.
+            #[derive(Default)]
+            pub struct Bar;
+            #[component]
+            impl View for Bar {
+                type Props = BarProps;
+                fn render(&self, props: Props<BarProps>) -> Template {
+                    view! {
+                        <box style={BAR}>
+                            <Segmented
+                                label="Kit" bind={props.settings().kit} style={LOW}
+                                options={KITS.map(str::to_owned).to_vec()}
+                            />
+                            <Select
+                                label="Brand" bind={props.settings().brand} style={WIDE}
+                                options={BRANDS.iter().map(|b| b.name.to_owned()).collect::<Vec<_>>()}
+                            />
+                            <box style={LABELLED}>
+                                <text style={SMALL}>"Roundness"</text>
+                                <Slider label="Roundness" bind={props.settings().roundness} max={2.0} />
+                            </box>
+                            <box style={LABELLED}>
+                                <text style={SMALL}>"Dark"</text>
+                                <Switch label="Dark" bind={props.settings().is_dark} />
+                            </box>
+                        </box>
+                    }
+                }
+            }
+
+            #[derive(Props)]
+            pub struct FinderProps {
+                pub bind: Value<String>,
+            }
+            /// The field over the list of components.
+            #[derive(Default)]
+            pub struct Finder;
+            #[component]
+            impl View for Finder {
+                type Props = FinderProps;
+                fn render(&self, props: Props<FinderProps>) -> Template {
+                    view! { <TextField label="Find a component" bind={props.bind()} /> }
+                }
+            }
+
+            /// A component to hold in one of its states, if it has any.
+            pub fn state(component: &str, is_disabled: bool) -> Option<Template> {
+                let two = || ["Day", "Week"].map(str::to_owned).to_vec();
+                Some(match component {
+                    "Button" => view! { <Button kind={Kind::Primary} disabled={is_disabled}>"Save"</Button> },
+                    "Icon button" => view! { <IconButton icon={icons::bell()} label="Notifications" disabled={is_disabled} /> },
+                    "Menu button" => view! { <MenuButton text="More" items={Vec::new()} disabled={is_disabled} /> },
+                    "Switch" => view! { <Switch label="Sync" bind={Value::new(true)} disabled={is_disabled} /> },
+                    "Checkbox" => view! { <Checkbox label="Copy" bind={Value::new(true)} disabled={is_disabled} /> },
+                    "Radio group" => view! { <RadioGroup label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
+                    "Segmented" => view! { <Segmented label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
+                    "Tabs" => view! { <Tabs label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
+                    "Select" => view! { <Select label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
+                    "Slider" => view! { <Slider label="Volume" bind={Value::new(0.5)} disabled={is_disabled} /> },
+                    "Text field" => view! { <TextField label="Name" bind={Value::new("Sam".to_owned())} disabled={is_disabled} /> },
+                    "Number field" => view! { <NumberField label="Seats" bind={Value::new(Some(4.0))} disabled={is_disabled} /> },
+                    _ => return None,
+                })
             }
 
             pub struct Controls {
@@ -301,6 +353,8 @@ pub const BAR: Style = css! {
     display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 20px; padding: 20px 20px 16px; border-bottom: 1px solid $border;
     padding-right: max(20px, env(titlebar-inset-right)); app-region: drag;
 };
+/// On one line with the fields that have a label above.
+pub const LOW: Style = css! { align-self: flex-end; };
 pub const LABELLED: Style = css! { display: flex; flex-direction: column; gap: 6px; };
 pub const WIDE: Style = css! { width: 170px; };
 pub const SCROLL: Style = css! {

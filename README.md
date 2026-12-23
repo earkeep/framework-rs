@@ -52,7 +52,7 @@ The website is [framework.earkeep.com/rust](https://framework.earkeep.com/rust/)
 ## Try it
 
 ```sh
-cargo run -p kits                  # the three UI kits, with brand colours to try
+cargo run -p kits                  # every component of the UI kits: states, variants and code
 cargo run -p kits --bin kits-gallery  # every component; switch kits with k
 cargo run -p todos                 # a small app: start reading at examples/todos/src/app.rs
 cargo run -p todos --bin todos-gallery   # its stories
@@ -78,8 +78,9 @@ The guide is part of the crate's documentation (`cargo doc --open -p earkeep-fra
 | `earkeep-framework-apple` | macOS 26, with Liquid Glass | Sidebar, Toolbar, TabBar, Alert, ActionSheet, Panel, Stepper, ColumnView, Gauge, Chart |
 | `earkeep-framework-material` | Material Design 3, with its expressive shapes | FABs and their menu, chips, app bars, navigation rail and drawer, sheets, carousel, snackbar, loading indicator |
 | `earkeep-framework-fluent` | Windows 11, with Acrylic | NavigationView, TabView, CommandBar, ListView, ColorPicker, TeachingTip, InfoBadge, PersonPicture, Expander |
+| `earkeep-framework-shadcn` | shadcn/ui, for an app that looks the same everywhere | Command, Sheet, Drawer, AlertDialog, HoverCard, Accordion, InputOtp, ToggleGroup, Breadcrumb, Pagination, Avatar, Empty |
 
-All three have Button, IconButton, Switch, Checkbox, RadioGroup, Segmented, Tabs, Navigation, Slider, TextField, Select, MenuButton, Progress, Spinner, Card, Rows, Row, Dialog, Badge, Banner, Tooltip, NumberField, TimeField, TimePicker, ComboBox, TokenField, MenuBar, ContextMenu and Calendar, with the same names, props and keyboard. Changing kits is changing one `use`. What each kit has, what it leaves out and why, next to the documentation of the platform: [Apple](docs/kits/apple.md), [Material](docs/kits/material.md), [Windows](docs/kits/windows.md).
+All four have Button, IconButton, Switch, Checkbox, RadioGroup, Segmented, Tabs, Navigation, Slider, TextField, Select, MenuButton, Progress, Spinner, Card, Rows, Row, Dialog, Badge, Banner, Tooltip, NumberField, TimeField, TimePicker, ComboBox, TokenField, MenuBar, ContextMenu and Calendar, with the same names, props and keyboard. Changing kits is changing one `use`. What each kit has, what it leaves out and why, next to the documentation of what it follows: [Apple](docs/kits/apple.md), [Material](docs/kits/material.md), [Windows](docs/kits/windows.md), [shadcn/ui](docs/kits/shadcn.md).
 
 They are styled by tokens alone. To make one yours, change tokens and leave the components be:
 
@@ -96,9 +97,9 @@ App::new(()).themes(brand::light, brand::dark).tokens(brand::find).run::<Page>()
 
 What is derived from the accent, such as the colour under the pointer, follows. A theme can also change while the app runs: `cargo run -p kits` does.
 
-`earkeep-framework-native` has the same components and takes the look of the platform it runs on: Apple on macOS and iOS, Windows on Windows, Material elsewhere. The example apps use it; `EARKEEP_KIT=material cargo run -p todos` shows another look. See [the guide](crates/earkeep-framework/guide/styling.md#the-look-of-the-platform).
+`earkeep-framework-native` has the same components and takes the look of the platform it runs on: Apple on macOS and iOS, Windows on Windows, Material elsewhere. The example apps use it; `EARKEEP_KIT=material cargo run -p todos` shows another look. The shadcn kit is not the look of a platform, so it is not among them: use its crate itself. See [the guide](crates/earkeep-framework/guide/styling.md#the-look-of-the-platform).
 
-The kits imitate looks. They contain no fonts, icons or code of the companies, and use the system's font. Glass and Acrylic blur what is under them in the window, not the desktop behind it, and Mica is its plain colour. They are not made or endorsed by Apple, Google or Microsoft.
+The kits imitate looks. They contain no fonts, icons or code of the companies, and no code of shadcn/ui, whose values one of them uses, and use the system's font. Glass and Acrylic blur what is under them in the window, not the desktop behind it, and Mica is its plain colour. They are not made or endorsed by Apple, Google, Microsoft or shadcn.
 
 ## Pictures, icons and drawings
 
@@ -144,7 +145,7 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` 
 | `earkeep-framework` | All of it under one name, with a prelude |
 | `earkeep-framework-gallery` | Shows every story of an app |
 | `earkeep-framework-kit` | What UI kits share: props, keyboard, structure |
-| `earkeep-framework-apple`, `earkeep-framework-material`, `earkeep-framework-fluent` | The kits |
+| `earkeep-framework-apple`, `earkeep-framework-material`, `earkeep-framework-fluent`, `earkeep-framework-shadcn` | The kits |
 | `earkeep-framework-native` | The kit of the platform, chosen while the app runs |
 
 ## Good to know

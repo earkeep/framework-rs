@@ -41,7 +41,7 @@ fn switch(ui: &Ui, kit: &str) {
 #[test]
 fn a_canvas_is_shown_in_each_kit() {
     let ui = gallery(&(Rc::new(Forgetful::new()) as _));
-    // Six canvases, and not the eighteen of all kits.
+    // Six canvases, and not those of all kits.
     for name in ["Pages", "Buttons", "Choices", "Fields", "Messages", "Lists"] {
         assert_eq!(ui.all_by_role(Role::Button).iter().filter(|b| b.name() == name).count(), 1, "{name}");
     }
@@ -51,7 +51,7 @@ fn a_canvas_is_shown_in_each_kit() {
         while !ui.has_text(name) || ui.all_by_role(Role::Main).iter().all(|m| !m.name().ends_with(name)) {
             ui.press("]");
         }
-        for kit in ["Material", "Windows", "Apple"] {
+        for kit in ["Material", "Windows", "shadcn", "Apple"] {
             switch(&ui, kit);
             assert_eq!(ui.all_by_role(Role::Main)[0].name(), format!("{kit}/{name}"));
             shot(&ui, &format!("{name}-{kit}"));

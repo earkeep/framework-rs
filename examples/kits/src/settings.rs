@@ -27,7 +27,7 @@ pub const BRANDS: [Brand; 4] = [
         dark: (Color::hex(0xf9a8d4ff), Color::hex(0x500724ff)),
     },
 ];
-pub const KITS: [&str; 3] = ["Apple", "Material", "Windows"];
+pub const KITS: [&str; 4] = ["Apple", "Material", "Windows", "shadcn"];
 
 /// What the window looks like.
 #[derive(Clone)]
@@ -61,8 +61,10 @@ impl Settings {
             (0, true) => earkeep_framework_apple::token::dark(),
             (1, false) => earkeep_framework_material::token::light(),
             (1, true) => earkeep_framework_material::token::dark(),
-            (_, false) => earkeep_framework_fluent::token::light(),
-            (_, true) => earkeep_framework_fluent::token::dark(),
+            (2, false) => earkeep_framework_fluent::token::light(),
+            (2, true) => earkeep_framework_fluent::token::dark(),
+            (_, false) => earkeep_framework_shadcn::token::light(),
+            (_, true) => earkeep_framework_shadcn::token::dark(),
         };
         if let Some(brand) = BRANDS.get(self.brand.get()).filter(|_| self.brand.get() > 0) {
             use earkeep_framework::style::token;

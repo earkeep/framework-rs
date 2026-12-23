@@ -8,6 +8,7 @@ use earkeep_framework::{
 use kits::{
     apple, fluent, material,
     settings::{BRANDS, Settings},
+    shadcn,
 };
 
 fn shot(ui: &Ui, name: &str) {
@@ -22,6 +23,7 @@ macro_rules! each_kit {
         each_kit!(@ 0, "apple", apple, $ui, $settings, $place, $name, $body);
         each_kit!(@ 1, "material", material, $ui, $settings, $place, $name, $body);
         each_kit!(@ 2, "windows", fluent, $ui, $settings, $place, $name, $body);
+        each_kit!(@ 3, "shadcn", shadcn, $ui, $settings, $place, $name, $body);
     };
     (@ $i:literal, $label:literal, $kit:ident, $ui:ident, $settings:ident, $place:ident, $name:ident, $body:block) => {{
         let ($settings, $place, $name) = (Settings::default(), Value::new(0usize), $label);
@@ -45,6 +47,11 @@ fn material_stories_are_sound() {
 #[test]
 fn windows_stories_are_sound() {
     check_stories("Windows", earkeep_framework_fluent::token::light(), earkeep_framework_fluent::token::dark());
+}
+
+#[test]
+fn shadcn_stories_are_sound() {
+    check_stories("shadcn", earkeep_framework_shadcn::token::light(), earkeep_framework_shadcn::token::dark());
 }
 
 #[test]
@@ -249,17 +256,132 @@ fn a_brand_carries_through() {
     });
 }
 
-#[test]
-fn the_window_changes_kits() {
-    use earkeep_framework::testing::mount;
-    let ui = mount::<kits::KitsApp, Outside>(());
+/// The window with the browser of components.
+fn window() -> (Ui, Rc<Settings>) {
+    let ui = earkeep_framework::testing::mount::<kits::KitsApp, Outside>(());
     let settings = ui.get::<Settings>();
-    for kit in 0..3 {
-        settings.kit.set(kit);
-        ui.settle();
-        assert!(ui.has_role(Role::Navigation, "Places"));
+    ui.set_theme(settings.theme());
+    ui.resize(1340.0, 860.0);
+    ui.advance(Duration::from_millis(400));
+    (ui, settings)
+}
+
+// One test for each kit, so that they run side by side.
+#[test]
+fn the_window_shows_each_component_of_apple() {
+    shows_each_component(0);
+}
+#[test]
+fn the_window_shows_each_component_of_material() {
+    shows_each_component(1);
+}
+#[test]
+fn the_window_shows_each_component_of_windows() {
+    shows_each_component(2);
+}
+#[test]
+fn the_window_shows_each_component_of_shadcn() {
+    shows_each_component(3);
+}
+fn shows_each_component(kit: usize) {
+    let (ui, settings) = window();
+    settings.kit.set(kit);
+    ui.set_theme(settings.theme());
+    ui.settle();
+    let kit = kits::settings::KITS[kit];
+    let names: Vec<_> = {
+        let (page, mut names) = (ui.semantics(), Vec::new());
+        page.walk(&mut |s| {
+            if s.role == Role::Navigation {
+                s.walk(&mut |s| names.extend((s.role == Role::Button).then(|| s.name.clone())));
+            }
+        });
+        names
+    };
+    assert!(names.len() >= 32, "{kit}: {names:?}");
+    for name in names {
+        ui.by_role(Role::Button, &name).click();
+        ui.advance(Duration::from_millis(500));
+        assert!(ui.has_role(Role::Main, &name), "{kit}");
+        let is_explained = ["How to use it", "Example"].iter().any(|heading| ui.has_role(Role::Heading, heading));
+        assert!(is_explained, "{kit}: {name}");
+        if std::env::var_os("SCREENSHOTS").is_some() {
+            // High enough to see all of most pages.
+            ui.resize(1340.0, 2400.0);
+            ui.advance(Duration::from_millis(500));
+            shot(&ui, &format!("browser-{kit}-{name}"));
+            ui.resize(1340.0, 860.0);
+            ui.settle();
+        }
     }
 }
+
+#[test]
+fn a_component_is_found_by_typing() {
+    let (ui, _) = window();
+    let places = || ui.all_by_role(Role::Button).iter().map(|b| b.name().to_owned()).collect::<Vec<_>>();
+    assert!(places().contains(&"Calendar".to_owned()));
+    ui.by_role(Role::TextBox, "Find a component").type_text("slid");
+    assert!(places().contains(&"Slider".to_owned()) && !places().contains(&"Calendar".to_owned()));
+    ui.press("Enter");
+    assert!(ui.has_role(Role::Main, "Slider"));
+    ui.by_role(Role::TextBox, "Find a component").fill("nothing like it");
+    assert!(ui.has_text("Nothing is called that."));
+    assert!(ui.has_role(Role::Main, "Slider"));
+}
+
+#[test]
+fn the_arrow_keys_go_through_the_components() {
+    let (ui, _) = window();
+    ui.by_role(Role::Button, "Button").click();
+    ui.press("ArrowDown");
+    assert!(!ui.has_role(Role::Main, "Button"));
+    ui.press("ArrowUp");
+    assert!(ui.has_role(Role::Main, "Button") && ui.by_role(Role::Button, "Button").is_focused());
+}
+
+#[test]
+fn a_component_stays_when_the_kit_changes() {
+    let (ui, settings) = window();
+    ui.by_role(Role::Button, "Switch").click();
+    for kit in [3, 1, 2, 0] {
+        settings.kit.set(kit);
+        ui.settle();
+        assert!(ui.has_role(Role::Main, "Switch"), "{kit}");
+    }
+}
+
+#[test]
+fn an_example_shows_its_code() {
+    let (ui, _) = window();
+    ui.by_role(Role::Button, "Switch").click();
+    assert!(!ui.has_role(Role::Button, "Copy the code of Switch"));
+    ui.by_role(Role::Button, "Code of Switch").click();
+    assert!(ui.by_role(Role::Button, "Code of Switch").is_expanded());
+    ui.by_role(Role::Button, "Copy the code of Switch").click();
+    assert!(ui.has_role(Role::Button, "Copied"));
+}
+
+/// `SCREENSHOTS` shows whether they look it.
+#[test]
+fn a_button_is_shown_in_each_state_by_every_kit() {
+    let (ui, settings) = window();
+    for kit in 0..4 {
+        settings.kit.set(kit);
+        ui.set_theme(settings.theme());
+        ui.by_role(Role::Button, "Button").click();
+        ui.advance(Duration::from_millis(600));
+        for state in ["Normal", "Hovered", "Pressed", "Focused", "Disabled"] {
+            assert!(ui.has_text(state), "{kit}: {state}");
+        }
+    }
+    settings.is_dark.set(true);
+    ui.set_theme(settings.theme());
+    ui.resize(1340.0, 1500.0);
+    ui.advance(Duration::from_millis(600));
+    shot(&ui, "dark-shadcn-Button");
+}
+
 container! { pub Outside { provides: [Settings] } }
 
 /// As on macOS and on Windows. `SCREENSHOTS` shows whether anything lies under the buttons.
@@ -337,3 +459,4 @@ macro_rules! tip_at {
 tip_at!(tip_of_apple, earkeep_framework_apple);
 tip_at!(tip_of_material, earkeep_framework_material);
 tip_at!(tip_of_windows, earkeep_framework_fluent);
+tip_at!(tip_of_shadcn, earkeep_framework_shadcn);

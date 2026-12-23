@@ -94,7 +94,7 @@ App::new(()).themes(token::light, token::dark).tokens(token::find).run::<Page>()
 
 ## UI kits
 
-`earkeep-framework-apple`, `earkeep-framework-material` and `earkeep-framework-fluent` are sets of components: buttons, fields, switches, sliders, menus, dialogs and others. Each is styled by tokens alone, so an app makes a kit its own without touching a component:
+`earkeep-framework-apple`, `earkeep-framework-material`, `earkeep-framework-fluent` and `earkeep-framework-shadcn` are sets of components: buttons, fields, switches, sliders, menus, dialogs and others. Each is styled by tokens alone, so an app makes a kit its own without touching a component:
 
 ```ignore
 tokens! {
@@ -109,13 +109,13 @@ tokens! {
 
 The path starts with the name of a crate or with `crate::`.
 
-Colours for hovering, pressing and containers are derived from these and follow. `accent`, `on-accent`, `paper`, `ink`, `danger` and `radius` exist in all three, with the same meaning. Each kit's `token` module lists the rest. To change one place only, every component takes a `style`.
+Colours for hovering, pressing and containers are derived from these and follow. `accent`, `on-accent`, `paper`, `ink`, `danger` and `radius` exist in all of them, with the same meaning. Each kit's `token` module lists the rest. To change one place only, every component takes a `style`.
 
 Components have the same names and props in each kit, so changing kits is changing one `use`.
 
 ### The look of the platform
 
-`earkeep-framework-native` has the same components and picks the kit while the app runs: Apple on macOS and iOS, Windows on Windows, Material elsewhere. An app lays its own tokens and accent on the kit's, whichever it is:
+`earkeep-framework-native` has the same components and picks the kit while the app runs: Apple on macOS and iOS, Windows on Windows, Material elsewhere. The shadcn kit follows no platform and is not one of them. An app lays its own tokens and accent on the kit's, whichever it is:
 
 ```ignore
 use earkeep_framework_native::{Button, Kind};

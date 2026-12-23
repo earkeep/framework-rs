@@ -296,3 +296,12 @@ catalog!(
     "Windows/Messages",
     "Windows/Lists"
 );
+catalog!(
+    shadcn,
+    earkeep_framework_shadcn,
+    "shadcn/Buttons",
+    "shadcn/Choices",
+    "shadcn/Fields",
+    "shadcn/Messages",
+    "shadcn/Lists"
+);

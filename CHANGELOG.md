@@ -14,8 +14,8 @@ The first version.
 - Tokens and themes; tokens can be derived from others and extended.
 - Drawing with wgpu; text with parley and swash; SVG.
 - Stories, a gallery with comments and a switch between UI kits, tests without a window, checks for contrast, size and names. The gallery builds itself again when its source changes.
-- UI kits: `earkeep-framework-apple`, `earkeep-framework-material`, `earkeep-framework-fluent`, and `earkeep-framework-kit` to make others.
+- UI kits: `earkeep-framework-apple`, `earkeep-framework-material`, `earkeep-framework-fluent`, `earkeep-framework-shadcn`, and `earkeep-framework-kit` to make others.
 - `earkeep-framework-native`: the components of the kits under one name, with the look of the platform, and `floating()` for a sidebar or toolbar of glass on macOS. The example apps use it.
 - Windows without a title bar: `env(titlebar-…)`, `app-region: drag`, buttons drawn on Windows and Linux.
 - `earkeep-framework-mcp`, an MCP server with which an agent uses the debug builds that run, however they were started, and gets comments in the gallery as events.
-- Examples: todos, a markdown editor, a disk map, the kits side by side.
+- Examples: todos, a markdown editor, a disk map, and a browser of the kits: each component on a page with what it is for, its states, its variants and their code.

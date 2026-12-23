@@ -15,6 +15,7 @@ earkeep-framework-kit.workspace = true
 earkeep-framework-apple.workspace = true
 earkeep-framework-material.workspace = true
 earkeep-framework-fluent.workspace = true
+earkeep-framework-shadcn.workspace = true
 
 [lints]
 workspace = true
