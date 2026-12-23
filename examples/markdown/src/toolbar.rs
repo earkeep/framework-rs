@@ -1,10 +1,11 @@
 //! What can be done with the selection, and the mode.
 
 use earkeep_framework::{prelude::*, tree::Modifiers};
+use earkeep_framework_native::{Button, IconButton, Kind, MenuButton, MenuItem, TextField, Tooltip, floating};
 
 use crate::{
     editor::{Mode, WhyNot},
-    icons::{BOLD, CHECK, CODE, COMMENT, DOWN, ITALIC, LINK, REDO, STRIKE, UNDO},
+    icons::{bold, code, comment, italic, link, redo, strike, undo},
     md::{
         format::{Block, Inline},
         node::Alert,
@@ -162,26 +163,15 @@ const BLOCKS: [(Block, &str); 13] = [
     (Block::Code, "Code block"),
     (Block::Quote, "Quote"),
 ];
-const FORMATS: [(Inline, &str, &str, &str); 4] = [
-    (Inline::Strong, "Bold", BOLD, "cmd+b"),
-    (Inline::Emphasis, "Italic", ITALIC, "cmd+i"),
-    (Inline::Strike, "Strikethrough", STRIKE, "cmd+shift+x"),
-    (Inline::Code, "Code", CODE, "cmd+e"),
+const FORMATS: [(Inline, &str, fn() -> Svg, &str); 4] = [
+    (Inline::Strong, "Bold", bold, "cmd+b"),
+    (Inline::Emphasis, "Italic", italic, "cmd+i"),
+    (Inline::Strike, "Strikethrough", strike, "cmd+shift+x"),
+    (Inline::Code, "Code", code, "cmd+e"),
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Menu {
-    Mode,
-    Blocks,
-}
-
 #[derive(Default)]
-pub struct Toolbar {
-    open: Value<Option<Menu>>,
-    /// The button of the open menu with the menu under it.
-    modes_at: ElementRef,
-    blocks_at: ElementRef,
-}
+pub struct Toolbar;
 
 #[component]
 impl View for Toolbar {
@@ -189,32 +179,30 @@ impl View for Toolbar {
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
         view! {
-            // The page keeps the focus, and with it the caret and the selection.
-            <box style={BAR} role="toolbar" label="Formatting" on:keydown$window={|e| {
-                let with = Modifiers { alt: true, ..Modifiers::CMD };
-                let wanted = MODES.into_iter().find(|(.., key)| e.modifiers == with && *e.key.key == **key);
-                if let Some((mode, ..)) = wanted {
-                    e.prevent_default();
-                    self.open.set(None);
-                    vm.set_mode(mode);
-                }
-            }}>
-                {if vm.mode() == Mode::View {
-                    view! { <text style={NAME} role="heading">{vm.name()}</text> }
-                } else if vm.linking() {
-                    link_form(&vm)
-                } else {
-                    self.tools(&vm)
-                }}
-                <box style={SPACE} />
-                <box style={ANCHOR} ref={self.modes_at}>
-                    <button
-                        style={MODE} label={format!("Mode: {}", mode_name(vm.mode()))} on:pointerdown={|e| e.prevent_default()}
-                        on:click={|_| self.toggle(Menu::Mode)}
-                    >
-                        <text>{mode_name(vm.mode())}</text><icon path={DOWN} stroke={2.0} />
-                    </button>
-                    {(self.open.get() == Some(Menu::Mode)).then(|| self.modes(&vm))}
+            // The window is also moved by the room around a bar that floats.
+            <box style={AROUND}>
+                <box style={BAR.then(&floating())} role="toolbar" label="Formatting" on:keydown$window={|e| {
+                    let with = Modifiers { alt: true, ..Modifiers::CMD };
+                    let wanted = MODES.into_iter().find(|(.., key)| e.modifiers == with && *e.key.key == **key);
+                    if let Some((mode, ..)) = wanted {
+                        e.prevent_default();
+                        vm.set_mode(mode);
+                    }
+                }}>
+                    {if vm.mode() == Mode::View {
+                        view! { <text style={NAME} role="heading">{vm.name()}</text> }
+                    } else if vm.linking() {
+                        link_form(&vm)
+                    } else {
+                        tools(&vm)
+                    }}
+                    <box style={SPACE} />
+                    // The page keeps the focus, and with it the caret and the selection.
+                    <box on:pointerdown={|e| e.prevent_default()}>
+                        <MenuButton
+                            text={mode_name(vm.mode())} label={format!("Mode: {}", mode_name(vm.mode()))} items={modes(&vm)}
+                        />
+                    </box>
                 </box>
             </box>
         }
@@ -225,113 +213,70 @@ fn mode_name(mode: Mode) -> &'static str {
     MODES.iter().find(|(m, ..)| *m == mode).map_or("", |(_, name, ..)| name)
 }
 
-impl Toolbar {
-    fn toggle(&self, menu: Menu) {
-        self.open.set(if self.open.get() == Some(menu) { None } else { Some(menu) });
-    }
-
-    fn tools(self: &Rc<Self>, vm: &Rc<dyn ToolbarViewModel>) -> Template {
-        let (this, vm) = (self.clone(), vm.clone());
-        view! {
-            <button style={TOOL} label="Undo" shortcut="cmd+z" disabled={!vm.can_undo()} on:pointerdown={|e| e.prevent_default()} on:click={vm.undo}>
-                <icon path={UNDO} stroke={2.0} />
-            </button>
-            <button style={TOOL} label="Redo" shortcut="cmd+shift+z" disabled={!vm.can_redo()} on:pointerdown={|e| e.prevent_default()} on:click={vm.redo}>
-                <icon path={REDO} stroke={2.0} />
-            </button>
+fn tools(vm: &Rc<dyn ToolbarViewModel>) -> Template {
+    let vm = vm.clone();
+    view! {
+        <box style={TOOLS} on:pointerdown={|e| e.prevent_default()}>
+            <Tooltip text="Undo">
+                <IconButton style={TOOL} icon={undo()} label="Undo" shortcut="cmd+z" disabled={!vm.can_undo()} on:click={vm.undo} />
+            </Tooltip>
+            <Tooltip text="Redo">
+                <IconButton
+                    style={TOOL} icon={redo()} label="Redo" shortcut="cmd+shift+z" disabled={!vm.can_redo()} on:click={vm.redo}
+                />
+            </Tooltip>
             <box style={LINE} />
-            <box style={ANCHOR} ref={this.blocks_at}>
-                <button
-                    style={BLOCK} label={format!("Block: {}", block_name(vm.block()))} disabled={vm.block().is_none()}
-                    on:pointerdown={|e| e.prevent_default()} on:click={|_| this.toggle(Menu::Blocks)}
-                >
-                    <text>{block_name(vm.block())}</text><icon path={DOWN} stroke={2.0} />
-                </button>
-                {(this.open.get() == Some(Menu::Blocks)).then(|| this.blocks(&vm))}
-            </box>
+            <MenuButton
+                kind={Kind::Plain} text={block_name(vm.block())} label={format!("Block: {}", block_name(vm.block()))}
+                disabled={vm.block().is_none()} items={blocks(&vm)}
+            />
             <box style={LINE} />
             {FORMATS.into_iter().map(|(kind, name, icon, keys)| view! {
-                <button
-                    style={[TOOL, if vm.formats().contains(&kind) { ON } else { Style::NONE }]}
-                    label={name} shortcut={keys} disabled={!vm.has_words()}
-                    on:pointerdown={|e| e.prevent_default()} on:click={|_| vm.format(kind)}
-                >
-                    <icon path={icon} stroke={2.0} />
-                </button>
+                <Tooltip text={name}>
+                    <IconButton
+                        style={TOOL} icon={icon()} label={name} shortcut={keys} disabled={!vm.has_words()}
+                        chosen={vm.formats().contains(&kind)} on:click={|_| vm.format(kind)}
+                    />
+                </Tooltip>
             }).collect::<Vec<_>>()}
-            <button
-                style={[TOOL, if vm.formats().contains(&Inline::Link) { ON } else { Style::NONE }]}
-                label="Link" shortcut="cmd+k" disabled={!vm.has_words()}
-                on:pointerdown={|e| e.prevent_default()} on:click={vm.start_link}
-            >
-                <icon path={LINK} stroke={2.0} />
-            </button>
+            <Tooltip text="Link">
+                <IconButton
+                    style={TOOL} icon={link()} label="Link" shortcut="cmd+k" disabled={!vm.has_words()}
+                    chosen={vm.formats().contains(&Inline::Link)} on:click={vm.start_link}
+                />
+            </Tooltip>
             <box style={LINE} />
-            <button
-                style={TOOL} label="Comment" shortcut="cmd+alt+m" disabled={vm.comment() != Some(Ok(()))}
-                on:pointerdown={|e| e.prevent_default()} on:click={vm.start_comment}
-            >
-                <icon path={COMMENT} stroke={2.0} />
-            </button>
+            <Tooltip text="Comment">
+                <IconButton
+                    style={TOOL} icon={comment()} label="Comment" shortcut="cmd+alt+m"
+                    disabled={vm.comment() != Some(Ok(()))} on:click={vm.start_comment}
+                />
+            </Tooltip>
             {match vm.comment() {
                 Some(Err(why)) => Some(view! { <text style={WHY}>{why.text()}</text> }),
                 _ => None,
             }}
-        }
+        </box>
     }
+}
 
-    fn modes(self: &Rc<Self>, vm: &Rc<dyn ToolbarViewModel>) -> Template {
-        let (this, vm) = (self.clone(), vm.clone());
-        let row = move |(mode, name, hint, _): (Mode, &'static str, &'static str, &'static str)| {
-            view! {
-                <button style={[ROW, TALL]} role="menuitem" label={name} on:click={|_| { this.open.set(None); vm.set_mode(mode) }}>
-                    <box><text>{name}</text><text style={HINT}>{hint}</text></box>
-                    {(vm.mode() == mode).then(|| view! { <icon path={CHECK} stroke={2.0} /> })}
-                </button>
-            }
-        };
-        self.menu(
-            "Mode",
-            &self.modes_at,
-            css! { right: 0; width: 290px; },
-            Children::new(move || MODES.into_iter().map(&row).collect::<Vec<_>>()),
-        )
-    }
-    fn blocks(self: &Rc<Self>, vm: &Rc<dyn ToolbarViewModel>) -> Template {
-        let (this, vm) = (self.clone(), vm.clone());
-        let edits = vm.mode() == Mode::Edit;
-        let row = move |(kind, name): (Block, &'static str)| {
-            view! {
-                <button style={ROW} role="menuitem" label={name} on:click={|_| { this.open.set(None); vm.make(kind) }}>
-                    <text>{name}</text>
-                    {(vm.block() == Some(kind)).then(|| view! { <icon path={CHECK} stroke={2.0} /> })}
-                </button>
-            }
-        };
-        // A code block takes no suggestions.
-        let offered = move || BLOCKS.into_iter().filter(move |(kind, _)| edits || *kind != Block::Code);
-        self.menu(
-            "Block",
-            &self.blocks_at,
-            css! { left: 0; width: 190px; },
-            Children::new(move || offered().map(&row).collect::<Vec<_>>()),
-        )
-    }
-    fn menu(self: &Rc<Self>, label: &'static str, button: &ElementRef, place: Style, rows: Children) -> Template {
-        let (this, button) = (self.clone(), button.clone());
-        view! {
-            <box
-                style={[MENU, place]} role="menu" label={label} on:pointerdown={|e| e.prevent_default()}
-                on:pointerdown$window={|e| {
-                    let beside = !e.bounds().contains(e.position);
-                    if beside && !button.bounds().is_some_and(|b| b.contains(e.position)) {
-                        this.open.set(None);
-                    }
-                }}
-                on:keydown$window$capture={|e| if &*e.key.key == "Escape" { e.prevent_default(); e.stop(); this.open.set(None) }}
-            >{rows}</box>
-        }
-    }
+fn modes(vm: &Rc<dyn ToolbarViewModel>) -> Vec<MenuItem> {
+    let now = vm.mode();
+    let item = |(mode, name, hint, _): (Mode, &str, &str, &str)| {
+        let vm = vm.clone();
+        MenuItem::new(name, move || vm.set_mode(mode)).detail(hint).chosen(now == mode)
+    };
+    MODES.into_iter().map(item).collect()
+}
+
+fn blocks(vm: &Rc<dyn ToolbarViewModel>) -> Vec<MenuItem> {
+    let (now, edits) = (vm.block(), vm.mode() == Mode::Edit);
+    let item = |(kind, name): (Block, &str)| {
+        let vm = vm.clone();
+        MenuItem::new(name, move || vm.make(kind)).chosen(now == Some(kind))
+    };
+    // A code block takes no suggestions.
+    BLOCKS.into_iter().filter(|(kind, _)| edits || *kind != Block::Code).map(item).collect()
 }
 
 fn block_name(kind: Option<Block>) -> &'static str {
@@ -345,66 +290,36 @@ fn link_form(vm: &Rc<dyn ToolbarViewModel>) -> Template {
             style={LINKING} on:submit={vm.apply_link}
             on:keydown={|e| if &*e.key.key == "Escape" { e.prevent_default(); vm.cancel_link() }}
         >
-            <input label="Link" placeholder="https://" style={FIELD} bind={vm.link()} autofocus />
-            <button style={APPLY}>"Apply"</button>
-            {vm.has_link().then(|| view! { <button style={TEXT_TOOL} on:click={vm.remove_link}>"Remove"</button> })}
-            <button style={TEXT_TOOL} on:click={vm.cancel_link}>"Cancel"</button>
+            <TextField label="Link" bare placeholder="https://" style={FIELD} bind={vm.link().clone()} autofocus />
+            <Button kind={Kind::Primary} on:click={vm.apply_link}>"Apply"</Button>
+            {vm.has_link().then(|| view! { <Button kind={Kind::Plain} on:click={vm.remove_link}>"Remove"</Button> })}
+            <Button kind={Kind::Plain} on:click={vm.cancel_link}>"Cancel"</Button>
         </form>
     }
 }
 
+const AROUND: Style = css! { display: flex; flex-direction: column; flex-shrink: 0; app-region: drag; };
 const BAR: Style = css! {
-    /* Its menus hang over the page. */
-    position: relative; z-index: 1;
-    display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 0 12px; flex-shrink: 0;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 46px; padding: 0 12px; flex-shrink: 0;
     padding-left: max(12px, env(titlebar-inset-left)); padding-right: max(12px, env(titlebar-inset-right)); app-region: drag;
     // Too narrow for the tools and the window's buttons in one row.
     @media (max-width: 640px) { padding: 0 12px; padding-top: env(titlebar-height); }
-    border-bottom: 1px solid $border; background: $card; font-size: 13px;
+    border-bottom: 1px solid $border; background: $card;
 };
-const NAME: Style = css! { padding: 0 6px; font-weight: 600; };
+const TOOLS: Style = css! { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; };
+const NAME: Style = css! { padding: 0 6px; font-family: $sans; font-size: $text-size; font-weight: 600; };
 const SPACE: Style = css! { flex: 1; };
-const ANCHOR: Style = css! { position: relative; };
 const LINE: Style = css! { width: 1px; height: 20px; margin: 0 6px; background: $border; };
-const TOOL: Style = css! {
-    width: 30px; height: 30px; border-radius: 7px; color: $text-2;
-    &:hover { background: $soft; color: $ink; }
-    &:disabled { opacity: 0.35; background: transparent; }
-};
-const ON: Style = css! { background: $accent-soft; color: $accent; };
-const BLOCK: Style = css! {
-    justify-content: space-between; width: 124px; height: 30px; padding: 0 6px 0 10px; border-radius: 7px; font-weight: 400;
-    &:hover { background: $soft; }
-    &:disabled { opacity: 0.45; background: transparent; }
-};
-const MODE: Style = css! {
-    height: 30px; padding: 0 8px 0 12px; border-radius: 15px; background: $accent-soft; color: $accent;
-    white-space: nowrap;
-};
+/// Denser than elsewhere: there are many of them in one row.
+const TOOL: Style = css! { width: 32px; height: 32px; };
 const WHY: Style = css! {
-    padding-left: 8px; min-width: 0; color: $text-2; font-size: 12px;
+    padding-left: 8px; min-width: 0; font-family: $sans; color: $text-2; font-size: $text-small;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 };
-const MENU: Style = css! {
-    position: absolute; top: 36px; z-index: 20; display: flex; flex-direction: column; padding: 6px;
-    background: $card; border: 1px solid $border; border-radius: 12px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
-};
-const ROW: Style = css! {
-    justify-content: space-between; padding: 6px 10px; border-radius: 7px; font-weight: 400;
-    &:hover { background: $soft; }
-};
-const TALL: Style = css! { padding: 8px 10px; };
-const HINT: Style = css! { color: $text-2; font-size: 12px; };
 const LINKING: Style = css! { display: flex; align-items: center; gap: 6px; flex: 4; max-width: 520px; };
-const FIELD: Style = css! { flex: 1; min-width: 0; padding: 5px 10px; };
-const APPLY: Style = css! {
-    padding: 6px 12px; border-radius: 7px; background: $accent; color: $on-accent;
-    &:hover { background: $accent-strong; }
-};
-const TEXT_TOOL: Style =
-    css! { padding: 6px 10px; border-radius: 7px; font-weight: 400; &:hover { background: $soft; } };
+const FIELD: Style = css! { flex: 1; min-width: 0; };
 
-stories! { title: "Components/Toolbar" }
+stories! { title: "Components/All", rows: { "Toolbar": [with_words_selected, no_comment_in_code, making_a_link, viewing] } }
 
 fn story(stub: ToolbarStub) -> Story<Toolbar> {
     Story::of(stub).size(720.0, 60.0)

@@ -105,19 +105,28 @@ pub fn insertion_escape(doc: &Doc, id: Id, offset: usize) -> Option<(Id, bool)> 
 /// Takes a marker off its words.
 pub fn unwrap_marker(doc: &mut Doc, marker: Id) {
     let (Some(parent), Some(at)) = (doc.parent(marker), doc.index_in_parent(marker)) else { return };
-    let words = doc.children(marker).to_vec();
-    // What the marker was written with goes to its outer children, which are printed anew, or the
-    // printer would copy the braces from between them.
-    if let (Some(span), Some(first), Some(last)) = (doc[marker].span, words.first(), words.last()) {
+    let mut words = doc.children(marker).to_vec();
+    // The bytes of the marker's braces go to its outer runs, which are printed anew, or the printer would copy them
+    // from between. Anything but a run, such as bold words, copies its own ends: there an empty run gets them.
+    if let (Some(span), Some(&first), Some(&last)) = (doc[marker].span, words.first(), words.last()) {
         for word in &words {
             keep_spelling(doc, *word);
             doc.mark_dirty(*word);
         }
-        if let Some(own) = &mut doc[*first].span {
-            own.start = span.start;
+        let (from, to) = (doc[first].span.map(|s| s.start), doc[last].span.map(|s| s.end));
+        if let Some(to) = to {
+            if doc.kind(last).is_text() {
+                doc[last].span.as_mut().expect("just read").end = span.end;
+            } else {
+                words.push(blank(doc, Span { start: to, end: span.end }));
+            }
         }
-        if let Some(own) = &mut doc[*last].span {
-            own.end = span.end;
+        if let Some(from) = from {
+            if doc.kind(first).is_text() {
+                doc[first].span.as_mut().expect("just read").start = span.start;
+            } else {
+                words.insert(0, blank(doc, Span { start: span.start, end: from }));
+            }
         }
     }
     doc.splice(parent, at, 1, &words);

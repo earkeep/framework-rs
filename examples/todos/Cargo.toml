@@ -10,7 +10,8 @@ default-run = "todos"
 
 [dependencies]
 earkeep-framework.workspace = true
-earkeep-gallery.workspace = true
+earkeep-framework-gallery.workspace = true
+earkeep-framework-native.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

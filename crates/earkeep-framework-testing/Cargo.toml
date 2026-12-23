@@ -1,0 +1,26 @@
+[package]
+name = "earkeep-framework-testing"
+description = "Runs views without a window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+earkeep-framework-reactive.workspace = true
+earkeep-framework-lifecycle.workspace = true
+earkeep-framework-container.workspace = true
+earkeep-framework-style.workspace = true
+earkeep-framework-scene.workspace = true
+earkeep-framework-tree.workspace = true
+earkeep-framework-view.workspace = true
+earkeep-framework-render.workspace = true
+earkeep-framework-stories.workspace = true
+
+[lints]
+workspace = true

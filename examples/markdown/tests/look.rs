@@ -17,7 +17,7 @@ fn hit(d: &Desk, x: f32, y: f32) -> Vec<String> {
 #[test]
 fn the_menus_of_the_bar_are_above_the_page_and_its_comments() {
     let sample = include_str!("../sample.md");
-    for (button, menu, count) in [("Mode: Suggesting", "Mode", 3), ("Block: Text", "Block", 7)] {
+    for (button, menu, count) in [("Mode: Suggesting", "Mode: Suggesting", 3), ("Block: Text", "Block: Text", 7)] {
         let d = suggest(sample);
         d.caret_after("We ship ");
         d.ui.by_role(Role::Button, button).click();

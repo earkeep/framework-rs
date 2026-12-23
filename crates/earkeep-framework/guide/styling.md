@@ -1,6 +1,6 @@
 # Styling and tokens
 
-`css!` takes the declarations of CSS and checks them when the crate compiles. There are no selectors and no cascade. What there is: flexbox, grid, absolute positions, borders, gradients, shadows, transforms, transitions, `&:hover`, `&:active`, `&:focus-visible`, `&:disabled` and `@media` on the window's size.
+`css!` takes the declarations of CSS and checks them when the crate compiles. There are no selectors and no cascade. What there is: flexbox, grid, absolute positions, borders, gradients, shadows (also `inset`), backdrop filters, transforms, transitions, `&:hover`, `&:active`, `&:focus-visible`, `&:focus-within`, `&:disabled`, `&:checked`, `&:indeterminate` and `@media` on the window's size.
 
 ```
 use earkeep_framework::prelude::*;
@@ -17,6 +17,54 @@ const CARD: Style = css! {
 An element takes several: `style={[CARD, SELECTED]}`; later ones win.
 
 Rust reads the text before the macro does and refuses numbers followed by `e`. Quote those: `font-size: "1.5em"`, `color: "#0ea5e9"`.
+
+## What is behind an element
+
+`backdrop-filter` changes how what is behind an element looks through it, as in CSS. `blur()`, `saturate()` and `brightness()` are there. It is clipped to the border radius, and follows `opacity` and transforms. Give the element a background that is partly transparent, or nothing of it shows.
+
+```
+use earkeep_framework::prelude::*;
+
+const BAR: Style = css! {
+    backdrop-filter: blur(20px) saturate(180%);
+    background: rgba(255, 255, 255, 0.6);
+    @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $card; }
+};
+```
+
+As in browsers, the blur sees only what is behind the element's own box, mirrored at its edges, so neighbours do not bleed into each other. All blurs of a list become one, and so do all the saturations and brightnesses. It shows what this window drew before the element, never the desktop or other windows.
+
+`glass` is not CSS. It adds what a pane of glass does at its edge, such as Apple's Liquid Glass. It is off unless you set it.
+
+- `refraction(16px)`: an edge this wide bends what is behind it like a lens. What is up to this far outside the box is drawn into the rim.
+- `rim(0.6)`: a highlight on the edge, brightest towards the top left and the bottom right. From 0 to 1.
+
+```
+use earkeep_framework::prelude::*;
+
+// The regular kind: frosted, so that text on it can be read over anything.
+const REGULAR: Style = css! {
+    backdrop-filter: blur(20px) saturate(180%);
+    glass: refraction(14px) rim(0.6);
+    background: rgba(255, 255, 255, 0.45);
+    border-radius: 22px;
+};
+// The clear kind, for over pictures. Over bright ones, dim with `background: rgba(0, 0, 0, 0.35)`.
+const CLEAR: Style = css! {
+    backdrop-filter: blur(2px);
+    glass: refraction(18px) rim(0.8);
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 22px;
+};
+```
+
+Glass does not look at what is behind it to choose its colours: a tint from tokens, `blur()` and `brightness()` keep text readable in the light and the dark theme.
+
+When the system asks for reduced transparency (read on macOS), when a theme does (`Theme::with_reduced_transparency`) or when a test does (`ui.tree().set_reduced_transparency(true)`), an element with `glass` becomes opaque: its background over `$paper`, with no filter, lens or highlight. An element with only a `backdrop-filter` stays as it is, since it may be the dimming behind a dialog. Say what it becomes in `@media (prefers-reduced-transparency: reduce)`, which also overrides the automatic surface of glass.
+
+Both `backdrop-filter` and `glass` can be animated: `transition: backdrop-filter 200ms`.
+
+A page without them is drawn as before. With them, each frame is drawn into a picture first, and is interrupted to blur what is behind. Panes that do not overlap share an interruption, so ten buttons side by side cost about as much as one bar. Panes over each other cost one each, about a quarter of a millisecond on a laptop. Panes that are filled together do not see each other past their edges, only when they overlap. Do not put glass on every row of a long list.
 
 ## Tokens
 
@@ -46,11 +94,11 @@ App::new(()).themes(token::light, token::dark).tokens(token::find).run::<Page>()
 
 ## UI kits
 
-`earkeep-apple`, `earkeep-material` and `earkeep-fluent` are sets of components: buttons, fields, switches, sliders, menus, dialogs and others. Each is styled by tokens alone, so an app makes a kit its own without touching a component:
+`earkeep-framework-apple`, `earkeep-framework-material` and `earkeep-framework-fluent` are sets of components: buttons, fields, switches, sliders, menus, dialogs and others. Each is styled by tokens alone, so an app makes a kit its own without touching a component:
 
 ```ignore
 tokens! {
-    pub brand: earkeep_material::token {
+    pub brand: earkeep_framework_material::token {
         accent: color = light_dark("#0f766e", "#5eead4"),
         on-accent: color = light_dark("#ffffff", "#042f2e"),
         radius: length = 6px,
@@ -64,6 +112,38 @@ The path starts with the name of a crate or with `crate::`.
 Colours for hovering, pressing and containers are derived from these and follow. `accent`, `on-accent`, `paper`, `ink`, `danger` and `radius` exist in all three, with the same meaning. Each kit's `token` module lists the rest. To change one place only, every component takes a `style`.
 
 Components have the same names and props in each kit, so changing kits is changing one `use`.
+
+### The look of the platform
+
+`earkeep-framework-native` has the same components and picks the kit while the app runs: Apple on macOS and iOS, Windows on Windows, Material elsewhere. An app lays its own tokens and accent on the kit's, whichever it is:
+
+```ignore
+use earkeep_framework_native::{Button, Kind};
+
+tokens! {
+    pub token: earkeep_framework_native::token {
+        accent: color = light_dark("#0f766e", "#5eead4"),
+        on-accent: color = light_dark("#ffffff", "#042f2e"),
+        row: length = 44px,
+    }
+}
+App::new(()).themes(token::light, token::dark).tokens(token::find).run::<Page>();
+```
+
+A token that the app does not set comes from the kit in force, so it differs between platforms. The platform only gives the default: `set_kit(Kit::Material)` changes it while the app runs, and `EARKEEP_KIT=apple`, `material` or `windows` does for a person who wants to try one. Every kit is compiled in, so all of them can be tested and seen on any computer.
+
+On macOS, sidebars and toolbars float as panes of glass. `floating()` gives a bar of your own that look on the Apple kit and adds nothing on the others.
+
+Kits put the buttons of a dialog in different orders. `dialog_actions([cancel, save])` takes them with the most wanted last and orders them for the kit.
+
+A gallery offers the three with the app's tokens:
+
+```ignore
+use earkeep_framework_gallery::{Kit, run_kits_with};
+
+static KITS: [Kit; 3] = earkeep_framework_native::kits!(token);
+run_kits_with(&KITS, earkeep_framework_native::kit().name(), earkeep_framework_native::set_kit_named);
+```
 
 ## Windows without a title bar
 

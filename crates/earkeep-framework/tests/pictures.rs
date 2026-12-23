@@ -199,3 +199,32 @@ fn the_corners_around_an_embedded_tree_cut_it() {
     let red = scene.prims.iter().rev().find(|p| p.clip.radii != [0.0; 4]);
     assert_eq!(red.map(|p| p.clip.radii), Some([11.0; 4]), "{}", scene.to_text());
 }
+
+page! { Bars,
+    <box style={css! { position: relative; width: 200px; height: 200px; background: #ffffff; }}>
+        <box style={css! {
+            position: absolute; left: 20px; top: 20px; width: 100px; height: 50px; border-left: 3px solid #0000ff;
+            transform: translate(0px, 0.2px);
+        }} />
+        <box style={css! {
+            position: absolute; left: 20px; top: 100px; width: 100px; height: 50px; border-top: 3px solid #0000ff;
+            transform: translate(0.2px, 0px);
+        }} />
+    </box>
+}
+
+#[test]
+fn a_side_without_a_border_shows_none_between_two_pixels() {
+    let ui = mount_plain::<Bars>(());
+    ui.resize(200.0, 200.0);
+    let image = ui.screenshot();
+    save("bars.png", &image);
+    let white = |x: std::ops::Range<u32>, y: std::ops::Range<u32>| {
+        for (x, y) in x.flat_map(|x| y.clone().map(move |y| (x, y))) {
+            assert_eq!(image.pixel(x, y), [255; 4], "{x}, {y}");
+        }
+    };
+    assert_eq!((at(&image, 21.0, 40.0), at(&image, 60.0, 101.0)), (BLUE, BLUE));
+    white(60..260, 30..150);
+    white(30..260, 210..310);
+}

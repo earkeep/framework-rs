@@ -121,6 +121,8 @@ fn a_click_reaches_the_view_model(ui: Ui) {
 /// What a screen reader finds. The text of the paint list would change with the fonts.
 #[test]
 fn outline() {
+    // The same on every computer: each platform has its own kit.
+    earkeep_framework_native::set_kit(earkeep_framework_native::Kit::Apple);
     let ui = mount_story(todos::app::whole_app().into());
     assert_text("outline", &ui.semantics().to_text());
 }

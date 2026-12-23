@@ -6,7 +6,7 @@ use earkeep_framework::{
 };
 
 use crate::{
-    list::{PartsStub, PartsViewModel, some_parts},
+    list::{PartsStub, PartsViewModel, part_of, some_parts},
     theme::token,
     tree::{Id, Kind, Part},
     treemap::layout,
@@ -71,8 +71,14 @@ impl View for Map {
             >
                 <box style={ROOM}>
                     <canvas style={FULL} draw={{
-                        let (all, pointed) = (self.all(&*vm), vm.pointed());
-                        Draw::new(move |p| paint(p, &all, pointed))
+                        let (all, pointed, selected, is_covered) = (self.all(&*vm), vm.pointed(), vm.selected(), vm.is_covered());
+                        let partly = vm.partly();
+                        Draw::new(move |p| paint(p, &all, pointed, &|part| {
+                            if is_covered || part.id.is_some_and(|id| selected.contains(&id)) {
+                                return 1.0;
+                            }
+                            part_of(&partly, part.id).map_or(0.0, |size| (size as f32 / part.size.max(1) as f32).min(1.0))
+                        }))
                     }} />
                     {repeat(named(&self.all(&*vm)), |t| t.part.id, |t| view! {
                         <box style={[LABEL, css! {
@@ -95,13 +101,26 @@ fn named(all: &[Tile]) -> Vec<Tile> {
     all.iter().filter(|t| t.rect.w > 44.0 && t.rect.h > HEAD).cloned().collect()
 }
 
-fn paint(p: &mut Painter, all: &[Tile], pointed: Option<Id>) {
+/// What is to be removed has another colour, whatever its size. `goes` tells how much of a part that is, from 0 to 1: with
+/// only some of it, the part has a frame, and its colour from below as high as its share.
+fn paint(p: &mut Painter, all: &[Tile], pointed: Option<Id>, goes: &dyn Fn(&Part) -> f32) {
+    let (going, frame) = (p.color(&token::full_track), p.color(&token::full));
     let (low, high) = (p.color(&token::tile_low), p.color(&token::tile_high));
     let (inside, rest, ring) = (p.color(&token::tile_in), p.color(&token::tile_rest), p.color(&token::ink));
     for Tile { part, rect } in all.iter().filter(|t| t.rect.w > 0.5 && t.rect.h > 0.5) {
         let round = 4f32.min(rect.w.min(rect.h) / 4.0);
         // The root of the share, or all but the largest would look the same.
-        p.rect(*rect, if part.kind == Kind::Rest { rest } else { low.mix(high, part.share.sqrt()) }, round);
+        let fill = match part.kind {
+            _ if goes(part) == 1.0 => going,
+            Kind::Rest => rest,
+            _ => low.mix(high, part.share.sqrt()),
+        };
+        p.rect(*rect, fill, round);
+        let goes = goes(part);
+        if goes > 0.0 && goes < 1.0 {
+            let height = (rect.h * goes).max(2.0 * round).min(rect.h);
+            p.rect(Rect::new(rect.x, rect.bottom() - height, rect.w, height), going, round);
+        }
         let room = Rect::new(rect.x + 4.0, rect.y + HEAD, rect.w - 8.0, rect.h - HEAD - 4.0);
         if room.w > 24.0 && room.h > 16.0 {
             for r in layout(&part.inside, room) {
@@ -111,14 +130,19 @@ fn paint(p: &mut Painter, all: &[Tile], pointed: Option<Id>) {
                 }
             }
         }
-        if pointed.is_some() && part.id == pointed {
+        let mut outline = |color| {
             p.draw(Shape::Quad {
                 rect: *rect,
                 radii: [round; 4],
                 fill: Fill::Solid(Color::TRANSPARENT),
                 border: [2.0; 4],
-                border_colors: [ring; 4],
+                border_colors: [color; 4],
             });
+        };
+        if pointed.is_some() && part.id == pointed {
+            outline(ring);
+        } else if goes > 0.0 && goes < 1.0 {
+            outline(frame);
         }
     }
 }
@@ -139,7 +163,7 @@ fn tip(part: &Part, at: Point, (w, h): (f32, f32)) -> Template {
 
 /// Around the map.
 const EDGE: f32 = 12.0;
-const MAP: Style = css! { position: relative; min-width: 0; min-height: 0; overflow: clip; };
+const MAP: Style = css! { position: relative; height: 100%; min-width: 0; min-height: 0; overflow: clip; };
 const ROOM: Style = css! { position: absolute; inset: 12px; pointer-events: none; };
 const FULL: Style = css! { position: absolute; inset: 0; };
 const LABEL: Style = css! {
@@ -147,29 +171,43 @@ const LABEL: Style = css! {
     overflow: hidden;
 };
 const NAME: Style = css! {
-    max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 100%; font-family: $sans; font-size: $text-small; font-weight: 600; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis;
 };
-const SIZE: Style = css! { font-size: 12px; white-space: nowrap; };
+const SIZE: Style = css! { font-family: $sans; font-size: $text-small; white-space: nowrap; };
 const TIP_BOX: Style = css! {
     position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; background: $card;
-    border: 1px solid $border; border-radius: 8px; box-shadow: 0 6px 20px $shadow;
+    border: 1px solid $border; border-radius: $radius; box-shadow: 0 6px 20px $shadow;
 };
 const TIP_HEAD: Style = css! { display: flex; align-items: baseline; gap: 10px; };
 const TIP_NAME: Style = css! {
-    flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    flex: 1; min-width: 0; font-family: $sans; font-size: $text-size; font-weight: 600; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
 };
-const TIP_SIZE: Style = css! { font-size: 13px; font-weight: 600; white-space: nowrap; };
-const TIP_ABOUT: Style = css! { font-size: 12px; color: $text-2; };
+const TIP_SIZE: Style = css! { font-family: $sans; font-size: $text-size; font-weight: 600; white-space: nowrap; };
+const TIP_ABOUT: Style = css! { font-family: $sans; font-size: $text-small; color: $text-2; };
 
-stories! { title: "Components/Map" }
+stories! { title: "Components/All", rows: { "Map": [of_a_home, some_of_it_goes, small, of_nothing] } }
 
 fn story(parts: Vec<Part>) -> Story<Map> {
     let pointed = parts.get(1).and_then(|p| p.id);
-    Story::of(PartsStub { parts: parts.into(), pointed: pointed.into(), ..Default::default() })
+    let selected: Vec<_> = parts.get(2).and_then(|p| p.id).into_iter().collect();
+    Story::of(PartsStub {
+        parts: parts.into(),
+        pointed: pointed.into(),
+        selected: selected.into(),
+        ..Default::default()
+    })
 }
 #[story]
 fn of_a_home() -> Story<Map> {
     story(some_parts()).size(620.0, 400.0)
+}
+#[story]
+fn some_of_it_goes() -> Story<Map> {
+    let parts = some_parts();
+    let partly: Vec<_> = parts[..2].iter().filter_map(|p| p.id).zip([24_000_000_000, 4_000_000_000]).collect();
+    Story::of(PartsStub { parts: parts.into(), partly: partly.into(), ..Default::default() }).size(620.0, 400.0)
 }
 #[story]
 fn small() -> Story<Map> {

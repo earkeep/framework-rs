@@ -1,0 +1,21 @@
+[package]
+name = "earkeep-framework-text"
+description = "Paragraphs, the text editor and glyph rasterising"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+earkeep-framework-style.workspace = true
+earkeep-framework-scene.workspace = true
+parley.workspace = true
+swash.workspace = true
+
+[lints]
+workspace = true

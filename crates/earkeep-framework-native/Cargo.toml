@@ -1,0 +1,25 @@
+[package]
+name = "earkeep-framework-native"
+description = "Components for earkeep-framework that look like the platform they run on"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+earkeep-framework.workspace = true
+earkeep-framework-kit.workspace = true
+earkeep-framework-apple.workspace = true
+earkeep-framework-material.workspace = true
+earkeep-framework-fluent.workspace = true
+
+[dev-dependencies]
+earkeep-framework-gallery.workspace = true
+
+[lints]
+workspace = true

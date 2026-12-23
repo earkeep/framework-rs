@@ -1,7 +1,8 @@
 use earkeep_framework::prelude::*;
+use earkeep_framework_native::{Checkbox, IconButton, Row};
 
 use crate::{
-    icons::{PENCIL, TRASH},
+    icons::{pencil, trash},
     model::{Todo, TodoModel},
     theme::token,
 };
@@ -66,53 +67,51 @@ impl View for TodoItem {
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
         view! {
             <box
-                style={ROW}
-                role="listitem"
-                label={vm.title()}
+                style={ITEM}
                 on:pointerenter={|_| self.hovered.set(true)}
                 on:pointerleave={|_| self.hovered.set(false)}
                 on:dblclick={vm.edit}
             >
-                <checkbox label="Done" checked={vm.done()} on:change={vm.toggle} />
-                <text style={[TITLE, if vm.done() { DONE } else { Style::NONE }]}>{vm.title()}</text>
-                {vm.has_notes().then(|| view! { <text style={NOTES}>"has notes"</text> })}
-                <box style={[ACTIONS, if self.hovered.get() { SHOWN } else { Style::NONE }]}>
-                    <button style={ACTION} label="Edit" on:click={vm.edit}><icon path={PENCIL} stroke={2.0} /></button>
-                    <button style={[ACTION, DANGER]} label="Delete" on:click={vm.delete}>
-                        <icon path={TRASH} stroke={2.0} />
-                    </button>
-                </box>
+                <Row
+                    title={vm.title()} detail={if vm.has_notes() { "has notes" } else { "" }}
+                    title_style={if vm.done() { TITLE.then(&DONE) } else { TITLE }} leading={tick(&vm)}
+                >
+                    <box style={[ACTIONS, if self.hovered.get() { SHOWN } else { Style::NONE }]}>
+                        <IconButton icon={pencil()} label="Edit" on:click={vm.edit} />
+                        <IconButton icon={trash()} label="Delete" on:click={vm.delete} />
+                    </box>
+                </Row>
             </box>
         }
     }
 }
 
-const ROW: Style = css! {
-    display: flex; align-items: center; gap: 12px; min-height: $row; padding: 0 8px 0 14px; flex-shrink: 0;
-    border-radius: $radius; background: $card; border: 1px solid $border;
-    transition: border-color 120ms, opacity 160ms ease-out, transform 160ms ease-out;
-    &:hover { border-color: $text-3; }
+fn tick(vm: &Rc<dyn TodoItemViewModel>) -> Children {
+    let vm = vm.clone();
+    Children::new(move || {
+        let vm = vm.clone();
+        view! {
+            <Checkbox
+                label="Done" bare bind={Value::new(vm.done())} on:change={|_: bool| vm.toggle()}
+            />
+        }
+    })
+}
+
+const ITEM: Style = css! {
+    display: flex; flex-direction: column; flex-shrink: 0; min-height: $row;
+    transition: opacity 160ms ease-out, transform 160ms ease-out;
     @starting { opacity: 0; transform: translateY(-6px); }
 };
-const TITLE: Style = css! {
-    flex: 1; min-width: 0; font-size: 15px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-};
+const TITLE: Style = css! { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; };
 const DONE: Style = css! { color: $text-2; text-decoration: line-through; };
-const NOTES: Style = css! { color: $text-2; font-size: 12px; };
 /// Faded and not hidden, so that Tab and a screen reader find the buttons without a mouse.
 const ACTIONS: Style = css! { display: flex; gap: 2px; opacity: 0.35; transition: opacity 120ms; };
 const SHOWN: Style = css! { opacity: 1; };
-const ACTION: Style = css! {
-    width: 30px; height: 30px; border-radius: 7px; color: $text-2;
-    &:hover { background: $soft; color: $ink; }
-};
-const DANGER: Style = css! { &:hover { color: $danger; } };
-
-stories! { title: "Components/Todo" }
+stories! { title: "Components/All", rows: { "A todo": [open, open_plain, done, long_title] } }
 
 fn story(stub: TodoItemStub) -> Story<TodoItem> {
-    Story::of(stub).props(TodoItemProps { todo: Todo::titled(1, "", false) }).size(420.0, 60.0)
+    Story::of(stub).props(TodoItemProps { todo: Todo::titled(1, "", false) }).size(420.0, 76.0)
 }
 #[story]
 fn open() -> Story<TodoItem> {

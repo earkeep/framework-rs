@@ -1,4 +1,5 @@
 use earkeep_framework::prelude::*;
+use earkeep_framework_native::{Banner, Button, Kind, Rows, Spinner, TextField, Tone};
 
 use crate::{
     item::{TodoItem, TodoItemStub, TodoItemViewModel},
@@ -83,22 +84,26 @@ impl View for TodoList {
                 <box style={HEAD}>
                     <text style={TITLE} role="heading">{vm.title()}</text>
                     {vm.has_done().then(|| view! {
-                        <button style={QUIET} on:click={vm.clear_done}>"Clear done"</button>
+                        <Button kind={Kind::Plain} on:click={vm.clear_done}>"Clear done"</Button>
                     })}
                 </box>
                 <form style={FORM} on:submit={vm.add}>
-                    <input
-                        style={FIELD} label="New todo" placeholder="What is there to do?"
-                        bind={vm.draft()} autofocus shortcut="cmd+n"
+                    <TextField
+                        label="New todo" bare placeholder="What is there to do?" style={FIELD}
+                        bind={vm.draft().clone()} autofocus shortcut="cmd+n"
                     />
-                    <button style={ADD} disabled={vm.draft().get().trim().is_empty()}>"Add"</button>
+                    <Button kind={Kind::Primary} disabled={vm.draft().get().trim().is_empty()} on:click={vm.add}>"Add"</Button>
                 </form>
                 {match vm.loaded() {
-                    Op::Idle | Op::Running => view! { <text style={EMPTY}>"Loading…"</text> },
-                    Op::Failed(error) => view! { <text style={ERROR} role="alert">{error}</text> },
+                    Op::Idle | Op::Running => view! {
+                        <box style={WAIT}><Spinner /><text style={EMPTY}>"Loading…"</text></box>
+                    },
+                    Op::Failed(error) => view! { <Banner title={error} tone={Tone::Danger} /> },
                     Op::Done(()) => view! {
-                        <box style={ROWS} role="list" label="Todos">
-                            {repeat(vm.items(), |t| t.id, |t| view! { <TodoItem todo={t} /> })}
+                        <box style={ROWS}>
+                            <Rows label="Todos">
+                                {repeat(vm.items(), |t| t.id, |t| view! { <TodoItem todo={t} /> })}
+                            </Rows>
                             {vm.items().is_empty().then(|| view! { <text style={EMPTY}>"Nothing here."</text> })}
                         </box>
                         <text style={FOOT} role="status">
@@ -106,7 +111,7 @@ impl View for TodoList {
                         </text>
                     },
                 }}
-                {vm.save_error().map(|error| view! { <text style={ERROR} role="alert">{error}</text> })}
+                {vm.save_error().map(|error| view! { <Banner title={error} tone={Tone::Danger} /> })}
             </box>
         }
     }
@@ -120,30 +125,21 @@ const HEAD: Style = css! {
     // Beside the buttons of the window; when it is narrow, they are above.
     @media (min-width: 561px) { padding-right: env(titlebar-inset-right); }
 };
-const TITLE: Style = css! { font-size: 24px; font-weight: 700; letter-spacing: -0.2px; };
-const FORM: Style = css! { display: flex; gap: 8px; };
-const FIELD: Style = css! { flex: 1; min-width: 0; padding: 10px 14px; font-size: 15px; };
-const ADD: Style = css! {
-    padding: 0 18px; border-radius: $radius; background: $accent; color: $on-accent;
-    transition: background 120ms ease-out, opacity 120ms;
-    &:hover { background: $accent-strong; }
-    &:disabled { opacity: 0.45; background: $accent; }
-};
-const QUIET: Style = css! {
-    padding: 6px 10px; border-radius: $radius; color: $text-2; font-weight: 400;
-    &:hover { background: $soft; color: $ink; }
-};
+const TITLE: Style = css! { font-family: $sans; font-size: 24px; font-weight: 700; letter-spacing: -0.2px; };
+const FORM: Style = css! { display: flex; align-items: center; gap: 8px; };
+const FIELD: Style = css! { flex: 1; min-width: 0; };
 const ROWS: Style = css! {
-    display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto;
     // Room for the focus ring, which the list would cut off.
     margin: -4px; padding: 4px;
 };
-const EMPTY: Style = css! { flex: 1; padding: 40px 0; color: $text-2; text-align: center; };
-const ERROR: Style = css! { padding: 10px 14px; border: 1px solid $danger; border-radius: $radius; color: $danger; };
-const FOOT: Style = css! { color: $text-2; font-size: 13px; };
+const WAIT: Style = css! { display: flex; flex-direction: column; align-items: center; flex: 1; padding-top: 40px; };
+const EMPTY: Style =
+    css! { padding: 40px 0; font-family: $sans; font-size: $text-size; color: $text-2; text-align: center; };
+const FOOT: Style = css! { font-family: $sans; font-size: $text-size; color: $text-2; };
 
 stories! {
-    title: "Components/Todo list",
+    title: "Components/All",
     rows: {
         "With todos": [with_items, many],
         "Nothing to show": [nothing, loading, cannot_be_read],

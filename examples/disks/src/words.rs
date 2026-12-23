@@ -30,6 +30,10 @@ pub fn files(n: u64) -> String {
     if n == 1 { "1 file".into() } else { format!("{} files", count(n)) }
 }
 
+pub fn things(n: usize) -> String {
+    if n == 1 { "1 thing".into() } else { format!("{n} things") }
+}
+
 pub fn share(part: f32) -> String {
     match part * 100.0 {
         0.0 => "0%".into(),

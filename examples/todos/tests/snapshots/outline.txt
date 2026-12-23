@@ -1,10 +1,10 @@
 window
+  heading "Todos"
   navigation "Lists"
-    heading "Todos"
-    button "All, 3"
+    button "All, 3" (checked)
     button "Open, 2"
     button "Done, 1"
-    button "Use dark colours"
+  button "Use dark colours"
   main "Everything"
     heading "Everything"
     button "Clear done"

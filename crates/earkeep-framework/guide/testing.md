@@ -35,7 +35,7 @@ A second binary shows them:
 
 ```ignore
 fn main() {
-    earkeep_gallery::run(token::light, token::dark, token::find);
+    earkeep_framework_gallery::run(token::light, token::dark, token::find);
 }
 ```
 
@@ -71,4 +71,4 @@ assert!(ui.has_text("2 so far"));
 
 ## An agent in the real window
 
-`earkeep-mcp` is an MCP server that starts a debug build, reads its page as an outline, clicks, types and takes pictures. The app needs nothing for it. See its [README](https://github.com/earkeep/framework-rs/tree/main/crates/earkeep-mcp).
+`earkeep-framework-mcp` is an MCP server that starts a debug build, reads its page as an outline, clicks, types and takes pictures. The app needs nothing for it. See its [README](https://github.com/earkeep/framework-rs/tree/main/crates/earkeep-framework-mcp).

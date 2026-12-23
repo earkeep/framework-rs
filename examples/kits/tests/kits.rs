@@ -5,6 +5,7 @@ use earkeep_framework::{
     style::{Color, Theme, token},
     testing::{check_stories, mount_plain},
 };
+use earkeep_framework_apple::{Button, Tooltip};
 use kits::{
     apple, fluent, material,
     settings::{BRANDS, Settings},
@@ -36,15 +37,15 @@ macro_rules! each_kit {
 
 #[test]
 fn apple_stories_are_sound() {
-    check_stories("Apple", earkeep_apple::token::light(), earkeep_apple::token::dark());
+    check_stories("Apple", earkeep_framework_apple::token::light(), earkeep_framework_apple::token::dark());
 }
 #[test]
 fn material_stories_are_sound() {
-    check_stories("Material", earkeep_material::token::light(), earkeep_material::token::dark());
+    check_stories("Material", earkeep_framework_material::token::light(), earkeep_framework_material::token::dark());
 }
 #[test]
 fn windows_stories_are_sound() {
-    check_stories("Windows", earkeep_fluent::token::light(), earkeep_fluent::token::dark());
+    check_stories("Windows", earkeep_framework_fluent::token::light(), earkeep_framework_fluent::token::dark());
 }
 
 #[test]
@@ -223,7 +224,11 @@ fn every_colour_comes_from_a_token() {
             place.set(i);
             ui.set_theme(grey(settings.theme()));
             ui.advance(Duration::from_millis(500));
-            let other: Vec<_> = colors(&ui).into_iter().filter(|c| !is_grey(c)).collect();
+            // Material's roles are tones of the hue of `accent`, so a grey one makes other greys.
+            let tones = [4, 6, 10, 12, 17, 20, 22, 24, 30, 40, 50, 60, 80, 87, 90, 92, 94, 95, 96, 98, 100]
+                .map(|tone| format!("{:?}", earkeep_framework::style::hct::color(0.0, 0.0, f64::from(tone))));
+            let is_tone = |c: &str| name == "material" && tones.iter().any(|tone| tone[..7] == c[..7]);
+            let other: Vec<_> = colors(&ui).into_iter().filter(|c| !is_grey(c) && !is_tone(c)).collect();
             assert!(other.is_empty(), "{name}, section {i}: {other:?} are not from tokens");
         }
     });
@@ -282,4 +287,31 @@ fn the_page_leaves_room_for_the_buttons_of_the_window() {
     let (dark, minimize) = (ui.by_role(Role::Switch, "Dark"), ui.by_role(Role::Button, "Minimize"));
     assert!(dark.semantics().bounds.right() <= minimize.semantics().bounds.x);
     shot(&ui, "windows-window");
+}
+
+#[derive(Default)]
+struct AtTheEdges;
+#[component]
+impl View for AtTheEdges {
+    fn render(self: Rc<Self>) -> Template {
+        view! {
+            <box style={css! { display: flex; justify-content: space-between; width: 100%; }}>
+                <Tooltip text="Something longer than the button that it is about"><Button>"A"</Button></Tooltip>
+                <Tooltip text="Something as long about the other one of the two"><Button>"B"</Button></Tooltip>
+            </box>
+        }
+    }
+}
+
+#[test]
+fn a_tooltip_stays_in_the_window() {
+    let ui = mount_plain::<AtTheEdges>(());
+    ui.set_theme(earkeep_framework_apple::token::light());
+    ui.resize(500.0, 200.0);
+    for button in ["A", "B"] {
+        ui.by_role(Role::Button, button).hover();
+        ui.advance(Duration::from_millis(1200));
+        let tip = ui.all_by_role(Role::Tooltip)[0].semantics().bounds;
+        assert!(tip.x >= 0.0 && tip.right() <= 500.0, "{button}: {tip:?}");
+    }
 }

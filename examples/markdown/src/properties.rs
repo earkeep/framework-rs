@@ -1,6 +1,7 @@
 //! The properties at the top of the file.
 
 use earkeep_framework::prelude::*;
+use earkeep_framework_native::{Card, Checkbox, TextField};
 
 use crate::{editor::Mode, md::frontmatter::Field, model::DocModel, theme::token};
 
@@ -45,11 +46,13 @@ impl View for Properties {
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
         view! {
             {(!vm.fields().is_empty()).then(|| view! {
-                <box style={GRID} role="group" label="Properties">
-                    {repeat(vm.fields(), |(key, _)| key.clone(), |(key, field)| view! {
-                        <text style={KEY}>{key.clone()}</text>
-                        {value(&key, &field, &vm)}
-                    })}
+                <box style={GROUP} role="group" label="Properties">
+                    <Card style={GRID}>
+                        {repeat(vm.fields(), |(key, _)| key.clone(), |(key, field)| view! {
+                            <text style={KEY}>{key.clone()}</text>
+                            {value(&key, &field, &vm)}
+                        })}
+                    </Card>
                 </box>
             })}
         }
@@ -60,13 +63,15 @@ fn value(key: &str, field: &Field, vm: &Rc<dyn PropertiesViewModel>) -> Template
     let (key, vm) = (key.to_owned(), vm.clone());
     match field.clone() {
         Field::Bool(on) => view! {
-            <checkbox
-                label={key.clone()} checked={on} disabled={!vm.can_change()}
-                on:change={|e| vm.set(key.clone(), e.checked().to_string())}
+            <Checkbox
+                label={key.clone()} bare disabled={!vm.can_change()} bind={Value::new(on)}
+                on:change={|on: bool| vm.set(key.clone(), on.to_string())}
             />
         },
         Field::Text(text) | Field::Number(text) | Field::List(text) if vm.can_change() => view! {
-            <input label={key.clone()} style={FIELD} value={text.clone()} on:change={|e| vm.set(key.clone(), e.value())} />
+            <TextField
+                label={key.clone()} bare bind={Value::new(text.clone())} on:change={|to: String| vm.set(key.clone(), to)}
+            />
         },
         Field::Text(text) | Field::Number(text) | Field::List(text) | Field::Other(text) => {
             view! { <text style={VALUE}>{text}</text> }
@@ -74,15 +79,14 @@ fn value(key: &str, field: &Field, vm: &Rc<dyn PropertiesViewModel>) -> Template
     }
 }
 
+const GROUP: Style = css! { display: flex; flex-direction: column; margin-bottom: 18px; };
 const GRID: Style = css! {
-    display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 4px 18px;
-    margin-bottom: 18px; padding: 10px 14px; border: 1px solid $border; border-radius: 10px; font-size: 13px;
+    display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 4px 18px; padding: 10px 14px;
 };
-const KEY: Style = css! { color: $text-2; };
-const VALUE: Style = css! { padding: 5px 0; };
-const FIELD: Style = css! { padding: 4px 8px; margin-left: -9px; };
+const KEY: Style = css! { font-family: $sans; font-size: $text-size; color: $text-2; };
+const VALUE: Style = css! { padding: 5px 0; font-family: $sans; font-size: $text-size; };
 
-stories! { title: "Components/Properties" }
+stories! { title: "Components/All", rows: { "Properties": [shown, editable] } }
 
 fn story(can_change: bool) -> Story<Properties> {
     let fields = vec![

@@ -1,7 +1,8 @@
 use earkeep_framework::prelude::*;
+use earkeep_framework_native::{Button, Kind, Navigation, Place, floating};
 
 use crate::{
-    icons::{MOON, SUN},
+    icons::{circle, circle_check, list, moon, sun},
     model::{Appearance, Filter, TodoModel},
     theme::token,
 };
@@ -59,67 +60,66 @@ impl View for Sidebar {
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
         view! {
-            <box style={SIDE} role="navigation" label="Lists">
-                <text style={BRAND} role="heading">"Todos"</text>
-                <box style={FILTERS}>
-                    {repeat(vm.filters(), |f| f.filter, |f| view! {
-                        <button
-                            label={format!("{}, {}", f.filter.title(), f.count)}
-                            style={[FILTER, if f.chosen { CHOSEN } else { Style::NONE }]}
-                            on:click={|_| vm.choose(f.filter)}
-                        >
-                            <text>{f.filter.title()}</text>
-                            <text style={COUNT}>{f.count}</text>
-                        </button>
-                    })}
+            // The window is also moved by the room around a sidebar that floats.
+            <box style={AROUND}>
+                <box style={SIDE.then(&floating())}>
+                    <text style={BRAND} role="heading">"Todos"</text>
+                    <Navigation
+                        label="Lists" style={PLACES} places={places(&vm.filters())}
+                        bind={Value::new(vm.filters().iter().position(|f| f.chosen).unwrap_or(0))}
+                        on:change={|i: usize| vm.choose(Filter::EACH[i])}
+                    />
+                    <Button
+                        kind={Kind::Plain} style={THEME} icon={if vm.dark() { sun() } else { moon() }}
+                        label={if vm.dark() { "Use light colours" } else { "Use dark colours" }}
+                        on:click={vm.toggle_theme}
+                    >
+                        {if vm.dark() { "Light" } else { "Dark" }}
+                    </Button>
                 </box>
-                <button
-                    style={THEME}
-                    label={if vm.dark() { "Use light colours" } else { "Use dark colours" }}
-                    on:click={vm.toggle_theme}
-                >
-                    <icon path={if vm.dark() { SUN } else { MOON }} stroke={2.0} />
-                    <text>{if vm.dark() { "Light" } else { "Dark" }}</text>
-                </button>
             </box>
         }
     }
 }
 
+fn places(filters: &[FilterRow]) -> Vec<Place> {
+    let icon = |filter| match filter {
+        Filter::All => list(),
+        Filter::Open => circle(),
+        Filter::Done => circle_check(),
+    };
+    filters.iter().map(|f| Place::new(f.filter.title(), icon(f.filter)).count(f.count)).collect()
+}
+
+const AROUND: Style = css! { display: flex; flex-direction: column; min-height: 0; app-region: drag; };
 const SIDE: Style = css! {
-    display: flex; flex-direction: column; gap: 14px; padding: 18px 12px; app-region: drag;
-    padding-top: max(18px, env(titlebar-height));
+    display: flex; flex-direction: column; flex: 1; gap: 8px; min-height: 0; app-region: drag;
+    padding: 18px 0 12px; padding-top: max(18px, env(titlebar-height));
     background: $soft; border-right: 1px solid $border;
     @media (max-width: 560px) {
-        flex-direction: row; align-items: center; padding: 8px 12px; min-height: env(titlebar-height);
+        flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 6px 12px;
+        min-height: env(titlebar-height);
         padding-left: max(12px, env(titlebar-inset-left)); padding-right: max(12px, env(titlebar-inset-right));
         border-right: none; border-bottom: 1px solid $border;
     }
 };
 const BRAND: Style = css! {
-    padding: 0 10px; font-size: 18px; font-weight: 700;
+    padding: 0 18px; font-family: $sans; font-size: $title-size; font-weight: 700;
     @media (max-width: 560px) { display: none; }
 };
-const FILTERS: Style = css! {
-    display: flex; flex-direction: column; gap: 2px; flex: 1;
-    @media (max-width: 560px) { flex-direction: row; }
+/// The kit's sidebar, rail or pane, on the surface of this box.
+const PLACES: Style = css! {
+    flex: 1; min-height: 0; background: transparent; border-right: 0px solid $border;
+    // A kit's navigation may float by itself. Here it is all of the sidebar that does.
+    margin: 0; box-shadow: none; backdrop-filter: none; glass: none;
+    @media (max-width: 560px) { flex: none; flex-direction: row; width: auto; padding: 0; }
 };
-const FILTER: Style = css! {
-    justify-content: space-between; padding: 8px 10px; border-radius: $radius; font-weight: 400;
-    transition: background 120ms ease-out;
-    &:hover { background: $border; }
-};
-const CHOSEN: Style = css! {
-    background: $accent-soft; color: $accent; font-weight: 600;
-    &:hover { background: $accent-soft; }
-};
-const COUNT: Style = css! { color: $text-2; font-size: 12px; };
 const THEME: Style = css! {
-    justify-content: flex-start; padding: 8px 10px; border-radius: $radius; color: $text-2; font-weight: 400;
-    &:hover { background: $border; }
+    align-self: flex-start; margin: 0 8px;
+    @media (max-width: 560px) { margin: 0; margin-left: auto; }
 };
 
-stories! { title: "Components/Sidebar" }
+stories! { title: "Components/All", rows: { "Sidebar": [some_done] } }
 
 #[story]
 fn some_done() -> Story<Sidebar> {

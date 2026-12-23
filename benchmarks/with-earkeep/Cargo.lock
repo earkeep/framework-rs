@@ -726,156 +726,156 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
-name = "earkeep-container"
+name = "earkeep-framework-container"
 version = "0.1.0"
 dependencies = [
- "earkeep-lifecycle",
- "earkeep-reactive",
+ "earkeep-framework-lifecycle",
+ "earkeep-framework-reactive",
 ]
 
 [[package]]
 name = "earkeep-framework"
 version = "0.1.0"
 dependencies = [
- "earkeep-container",
- "earkeep-lifecycle",
- "earkeep-macros",
- "earkeep-reactive",
- "earkeep-render",
- "earkeep-scene",
- "earkeep-shell",
- "earkeep-stories",
- "earkeep-style",
- "earkeep-testing",
- "earkeep-text",
- "earkeep-tree",
- "earkeep-view",
+ "earkeep-framework-container",
+ "earkeep-framework-lifecycle",
+ "earkeep-framework-macros",
+ "earkeep-framework-reactive",
+ "earkeep-framework-render",
+ "earkeep-framework-scene",
+ "earkeep-framework-shell",
+ "earkeep-framework-stories",
+ "earkeep-framework-style",
+ "earkeep-framework-testing",
+ "earkeep-framework-text",
+ "earkeep-framework-tree",
+ "earkeep-framework-view",
 ]
 
 [[package]]
-name = "earkeep-lifecycle"
+name = "earkeep-framework-lifecycle"
 version = "0.1.0"
 dependencies = [
- "earkeep-reactive",
+ "earkeep-framework-reactive",
 ]
 
 [[package]]
-name = "earkeep-macros"
+name = "earkeep-framework-macros"
 version = "0.1.0"
 dependencies = [
- "earkeep-style",
- "earkeep-tree",
+ "earkeep-framework-style",
+ "earkeep-framework-tree",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
 ]
 
 [[package]]
-name = "earkeep-reactive"
+name = "earkeep-framework-reactive"
 version = "0.1.0"
 
 [[package]]
-name = "earkeep-render"
+name = "earkeep-framework-render"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
- "earkeep-scene",
- "earkeep-style",
- "earkeep-text",
+ "earkeep-framework-scene",
+ "earkeep-framework-style",
+ "earkeep-framework-text",
  "pollster",
  "resvg",
  "wgpu",
 ]
 
 [[package]]
-name = "earkeep-scene"
+name = "earkeep-framework-scene"
 version = "0.1.0"
 dependencies = [
- "earkeep-style",
+ "earkeep-framework-style",
  "png",
  "usvg",
 ]
 
 [[package]]
-name = "earkeep-shell"
+name = "earkeep-framework-shell"
 version = "0.1.0"
 dependencies = [
  "accesskit",
  "accesskit_winit",
  "arboard",
- "earkeep-container",
- "earkeep-lifecycle",
- "earkeep-reactive",
- "earkeep-render",
- "earkeep-scene",
- "earkeep-style",
- "earkeep-tree",
- "earkeep-view",
+ "earkeep-framework-container",
+ "earkeep-framework-lifecycle",
+ "earkeep-framework-reactive",
+ "earkeep-framework-render",
+ "earkeep-framework-scene",
+ "earkeep-framework-style",
+ "earkeep-framework-tree",
+ "earkeep-framework-view",
  "slotmap",
  "winit",
 ]
 
 [[package]]
-name = "earkeep-stories"
+name = "earkeep-framework-stories"
 version = "0.1.0"
 dependencies = [
- "earkeep-container",
- "earkeep-reactive",
- "earkeep-view",
+ "earkeep-framework-container",
+ "earkeep-framework-reactive",
+ "earkeep-framework-view",
  "inventory",
 ]
 
 [[package]]
-name = "earkeep-style"
+name = "earkeep-framework-style"
 version = "0.1.0"
 
 [[package]]
-name = "earkeep-testing"
+name = "earkeep-framework-testing"
 version = "0.1.0"
 dependencies = [
- "earkeep-container",
- "earkeep-lifecycle",
- "earkeep-reactive",
- "earkeep-render",
- "earkeep-scene",
- "earkeep-stories",
- "earkeep-style",
- "earkeep-tree",
- "earkeep-view",
+ "earkeep-framework-container",
+ "earkeep-framework-lifecycle",
+ "earkeep-framework-reactive",
+ "earkeep-framework-render",
+ "earkeep-framework-scene",
+ "earkeep-framework-stories",
+ "earkeep-framework-style",
+ "earkeep-framework-tree",
+ "earkeep-framework-view",
 ]
 
 [[package]]
-name = "earkeep-text"
+name = "earkeep-framework-text"
 version = "0.1.0"
 dependencies = [
- "earkeep-scene",
- "earkeep-style",
+ "earkeep-framework-scene",
+ "earkeep-framework-style",
  "parley",
  "swash",
 ]
 
 [[package]]
-name = "earkeep-tree"
+name = "earkeep-framework-tree"
 version = "0.1.0"
 dependencies = [
- "earkeep-lifecycle",
- "earkeep-scene",
- "earkeep-style",
- "earkeep-text",
+ "earkeep-framework-lifecycle",
+ "earkeep-framework-scene",
+ "earkeep-framework-style",
+ "earkeep-framework-text",
  "slotmap",
  "taffy",
 ]
 
 [[package]]
-name = "earkeep-view"
+name = "earkeep-framework-view"
 version = "0.1.0"
 dependencies = [
- "earkeep-container",
- "earkeep-lifecycle",
- "earkeep-reactive",
- "earkeep-scene",
- "earkeep-style",
- "earkeep-tree",
+ "earkeep-framework-container",
+ "earkeep-framework-lifecycle",
+ "earkeep-framework-reactive",
+ "earkeep-framework-scene",
+ "earkeep-framework-style",
+ "earkeep-framework-tree",
 ]
 
 [[package]]

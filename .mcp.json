@@ -2,7 +2,7 @@
   "mcpServers": {
     "earkeep-app": {
       "command": "cargo",
-      "args": ["run", "--quiet", "--package", "earkeep-mcp"]
+      "args": ["run", "--quiet", "--package", "earkeep-framework-mcp"]
     }
   }
 }

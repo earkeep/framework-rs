@@ -1,9 +1,7 @@
 use earkeep_framework::prelude::*;
+use earkeep_framework_native::{Button, Dialog, Kind, TextField, dialog_actions};
 
-use crate::{
-    model::{Todo, TodoModel},
-    theme::token,
-};
+use crate::model::{Todo, TodoModel};
 
 #[derive(Props)]
 pub struct EditProps {
@@ -66,46 +64,35 @@ impl View for EditDialog {
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
         view! {
-            <layer modal label="Edit todo" style={BACKDROP} on:dismiss={vm.cancel}>
-                <form style={DIALOG} on:submit={vm.save}>
-                    <text role="heading" style={TITLE}>"Edit todo"</text>
-                    <text style={NAME}>"Title"</text>
-                    <input label="Title" bind={vm.title()} autofocus />
-                    <text style={NAME}>"Notes"</text>
-                    <textarea label="Notes" style={AREA} bind={vm.notes()} />
-                    <box style={BUTTONS}>
-                        <button style={CANCEL} on:click={vm.cancel}>"Cancel"</button>
-                        <button style={SAVE} disabled={!vm.can_save()}>"Save"</button>
-                    </box>
+            <Dialog
+                title="Edit todo" style={PANEL} open={Value::new(true)} on:dismiss={vm.cancel} actions={buttons(&vm)}
+            >
+                <form style={FIELDS} on:submit={vm.save}>
+                    <TextField label="Title" bind={vm.title().clone()} autofocus />
+                    <TextField label="Notes" bind={vm.notes().clone()} multiline />
                 </form>
-            </layer>
+            </Dialog>
         }
     }
 }
 
-const BACKDROP: Style = css! {
-    display: flex; align-items: center; justify-content: center; padding: 20px; background: $backdrop;
-    transition: opacity 140ms ease-out;
-    @starting { opacity: 0; }
-};
-const DIALOG: Style = css! {
-    display: flex; flex-direction: column; gap: 6px; width: 380px; max-width: 100%; padding: 20px;
-    background: $paper; border: 1px solid $border; border-radius: 14px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
-    transition: transform 180ms ease-out;
-    @starting { transform: translateY(10px) scale(0.98); }
-};
-const TITLE: Style = css! { font-size: 17px; font-weight: 700; };
-const NAME: Style = css! { margin-top: 8px; color: $text-2; font-size: 12px; };
-const AREA: Style = css! { height: 96px; };
-const BUTTONS: Style = css! { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; };
-const CANCEL: Style = css! { padding: 8px 14px; border-radius: $radius; &:hover { background: $soft; } };
-const SAVE: Style = css! {
-    padding: 8px 18px; border-radius: $radius; background: $accent; color: $on-accent;
-    &:hover { background: $accent-strong; }
-    &:disabled { opacity: 0.45; }
-};
+fn buttons(vm: &Rc<dyn EditViewModel>) -> Children {
+    let vm = vm.clone();
+    Children::new(move || {
+        let (cancel, save, can) = (vm.clone(), vm.clone(), vm.clone());
+        dialog_actions([
+            view! { <Button on:click={|_| cancel.cancel()}>"Cancel"</Button> },
+            view! {
+                <Button kind={Kind::Primary} disabled={!can.can_save()} on:click={|_| save.save()}>"Save"</Button>
+            },
+        ])
+    })
+}
 
-stories! { title: "Components/Edit dialog" }
+const PANEL: Style = css! { width: 380px; };
+const FIELDS: Style = css! { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; };
+
+stories! { title: "Components/All", rows: { "Edit dialog": [filled] } }
 
 #[story]
 fn filled() -> Story<EditDialog> {

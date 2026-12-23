@@ -55,7 +55,7 @@ The website is [framework.earkeep.com/rust](https://framework.earkeep.com/rust/)
 cargo run -p kits                  # the three UI kits, with brand colours to try
 cargo run -p kits --bin kits-gallery  # every component; switch kits with k
 cargo run -p todos                 # a small app: start reading at examples/todos/src/app.rs
-cargo run -p todos --bin gallery   # its stories
+cargo run -p todos --bin todos-gallery   # its stories
 cargo run -p markdown              # a markdown editor with suggestions
 cargo run --release -p disks       # what fills this computer's disk
 ```
@@ -69,23 +69,23 @@ The guide is part of the crate's documentation (`cargo doc --open -p earkeep-fra
 
 ## For agents
 
-[`earkeep-mcp`](crates/earkeep-mcp) lets a coding agent start a debug build, read the page, click, type and take screenshots, over MCP. Nothing has to be added to the app.
+[`earkeep-framework-mcp`](crates/earkeep-framework-mcp) lets a coding agent start a debug build, read the page, click, type and take screenshots, over MCP. Nothing has to be added to the app.
 
 ## UI kits
 
 | Crate | Follows | Of its own |
 | --- | --- | --- |
-| `earkeep-apple` | The desktop of macOS | Stepper, SearchField |
-| `earkeep-material` | Material Design 3 | Fab, Chip |
-| `earkeep-fluent` | Windows 11 | Expander |
+| `earkeep-framework-apple` | macOS 26, with Liquid Glass | Sidebar, Toolbar, TabBar, Alert, ActionSheet, Panel, Stepper, ColumnView, Gauge, Chart |
+| `earkeep-framework-material` | Material Design 3, with its expressive shapes | FABs and their menu, chips, app bars, navigation rail and drawer, sheets, carousel, snackbar, loading indicator |
+| `earkeep-framework-fluent` | Windows 11, with Acrylic | NavigationView, TabView, CommandBar, ListView, ColorPicker, TeachingTip, InfoBadge, PersonPicture, Expander |
 
-All three have Button, IconButton, Switch, Checkbox, RadioGroup, Segmented, Tabs, Navigation, Slider, TextField, Select, MenuButton, Progress, Spinner, Card, Rows, Row, Dialog, Badge, Banner and Tooltip, with the same names, props and keyboard. Changing kits is changing one `use`.
+All three have Button, IconButton, Switch, Checkbox, RadioGroup, Segmented, Tabs, Navigation, Slider, TextField, Select, MenuButton, Progress, Spinner, Card, Rows, Row, Dialog, Badge, Banner, Tooltip, NumberField, TimeField, TimePicker, ComboBox, TokenField, MenuBar, ContextMenu and Calendar, with the same names, props and keyboard. Changing kits is changing one `use`. What each kit has, what it leaves out and why, next to the documentation of the platform: [Apple](docs/kits/apple.md), [Material](docs/kits/material.md), [Windows](docs/kits/windows.md).
 
 They are styled by tokens alone. To make one yours, change tokens and leave the components be:
 
 ```rust
 tokens! {
-    pub brand: earkeep_material::token {
+    pub brand: earkeep_framework_material::token {
         accent: color = light_dark("#0f766e", "#5eead4"),
         on-accent: color = light_dark("#ffffff", "#042f2e"),
         radius: length = 6px,
@@ -96,7 +96,9 @@ App::new(()).themes(brand::light, brand::dark).tokens(brand::find).run::<Page>()
 
 What is derived from the accent, such as the colour under the pointer, follows. A theme can also change while the app runs: `cargo run -p kits` does.
 
-The kits imitate looks. They contain no fonts, icons or code of the companies, use the system's font, and leave out what needs more than drawing: the blur of macOS and the Mica of Windows. They are not made or endorsed by Apple, Google or Microsoft.
+`earkeep-framework-native` has the same components and takes the look of the platform it runs on: Apple on macOS and iOS, Windows on Windows, Material elsewhere. The example apps use it; `EARKEEP_KIT=material cargo run -p todos` shows another look. See [the guide](crates/earkeep-framework/guide/styling.md#the-look-of-the-platform).
+
+The kits imitate looks. They contain no fonts, icons or code of the companies, and use the system's font. Glass and Acrylic blur what is under them in the window, not the desktop behind it, and Mica is its plain colour. They are not made or endorsed by Apple, Google or Microsoft.
 
 ## Pictures, icons and drawings
 
@@ -122,27 +124,28 @@ The same two pages, drawn by six frameworks on an Apple M4. This one is just ahe
 
 ## Crates
 
-Apps depend on `earkeep-framework`, and on a kit or `earkeep-gallery` if they want one. The rest is what these are made of, lowest first.
+Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` if they want one. The rest is what these are made of, lowest first.
 
 | Crate | Holds |
 | --- | --- |
-| `earkeep-reactive` | `Value`, `List`, `Dict`, `computed`, `effect` |
-| `earkeep-lifecycle` | `Life`, tasks, timers, a clock that tests can move, `Op` |
-| `earkeep-container` | Services, containers, props, `Factory`, `Lazy` |
-| `earkeep-style` | The CSS parser, typed styles, tokens, themes |
-| `earkeep-scene` | What is to be drawn: shapes, glyphs, images |
-| `earkeep-text` | Fonts, line breaking, the text editor, glyph bitmaps |
-| `earkeep-tree` | Elements: style, layout, events, focus, scrolling, semantics |
-| `earkeep-view` | Templates, `View`, `repeat`, props in live use |
-| `earkeep-macros` | `view!`, `css!`, `tokens!`, `container!`, `#[component]`, `#[service]`, `#[view_model]` |
-| `earkeep-render` | A scene to a window or a PNG, with wgpu |
-| `earkeep-stories` | Stories and stubs |
-| `earkeep-testing` | Mounts views with no window, finds, clicks, types, snapshots, checks stories |
-| `earkeep-shell` | The window, keyboard, clipboard, screen readers, live styles |
+| `earkeep-framework-reactive` | `Value`, `List`, `Dict`, `computed`, `effect` |
+| `earkeep-framework-lifecycle` | `Life`, tasks, timers, a clock that tests can move, `Op` |
+| `earkeep-framework-container` | Services, containers, props, `Factory`, `Lazy` |
+| `earkeep-framework-style` | The CSS parser, typed styles, tokens, themes |
+| `earkeep-framework-scene` | What is to be drawn: shapes, glyphs, images |
+| `earkeep-framework-text` | Fonts, line breaking, the text editor, glyph bitmaps |
+| `earkeep-framework-tree` | Elements: style, layout, events, focus, scrolling, semantics |
+| `earkeep-framework-view` | Templates, `View`, `repeat`, props in live use |
+| `earkeep-framework-macros` | `view!`, `css!`, `tokens!`, `container!`, `#[component]`, `#[service]`, `#[view_model]` |
+| `earkeep-framework-render` | A scene to a window or a PNG, with wgpu |
+| `earkeep-framework-stories` | Stories and stubs |
+| `earkeep-framework-testing` | Mounts views with no window, finds, clicks, types, snapshots, checks stories |
+| `earkeep-framework-shell` | The window, keyboard, clipboard, screen readers, live styles |
 | `earkeep-framework` | All of it under one name, with a prelude |
-| `earkeep-gallery` | Shows every story of an app |
-| `earkeep-kit` | What UI kits share: props, keyboard, structure |
-| `earkeep-apple`, `earkeep-material`, `earkeep-fluent` | The kits |
+| `earkeep-framework-gallery` | Shows every story of an app |
+| `earkeep-framework-kit` | What UI kits share: props, keyboard, structure |
+| `earkeep-framework-apple`, `earkeep-framework-material`, `earkeep-framework-fluent` | The kits |
+| `earkeep-framework-native` | The kit of the platform, chosen while the app runs |
 
 ## Good to know
 
@@ -155,8 +158,8 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-gallery` if they wa
 - iOS and Android. Windows and Linux are supported by the libraries underneath, but nobody has tried them.
 - On Windows, the layouts that appear over the maximise button, in windows without a title bar.
 - More than one window, native menus, selecting text outside inputs, lists that make only the rows in sight, `@leaving` animations.
-- `calc()`, `rem`, dashed borders, inset shadows, blur behind an element. Opacity is applied to each element and not to the group.
-- Live editing of markup and code; only `css!` blocks without `{…}` holes are live.
+- `calc()`, `rem`, dashed borders, filters other than `blur()`, `saturate()` and `brightness()` behind an element. Opacity is applied to each element and not to the group.
+- Live editing of markup and code in an app; there only `css!` blocks without `{…}` holes are live. The gallery builds itself again and reopens, except on Windows.
 - The `cargo earkeep` command and the CSS conformance suite from the design.
 
 ## Licence

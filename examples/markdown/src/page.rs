@@ -5,6 +5,8 @@ use std::{
     collections::HashMap,
 };
 
+use earkeep_framework_native::Checkbox;
+
 use earkeep_framework::{
     prelude::*,
     scene::Picture,
@@ -463,12 +465,8 @@ fn marker(marker: &Marker, row: &Row, vm: &Rc<dyn PageViewModel>) -> Template {
         Marker::Task { item, done } => {
             let (vm, item, done) = (vm.clone(), *item, *done);
             view! {
-                <box style={[gap, TICK]}>
-                    <checkbox
-                        label="Done" checked={done}
-                        on:pointerdown={|e| { e.stop(); e.prevent_default() }}
-                        on:change={|_| vm.tick(item)}
-                    />
+                <box style={[gap, TICK]} on:pointerdown={|e| { e.stop(); e.prevent_default() }}>
+                    <Checkbox label="Done" bare bind={Value::new(done)} on:change={|_: bool| vm.tick(item)} />
                 </box>
             }
         }
@@ -617,11 +615,12 @@ const ITEM: Style = css! { display: flex; align-items: flex-start; flex: 1; min-
 const GUTTER: Style = css! { width: 28px; flex-shrink: 0; display: flex; justify-content: flex-start; };
 const BULLET: Style = css! { padding-left: 8px; color: $text-3; };
 const NUMBER: Style = css! { padding-left: 2px; color: $text-2; white-space: nowrap; };
-const TICK: Style = css! { margin: 5px 0 0 2px; };
+/// As high as a line, with the box in its middle: kits give a checkbox targets of different heights.
+const TICK: Style = css! { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 18px; height: 26px; };
 const QUOTE: Style = css! {
     flex: 1; min-width: 0; padding-left: 14px; border-left: 3px solid $border; color: $text-2;
 };
-const ALERT: Style = css! { font-size: 13px; font-weight: 600; };
+const ALERT: Style = css! { font-family: $sans; font-size: $text-size; font-weight: 600; };
 
 /// As high when it is empty as with a letter in it. So `min-height` is the padding and one line.
 const LINE: Style = css! { white-space: pre-wrap; line-height: 1.4; min-height: "1.4em"; };
@@ -664,12 +663,12 @@ const NO_IMAGE: Style =
 
 const MENU: Style = css! {
     position: absolute; z-index: 10; width: 220px; max-height: 300px; overflow-y: auto; padding: 6px;
-    background: $card; border: 1px solid $border; border-radius: 12px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
-    font-size: 14px; line-height: 1.4;
+    background: $card; border: 1px solid $border; border-radius: $radius; box-shadow: 0 12px 36px $shadow;
+    font-family: $sans; font-size: $text-size; line-height: 1.4;
 };
-const SECTION: Style = css! { padding: 8px 10px 4px; color: $text-3; font-size: 12px; font-weight: 600; };
+const SECTION: Style = css! { padding: 8px 10px 4px; color: $text-3; font-size: $text-small; font-weight: 600; };
 const COMMAND: Style = css! {
-    display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 7px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: $radius; cursor: pointer;
     &:hover { background: $soft; }
 };
 const CHOSEN: Style = css! { background: $accent-soft; color: $accent; };

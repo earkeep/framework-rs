@@ -1,4 +1,5 @@
 use earkeep_framework::prelude::*;
+use earkeep_framework_native::{Banner, Spinner, Tone};
 
 use crate::{
     files::{FakeFiles, Files},
@@ -65,17 +66,32 @@ pub struct MarkdownApp;
 
 #[component(container = EditorContainer)]
 impl View for MarkdownApp {
+    type Vm = ();
+
+    fn render(self: Rc<Self>, _: Rc<Self::Vm>) -> Template {
+        view! { <Screen /> }
+    }
+}
+
+/// All of the window. The app only adds what it needs, so stories can show it in any state.
+#[derive(Default)]
+pub struct Screen;
+
+#[component(needs(dyn ToolbarViewModel, dyn PageViewModel, dyn MarginViewModel, dyn PropertiesViewModel))]
+impl View for Screen {
     type Vm = dyn AppViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
         view! {
             <box style={SHELL}>
                 {match vm.loaded() {
-                    Op::Idle | Op::Running => view! { <text style={EMPTY}>"Loading…"</text> },
-                    Op::Failed(error) => view! { <text style={EMPTY} role="alert">{error}</text> },
+                    Op::Idle | Op::Running => view! {
+                        <box style={WAIT}><Spinner /><text style={EMPTY}>"Loading…"</text></box>
+                    },
+                    Op::Failed(error) => view! { <box style={WAIT}><Banner title={error} tone={Tone::Danger} /></box> },
                     Op::Done(()) => view! {
                         <Toolbar />
-                        {vm.problem().map(|p| view! { <text style={BANNER} role="alert">{p}</text> })}
+                        {vm.problem().map(|p| view! { <Banner title={p} tone={Tone::Danger} /> })}
                         <Page />
                     },
                 }}
@@ -85,19 +101,30 @@ impl View for MarkdownApp {
 }
 
 const SHELL: Style = css! { display: flex; flex-direction: column; height: 100%; };
-const EMPTY: Style = css! { app-region: drag; padding: 80px 24px; color: $text-2; text-align: center; };
-const BANNER: Style = css! {
-    padding: 8px 18px; background: $removed-soft; color: $removed; font-size: 13px; border-bottom: 1px solid $border;
+const WAIT: Style = css! {
+    display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 80px 24px; app-region: drag;
 };
+const EMPTY: Style = css! { font-family: $sans; color: $text-2; text-align: center; };
 
-stories! { title: "App" }
+stories! {
+    title: "Screens/Editor",
+    rows: { "The app": [whole_app], "Without a file": [being_read, cannot_be_read] },
+}
 
 /// Everything real except the file.
 #[story]
 pub fn whole_app() -> Story<MarkdownApp> {
     Story::real::<TestOutside>().size(1080.0, 760.0)
 }
+
+fn screen(loaded: Op<()>) -> Story<Screen> {
+    Story::of(AppStub { loaded: loaded.into(), ..Default::default() }).size(1080.0, 760.0)
+}
 #[story]
-fn narrow_window() -> Story<MarkdownApp> {
-    whole_app().size(480.0, 760.0)
+fn being_read() -> Story<Screen> {
+    screen(Op::Running)
+}
+#[story]
+fn cannot_be_read() -> Story<Screen> {
+    screen(Op::Failed("note.md cannot be read: permission denied".to_owned()))
 }

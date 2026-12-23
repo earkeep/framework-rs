@@ -7,10 +7,11 @@ use earkeep_framework::{
     scene::Point,
     testing::{check_all_stories, mount},
 };
-use earkeep_gallery::{
+use earkeep_framework_gallery::{
     Gallery, Themes,
     comments::{CommentStore, InMemory},
     memory::{Forgetful, Memory},
+    reload::Reload,
 };
 use markdown::{
     editor::Mode,
@@ -19,7 +20,7 @@ use markdown::{
     theme::token,
 };
 
-container! { Outside { provides: [Themes, InMemory => dyn CommentStore, Forgetful => dyn Memory] } }
+container! { Outside { provides: [Themes, InMemory => dyn CommentStore, Forgetful => dyn Memory, Reload] } }
 
 #[test]
 fn every_story_is_sound() {
@@ -31,7 +32,7 @@ fn every_story_is_in_the_gallery() {
     let ui = mount::<Gallery, Outside>(());
     ui.resize(1300.0, 860.0);
     ui.advance(Duration::from_secs(1));
-    for name in ["App", "Margin", "Properties", "Toolbar"] {
+    for name in ["Editor", "All"] {
         ui.by_role(Role::Button, name).click();
         ui.advance(Duration::from_secs(1));
         assert!(ui.has_role(Role::Heading, name) && !ui.has_text("panicked"));

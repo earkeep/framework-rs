@@ -258,6 +258,19 @@ mod changing {
         assert!(text.contains("s1:") && text.contains("{~~deprecated~>removed~~}{#s1}"));
     }
     #[test]
+    fn deletes_one_about_bold_words() {
+        for (words, left) in [
+            ("**on Thursday**", "We ship **on Thursday**, behind"),
+            ("*late* on **Thursday**", "We ship *late* on **Thursday**, behind"),
+            ("[on *Thursday*](https://example.com)", "We ship [on *Thursday*](https://example.com), behind"),
+        ] {
+            let d = suggest(&REVIEWED.replace("on Thursday", words));
+            button(&d, "Delete with its replies");
+            d.settle();
+            assert!(d.last().contains(left), "{}", d.last());
+        }
+    }
+    #[test]
     fn leaves_no_trace_of_the_last_one() {
         let d = suggest(NOTE);
         d.select("the beta");

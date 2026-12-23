@@ -57,12 +57,12 @@ impl Settings {
     pub fn theme(&self) -> Theme {
         let is_dark = self.is_dark.get();
         let mut theme = match (self.kit.get(), is_dark) {
-            (0, false) => earkeep_apple::token::light(),
-            (0, true) => earkeep_apple::token::dark(),
-            (1, false) => earkeep_material::token::light(),
-            (1, true) => earkeep_material::token::dark(),
-            (_, false) => earkeep_fluent::token::light(),
-            (_, true) => earkeep_fluent::token::dark(),
+            (0, false) => earkeep_framework_apple::token::light(),
+            (0, true) => earkeep_framework_apple::token::dark(),
+            (1, false) => earkeep_framework_material::token::light(),
+            (1, true) => earkeep_framework_material::token::dark(),
+            (_, false) => earkeep_framework_fluent::token::light(),
+            (_, true) => earkeep_framework_fluent::token::dark(),
         };
         if let Some(brand) = BRANDS.get(self.brand.get()).filter(|_| self.brand.get() > 0) {
             use earkeep_framework::style::token;

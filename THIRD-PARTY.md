@@ -4,7 +4,7 @@ What is in this repository and was not written for it. Libraries that Cargo down
 
 ## Lucide icons
 
-Icons in `crates/earkeep-gallery`, `crates/earkeep-kit` and the examples are from [Lucide](https://lucide.dev) or drawn after it. It is under the ISC licence:
+Icons in `crates/earkeep-framework-gallery`, `crates/earkeep-framework-kit`, `crates/earkeep-framework-apple` and the examples are from [Lucide](https://lucide.dev) or drawn after it. It is under the ISC licence:
 
 > Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
 >
@@ -14,9 +14,9 @@ Icons in `crates/earkeep-gallery`, `crates/earkeep-kit` and the examples are fro
 
 ## Values of design systems
 
-- `earkeep-material` uses colours, sizes and shapes that Google publishes as the tokens of Material Design 3 in [material-web](https://github.com/material-components/material-web) (Apache-2.0).
-- `earkeep-fluent` uses colours and sizes that Microsoft publishes in [WinUI](https://github.com/microsoft/microsoft-ui-xaml) (MIT, Copyright (c) Microsoft Corporation).
-- `earkeep-apple` uses values chosen to look at home on macOS. It has no code, fonts, icons or images of Apple.
+- `earkeep-framework-material` uses colours, sizes, shapes, type and motion that Google publishes as the tokens of Material Design 3 in [material-web](https://github.com/material-components/material-web) and in [Compose Material 3](https://github.com/androidx/androidx/tree/androidx-main/compose/material3) (both Apache-2.0). The `hct` module of `earkeep-framework-style`, which its `scheme` module uses, is an implementation in Rust of the HCT colour space and the tonal palettes of [material-color-utilities](https://github.com/material-foundation/material-color-utilities) (Apache-2.0). The shapes of its loading indicator are the vertices of `MaterialShapes.kt` in Compose Material 3, rounded as `RoundedPolygon.kt` of [androidx graphics-shapes](https://github.com/androidx/androidx/tree/androidx-main/graphics/graphics-shapes) does (both Apache-2.0, Copyright The Android Open Source Project).
+- `earkeep-framework-fluent` uses colours and sizes that Microsoft publishes in [WinUI](https://github.com/microsoft/microsoft-ui-xaml) (MIT, Copyright (c) Microsoft Corporation).
+- `earkeep-framework-apple` uses values chosen to look at home on macOS. It has no code, fonts, icons or images of Apple.
 
 No kit contains a font or an icon of the company whose platform it follows. Apple, macOS, Google, Material Design, Microsoft, Windows and Fluent are names of their owners, who have nothing to do with this project and do not endorse it.
 

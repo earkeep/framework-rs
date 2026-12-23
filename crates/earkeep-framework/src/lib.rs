@@ -128,23 +128,23 @@ pub mod guide {
     pub mod testing {}
 }
 
-pub use earkeep_macros::{
+pub use earkeep_framework_macros::{
     Boundary, Props, component, computed, container, css, service, services, stories, story, story_test, tokens, view,
     view_model,
 };
 
-pub use earkeep_container as container;
-pub use earkeep_lifecycle as lifecycle;
-pub use earkeep_reactive as reactive;
-pub use earkeep_render as render;
-pub use earkeep_scene as scene;
-pub use earkeep_shell as shell;
-pub use earkeep_stories as stories;
-pub use earkeep_style as style;
-pub use earkeep_testing as testing;
-pub use earkeep_text as text;
-pub use earkeep_tree as tree;
-pub use earkeep_view as view;
+pub use earkeep_framework_container as container;
+pub use earkeep_framework_lifecycle as lifecycle;
+pub use earkeep_framework_reactive as reactive;
+pub use earkeep_framework_render as render;
+pub use earkeep_framework_scene as scene;
+pub use earkeep_framework_shell as shell;
+pub use earkeep_framework_stories as stories;
+pub use earkeep_framework_style as style;
+pub use earkeep_framework_testing as testing;
+pub use earkeep_framework_text as text;
+pub use earkeep_framework_tree as tree;
+pub use earkeep_framework_view as view;
 
 /// An SVG that is part of the program, parsed once: `svg!(include_str!("gear.svg"))`.
 ///
@@ -163,13 +163,13 @@ macro_rules! svg {
 /// What the macros refer to. Not for use by hand.
 #[doc(hidden)]
 pub mod __rt {
-    pub use earkeep_container as container;
-    pub use earkeep_lifecycle as lifecycle;
-    pub use earkeep_reactive as reactive;
-    pub use earkeep_stories as stories;
-    pub use earkeep_style as style;
-    pub use earkeep_tree as tree;
-    pub use earkeep_view as view;
+    pub use earkeep_framework_container as container;
+    pub use earkeep_framework_lifecycle as lifecycle;
+    pub use earkeep_framework_reactive as reactive;
+    pub use earkeep_framework_stories as stories;
+    pub use earkeep_framework_style as style;
+    pub use earkeep_framework_tree as tree;
+    pub use earkeep_framework_view as view;
 }
 
 /// Everything a module with views usually needs.
@@ -177,18 +177,18 @@ pub mod prelude {
     pub use crate::svg;
     pub use std::{rc::Rc, time::Duration};
 
-    pub use earkeep_container::{Boundary, Factory, Lazy, Owned, Props};
-    pub use earkeep_lifecycle::{Life, Op, Task};
-    pub use earkeep_macros::{
+    pub use earkeep_framework_container::{Boundary, Factory, Lazy, Owned, Props};
+    pub use earkeep_framework_lifecycle::{Life, Op, Task};
+    pub use earkeep_framework_macros::{
         Boundary, Props, component, computed, container, css, service, services, stories, story, story_test, tokens,
         view, view_model,
     };
-    pub use earkeep_reactive::{Dict, List, Selector, Snapshot, Value};
-    pub use earkeep_scene::{Image, Picture, Svg};
-    pub use earkeep_shell::{App, Window};
-    pub use earkeep_stories::Story;
-    pub use earkeep_style::{Style, Theme, token};
-    pub use earkeep_testing::Ui;
-    pub use earkeep_tree::{ElementRef, Event, Role};
-    pub use earkeep_view::{Callback, Children, IntoTemplate, Template, View, repeat};
+    pub use earkeep_framework_reactive::{Dict, List, Selector, Snapshot, Value};
+    pub use earkeep_framework_scene::{Image, Picture, Svg};
+    pub use earkeep_framework_shell::{App, Window};
+    pub use earkeep_framework_stories::Story;
+    pub use earkeep_framework_style::{Style, Theme, token};
+    pub use earkeep_framework_testing::Ui;
+    pub use earkeep_framework_tree::{ElementRef, Event, Role};
+    pub use earkeep_framework_view::{Callback, Children, IntoTemplate, Template, View, repeat};
 }

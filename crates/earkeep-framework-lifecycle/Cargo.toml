@@ -1,0 +1,18 @@
+[package]
+name = "earkeep-framework-lifecycle"
+description = "Lifetimes, the UI thread's executor, timers and background work"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+earkeep-framework-reactive.workspace = true
+
+[lints]
+workspace = true

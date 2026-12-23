@@ -269,10 +269,18 @@ macro_rules! catalog {
         }
     };
 }
-catalog!(apple, earkeep_apple, "Apple/Buttons", "Apple/Choices", "Apple/Fields", "Apple/Messages", "Apple/Lists");
+catalog!(
+    apple,
+    earkeep_framework_apple,
+    "Apple/Buttons",
+    "Apple/Choices",
+    "Apple/Fields",
+    "Apple/Messages",
+    "Apple/Lists"
+);
 catalog!(
     material,
-    earkeep_material,
+    earkeep_framework_material,
     "Material/Buttons",
     "Material/Choices",
     "Material/Fields",
@@ -281,7 +289,7 @@ catalog!(
 );
 catalog!(
     fluent,
-    earkeep_fluent,
+    earkeep_framework_fluent,
     "Windows/Buttons",
     "Windows/Choices",
     "Windows/Fields",

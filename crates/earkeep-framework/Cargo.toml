@@ -12,19 +12,19 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-earkeep-reactive.workspace = true
-earkeep-lifecycle.workspace = true
-earkeep-container.workspace = true
-earkeep-style.workspace = true
-earkeep-scene.workspace = true
-earkeep-text.workspace = true
-earkeep-tree.workspace = true
-earkeep-view.workspace = true
-earkeep-macros.workspace = true
-earkeep-render.workspace = true
-earkeep-shell.workspace = true
-earkeep-stories.workspace = true
-earkeep-testing.workspace = true
+earkeep-framework-reactive.workspace = true
+earkeep-framework-lifecycle.workspace = true
+earkeep-framework-container.workspace = true
+earkeep-framework-style.workspace = true
+earkeep-framework-scene.workspace = true
+earkeep-framework-text.workspace = true
+earkeep-framework-tree.workspace = true
+earkeep-framework-view.workspace = true
+earkeep-framework-macros.workspace = true
+earkeep-framework-render.workspace = true
+earkeep-framework-shell.workspace = true
+earkeep-framework-stories.workspace = true
+earkeep-framework-testing.workspace = true
 
 [lints]
 workspace = true

@@ -1,0 +1,23 @@
+[package]
+name = "earkeep-framework-tree"
+description = "The retained element tree: style, layout, events, focus, scrolling and painting"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+earkeep-framework-lifecycle.workspace = true
+earkeep-framework-style.workspace = true
+earkeep-framework-scene.workspace = true
+earkeep-framework-text.workspace = true
+taffy.workspace = true
+slotmap.workspace = true
+
+[lints]
+workspace = true

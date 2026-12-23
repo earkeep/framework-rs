@@ -1,0 +1,19 @@
+[package]
+name = "earkeep-framework-material"
+description = "Components for earkeep-framework in the style of Material Design 3"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+earkeep-framework.workspace = true
+earkeep-framework-kit.workspace = true
+
+[lints]
+workspace = true

@@ -1,41 +1,46 @@
 //! The same page in three kits, and what a few tokens do to each.
 
+#[path = "apple/mod.rs"]
+mod apple_components;
 mod catalog;
 pub mod icons;
+#[path = "material/mod.rs"]
+mod material_components;
 pub mod page;
 pub mod settings;
+mod windows;
 
-use earkeep_apple::{SearchField, Stepper};
-use earkeep_fluent::{Checkbox, Expander};
 use earkeep_framework::prelude::*;
-use earkeep_gallery::Kit;
-use earkeep_material::{Chip, Fab};
+use earkeep_framework_apple::{SearchField, Stepper};
+use earkeep_framework_fluent::{Checkbox, Expander};
+use earkeep_framework_gallery::Kit;
+use earkeep_framework_material::{Chip, Fab};
 use page::{LINE, WIDE};
 use settings::Settings;
 
-page::page!(apple, earkeep_apple, "Apple", "Apple/Pages", AppleExtras);
-page::page!(material, earkeep_material, "Material", "Material/Pages", MaterialExtras);
-page::page!(fluent, earkeep_fluent, "Windows", "Windows/Pages", WindowsExtras);
+page::page!(apple, earkeep_framework_apple, "Apple", "Apple/Pages", AppleExtras);
+page::page!(material, earkeep_framework_material, "Material", "Material/Pages", MaterialExtras);
+page::page!(fluent, earkeep_framework_fluent, "Windows", "Windows/Pages", WindowsExtras);
 
 /// For the switch in the gallery.
 pub static KITS: [Kit; 3] = [
     Kit {
         name: "Apple",
-        light: earkeep_apple::token::light,
-        dark: earkeep_apple::token::dark,
-        find: earkeep_apple::token::find,
+        light: earkeep_framework_apple::token::light,
+        dark: earkeep_framework_apple::token::dark,
+        find: earkeep_framework_apple::token::find,
     },
     Kit {
         name: "Material",
-        light: earkeep_material::token::light,
-        dark: earkeep_material::token::dark,
-        find: earkeep_material::token::find,
+        light: earkeep_framework_material::token::light,
+        dark: earkeep_framework_material::token::dark,
+        find: earkeep_framework_material::token::find,
     },
     Kit {
         name: "Windows",
-        light: earkeep_fluent::token::light,
-        dark: earkeep_fluent::token::dark,
-        find: earkeep_fluent::token::find,
+        light: earkeep_framework_fluent::token::light,
+        dark: earkeep_framework_fluent::token::dark,
+        find: earkeep_framework_fluent::token::find,
     },
 ];
 

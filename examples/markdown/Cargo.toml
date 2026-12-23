@@ -10,7 +10,8 @@ default-run = "markdown"
 
 [dependencies]
 earkeep-framework.workspace = true
-earkeep-gallery.workspace = true
+earkeep-framework-gallery.workspace = true
+earkeep-framework-native.workspace = true
 entities = "1"
 fancy-regex = "0.22"
 saphyr-parser = "0.4.1"

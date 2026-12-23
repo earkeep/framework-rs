@@ -1066,11 +1066,11 @@ app.run(TodoApp::new(list, item));</code></pre>
 <h2 id="crates">Crates and dependencies</h2>
 <div class="tw"><table><tr><th>Crate</th><th>Holds</th></tr>
 <tr><td><code>earkeep-framework</code></td><td>What apps import: the prelude and re-exports</td></tr>
-<tr><td><code>earkeep-reactive</code>, <code>earkeep-lifecycle</code>, <code>earkeep-container</code></td><td>Values, tasks and timers, services. No GPU or window, so logic tests build fast</td></tr>
-<tr><td><code>earkeep-style</code>, <code>earkeep-text</code>, <code>earkeep-scene</code>, <code>earkeep-tree</code></td><td>CSS, text, what is to be drawn, and the elements with their layout and events</td></tr>
-<tr><td><code>earkeep-view</code>, <code>earkeep-macros</code></td><td>Templates and components, and the macros that write them</td></tr>
-<tr><td><code>earkeep-render</code>, <code>earkeep-shell</code></td><td>Drawing with wgpu; the window, keyboard, clipboard and screen readers</td></tr>
-<tr><td><code>earkeep-stories</code>, <code>earkeep-testing</code>, <code>earkeep-gallery</code></td><td>Stories, tests without a window, and the gallery</td></tr>
+<tr><td><code>earkeep-framework-reactive</code>, <code>earkeep-framework-lifecycle</code>, <code>earkeep-framework-container</code></td><td>Values, tasks and timers, services. No GPU or window, so logic tests build fast</td></tr>
+<tr><td><code>earkeep-framework-style</code>, <code>earkeep-framework-text</code>, <code>earkeep-framework-scene</code>, <code>earkeep-framework-tree</code></td><td>CSS, text, what is to be drawn, and the elements with their layout and events</td></tr>
+<tr><td><code>earkeep-framework-view</code>, <code>earkeep-framework-macros</code></td><td>Templates and components, and the macros that write them</td></tr>
+<tr><td><code>earkeep-framework-render</code>, <code>earkeep-framework-shell</code></td><td>Drawing with wgpu; the window, keyboard, clipboard and screen readers</td></tr>
+<tr><td><code>earkeep-framework-stories</code>, <code>earkeep-framework-testing</code>, <code>earkeep-framework-gallery</code></td><td>Stories, tests without a window, and the gallery</td></tr>
 <tr><td><code>earkeep-ios</code>, <code>earkeep-android</code>, <code>cargo-earkeep</code></td><td>Not built yet: the phone hosts and the command</td></tr>
 </table></div>
 <p>Versions on crates.io today: <code>taffy</code> 0.17.0, <code>parley</code> 0.14.0, <code>wgpu</code> 31.0.1, <code>accesskit</code> 0.25.2, <code>swash</code> 0.2.11, <code>vello_cpu</code> 0.5.0, <code>muda</code> 0.22.3. For <code>winit</code>, use the stable 0.30.13, as 0.31 is still in beta. All are before 1.0 except wgpu, so none of their types appear in our public API. Parley requires Rust 1.96, and that sets our minimum.</p>

@@ -1,0 +1,39 @@
+[package]
+name = "earkeep-framework-shell"
+description = "Windows, input, clipboard and accessibility on macOS, Windows and Linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+earkeep-framework-reactive.workspace = true
+earkeep-framework-lifecycle.workspace = true
+earkeep-framework-container.workspace = true
+earkeep-framework-style.workspace = true
+earkeep-framework-scene.workspace = true
+earkeep-framework-tree.workspace = true
+earkeep-framework-view.workspace = true
+earkeep-framework-render.workspace = true
+winit.workspace = true
+accesskit.workspace = true
+accesskit_winit.workspace = true
+arboard.workspace = true
+slotmap.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = ["NSData", "NSGeometry"] }
+objc2-app-kit = { workspace = true, features = [
+    "NSAccessibility", "NSApplication", "NSButton", "NSControl", "NSImage", "NSResponder", "NSView", "NSWindow",
+    "NSWorkspace",
+] }
+
+[lints]
+workspace = true

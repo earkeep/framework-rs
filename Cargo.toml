@@ -16,24 +16,25 @@ homepage = "https://framework.earkeep.com/rust/"
 
 [workspace.dependencies]
 earkeep-framework = { path = "crates/earkeep-framework", version = "0.1.0" }
-earkeep-reactive = { path = "crates/earkeep-reactive", version = "0.1.0" }
-earkeep-lifecycle = { path = "crates/earkeep-lifecycle", version = "0.1.0" }
-earkeep-container = { path = "crates/earkeep-container", version = "0.1.0" }
-earkeep-style = { path = "crates/earkeep-style", version = "0.1.0" }
-earkeep-text = { path = "crates/earkeep-text", version = "0.1.0" }
-earkeep-scene = { path = "crates/earkeep-scene", version = "0.1.0" }
-earkeep-tree = { path = "crates/earkeep-tree", version = "0.1.0" }
-earkeep-view = { path = "crates/earkeep-view", version = "0.1.0" }
-earkeep-macros = { path = "crates/earkeep-macros", version = "0.1.0" }
-earkeep-render = { path = "crates/earkeep-render", version = "0.1.0" }
-earkeep-shell = { path = "crates/earkeep-shell", version = "0.1.0" }
-earkeep-stories = { path = "crates/earkeep-stories", version = "0.1.0" }
-earkeep-testing = { path = "crates/earkeep-testing", version = "0.1.0" }
-earkeep-gallery = { path = "crates/earkeep-gallery", version = "0.1.0" }
-earkeep-kit = { path = "crates/earkeep-kit", version = "0.1.0" }
-earkeep-apple = { path = "crates/earkeep-apple", version = "0.1.0" }
-earkeep-material = { path = "crates/earkeep-material", version = "0.1.0" }
-earkeep-fluent = { path = "crates/earkeep-fluent", version = "0.1.0" }
+earkeep-framework-reactive = { path = "crates/earkeep-framework-reactive", version = "0.1.0" }
+earkeep-framework-lifecycle = { path = "crates/earkeep-framework-lifecycle", version = "0.1.0" }
+earkeep-framework-container = { path = "crates/earkeep-framework-container", version = "0.1.0" }
+earkeep-framework-style = { path = "crates/earkeep-framework-style", version = "0.1.0" }
+earkeep-framework-text = { path = "crates/earkeep-framework-text", version = "0.1.0" }
+earkeep-framework-scene = { path = "crates/earkeep-framework-scene", version = "0.1.0" }
+earkeep-framework-tree = { path = "crates/earkeep-framework-tree", version = "0.1.0" }
+earkeep-framework-view = { path = "crates/earkeep-framework-view", version = "0.1.0" }
+earkeep-framework-macros = { path = "crates/earkeep-framework-macros", version = "0.1.0" }
+earkeep-framework-render = { path = "crates/earkeep-framework-render", version = "0.1.0" }
+earkeep-framework-shell = { path = "crates/earkeep-framework-shell", version = "0.1.0" }
+earkeep-framework-stories = { path = "crates/earkeep-framework-stories", version = "0.1.0" }
+earkeep-framework-testing = { path = "crates/earkeep-framework-testing", version = "0.1.0" }
+earkeep-framework-gallery = { path = "crates/earkeep-framework-gallery", version = "0.1.0" }
+earkeep-framework-kit = { path = "crates/earkeep-framework-kit", version = "0.1.0" }
+earkeep-framework-apple = { path = "crates/earkeep-framework-apple", version = "0.1.0" }
+earkeep-framework-material = { path = "crates/earkeep-framework-material", version = "0.1.0" }
+earkeep-framework-fluent = { path = "crates/earkeep-framework-fluent", version = "0.1.0" }
+earkeep-framework-native = { path = "crates/earkeep-framework-native", version = "0.1.0" }
 
 taffy = "0.17"
 parley = "0.14"

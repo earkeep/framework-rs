@@ -8,10 +8,14 @@ The first version.
 
 - Views, ViewModels, a container that the compiler checks, values that update only what read them.
 - CSS on elements without the cascade: flexbox, grid, gradients, shadows, transforms, transitions, media queries. Styles follow while the app runs.
+- `backdrop-filter` with `blur()`, `saturate()` and `brightness()`, `glass` for a bent and lit edge, `inset` shadows, and `prefers-reduced-transparency`.
+- `&:focus-within`.
+- A mixed state for checkboxes (`indeterminate`, `&:indeterminate`), masked inputs (`masked`), and roles for menu bars, spin buttons, trees and grids, with `expanded`, `chosen`, `level` and `sort`.
 - Tokens and themes; tokens can be derived from others and extended.
 - Drawing with wgpu; text with parley and swash; SVG.
-- Stories, a gallery with comments and a switch between UI kits, tests without a window, checks for contrast, size and names.
-- UI kits: `earkeep-apple`, `earkeep-material`, `earkeep-fluent`, and `earkeep-kit` to make others.
+- Stories, a gallery with comments and a switch between UI kits, tests without a window, checks for contrast, size and names. The gallery builds itself again when its source changes.
+- UI kits: `earkeep-framework-apple`, `earkeep-framework-material`, `earkeep-framework-fluent`, and `earkeep-framework-kit` to make others.
+- `earkeep-framework-native`: the components of the kits under one name, with the look of the platform, and `floating()` for a sidebar or toolbar of glass on macOS. The example apps use it.
 - Windows without a title bar: `env(titlebar-…)`, `app-region: drag`, buttons drawn on Windows and Linux.
-- `earkeep-mcp`, an MCP server with which an agent starts an app, sees it and uses it.
+- `earkeep-framework-mcp`, an MCP server with which an agent starts an app, sees it and uses it.
 - Examples: todos, a markdown editor, a disk map, the kits side by side.

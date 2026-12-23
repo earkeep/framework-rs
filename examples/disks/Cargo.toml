@@ -10,10 +10,16 @@ default-run = "disks"
 
 [dependencies]
 earkeep-framework.workspace = true
-earkeep-gallery.workspace = true
+earkeep-framework-gallery.workspace = true
+earkeep-framework-native.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["fs"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 
 [lints]
 workspace = true

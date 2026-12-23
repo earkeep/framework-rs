@@ -64,3 +64,11 @@ There is no list yet that makes only the rows in sight. A thousand rows are fine
 ## Elements
 
 `<box>`, `<text>`, `<button>`, `<input>`, `<textarea>`, `<form>`, `<icon>`, `<image>`, `<layer>` for what lies over the page, and `<canvas>` to draw by hand. `role`, `label` and the state attributes are what a screen reader hears. A button without words or a `label` does not compile.
+
+The state attributes are `checked`, `disabled`, `range`, and:
+
+- `indeterminate`: a checkbox that is neither on nor off. Styles ask with `&:indeterminate`, a screen reader hears "mixed", and a click means on.
+- `masked`, on an `<input>`: dots instead of the text, as for a password. The bound value has the text. Copy and cut give nothing, and screen readers, snapshots and agents see only dots. Set it to `false` to show the password.
+- `expanded`, `chosen` (ARIA's `selected`), `level` (from 1, in a tree) and `sort={Sort::Ascending}` (on a column header).
+
+Roles are ARIA's names, such as `menubar`, `menuitemcheckbox`, `menuitemradio`, `spinbutton`, `tree`, `treeitem`, `grid`, `row`, `gridcell` and `columnheader`. A role says what an element is; the keyboard of it is the component's work.

@@ -3,11 +3,12 @@
 use std::cell::{Cell, RefCell};
 
 use earkeep_framework::prelude::*;
+use earkeep_framework_native::{Button, Card, Kind, TextField};
 
 use crate::{
     editor::{
         Geometry, Mode, Note, Reply,
-        rail::{Card, arrange, fitted},
+        rail::{Card as Slot, arrange, fitted},
     },
     md::{Id, edit::CommentRefusal},
     model::DocModel,
@@ -143,10 +144,10 @@ impl Margin {
         };
         let height = |i: usize| self.card(i).bounds().map_or(0.0, |r| r.h);
         let name = |i: usize| notes[i].id.clone().unwrap_or_else(|| format!("new {i}"));
-        let mut cards: Vec<Card> = notes
+        let mut cards: Vec<Slot> = notes
             .iter()
             .enumerate()
-            .map(|(i, note)| Card {
+            .map(|(i, note)| Slot {
                 wanted: wanted(note.place),
                 height: height(i),
                 name: name(i),
@@ -164,7 +165,7 @@ impl Margin {
             let i = cards.len();
             let wanted = wanted(writing.place);
             self.written.set(Some(wanted));
-            cards.push(Card { wanted, height: height(i), is_new: true, ..Card::default() });
+            cards.push(Slot { wanted, height: height(i), is_new: true, ..Slot::default() });
         }
         if let Some(at) = written.filter(|_| writing.is_none()) {
             let mut saved = (0..notes.len()).filter(|i| notes[*i].id.is_none() && (cards[*i].wanted - at).abs() < 1.0);
@@ -223,27 +224,30 @@ impl Margin {
         view! {
             <box
                 role="listitem" label={format!("Comment: {}", note.text)} ref={this.card(index)}
-                style={[CARD, if note.active { ACTIVE } else { Style::NONE }, this.place(index)]}
-                on:resize={|_| places.moved()}
+                style={[PLACE, this.place(index)]} on:resize={|_| places.moved()}
             >
-                <text style={BY}>{if note.by.is_empty() { "Someone".to_owned() } else { note.by.clone() }}<span style={AT}>{day(&note.at)}</span></text>
-                {if editing {
-                    form(&vm, "Edit comment", "Save")
-                } else {
-                    view! { <text style={BODY}>{note.text.clone()}</text> }
-                }}
-                {note.replies.iter().map(answer).collect::<Vec<_>>()}
-                {replying.then(|| form(&vm, "Reply", "Reply"))}
-                {(vm.can_change() && !editing && !replying).then(|| view! {
-                    <box style={ACTIONS}>
-                        {note.id.is_some().then(|| view! { <button style={QUIET} on:click={|_| vm.reply(index)}>"Reply"</button> })}
-                        <button style={QUIET} on:click={|_| vm.edit(index)}>"Edit"</button>
-                        <button
-                            style={QUIET} on:click={|_| vm.delete(index)}
-                            label={if answers > 0 { "Delete with its replies" } else { "Delete" }}
-                        >"Delete"</button>
-                    </box>
-                })}
+                <Card style={if note.active { CARD.then(&ACTIVE) } else { CARD }}>
+                    <text style={BY}>{if note.by.is_empty() { "Someone".to_owned() } else { note.by.clone() }}<span style={AT}>{day(&note.at)}</span></text>
+                    {if editing {
+                        form(&vm, "Edit comment", "Save")
+                    } else {
+                        view! { <text style={BODY}>{note.text.clone()}</text> }
+                    }}
+                    {note.replies.iter().map(answer).collect::<Vec<_>>()}
+                    {replying.then(|| form(&vm, "Reply", "Reply"))}
+                    {(vm.can_change() && !editing && !replying).then(|| view! {
+                        <box style={ACTIONS}>
+                            {note.id.is_some().then(|| view! {
+                                <Button kind={Kind::Plain} style={QUIET} on:click={|_| vm.reply(index)}>"Reply"</Button>
+                            })}
+                            <Button kind={Kind::Plain} style={QUIET} on:click={|_| vm.edit(index)}>"Edit"</Button>
+                            <Button
+                                kind={Kind::Plain} style={QUIET} on:click={|_| vm.delete(index)}
+                                label={if answers > 0 { "Delete with its replies" } else { "Delete" }}
+                            >"Delete"</Button>
+                        </box>
+                    })}
+                </Card>
             </box>
         }
     }
@@ -257,11 +261,13 @@ impl Margin {
         });
         view! {
             <box
-                role="listitem" label="New comment" ref={this.card(index)} style={[CARD, ACTIVE, this.place(index)]}
+                role="listitem" label="New comment" ref={this.card(index)} style={[PLACE, this.place(index)]}
                 on:resize={|_| places.moved()}
             >
-                {form(&vm, "Comment", "Comment")}
-                {refused.map(|r| view! { <text style={REFUSED} role="alert">{r}</text> })}
+                <Card style={CARD.then(&ACTIVE)}>
+                    {form(&vm, "Comment", "Comment")}
+                    {refused.map(|r| view! { <text style={REFUSED} role="alert">{r}</text> })}
+                </Card>
             </box>
         }
     }
@@ -288,10 +294,12 @@ fn form(vm: &Rc<dyn MarginViewModel>, label: &'static str, save: &'static str) -
                 _ => {}
             }}
         >
-            <textarea label={label} style={AREA} bind={vm.draft()} autofocus />
+            <TextField label={label} bare multiline bind={vm.draft().clone()} autofocus />
             <box style={ACTIONS}>
-                <button style={SAVE} disabled={vm.draft().get().trim().is_empty()} on:click={vm.save}>{save}</button>
-                <button style={QUIET} on:click={vm.cancel}>"Cancel"</button>
+                <Button
+                    kind={Kind::Primary} style={SAVE} disabled={vm.draft().get().trim().is_empty()} on:click={vm.save}
+                >{save}</Button>
+                <Button kind={Kind::Plain} style={QUIET} on:click={vm.cancel}>"Cancel"</Button>
             </box>
         </box>
     }
@@ -306,34 +314,26 @@ const RAIL: Style = css! {
     position: relative; width: 268px; flex-shrink: 0; align-self: stretch;
     @media (max-width: 860px) { width: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 28px; }
 };
-const CARD: Style = css! {
-    position: absolute; left: 0; right: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
-    background: $card; border: 1px solid $border; border-radius: 10px; font-size: 13px;
-    transition: opacity 120ms, border-color 120ms;
+const PLACE: Style = css! {
+    position: absolute; left: 0; right: 0; display: flex; flex-direction: column; transition: opacity 120ms;
     @media (max-width: 860px) { position: static; }
 };
-const ACTIVE: Style = css! { border-color: $noted-strong; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1); };
-const BY: Style = css! { font-weight: 600; font-size: 12px; white-space: pre-wrap; };
+/// The border is as wide in every kit and when active, so no card changes its height.
+const CARD: Style = css! { gap: 4px; padding: 10px 12px; border: 1px solid $border; };
+const ACTIVE: Style = css! { border: 1px solid $noted-strong; box-shadow: 0 6px 20px $shadow; };
+const BY: Style = css! { font-family: $sans; font-weight: 600; font-size: $text-small; white-space: pre-wrap; };
 const AT: Style = css! { font-weight: 400; color: $text-3; };
-const BODY: Style = css! { white-space: pre-wrap; };
+const BODY: Style = css! { font-family: $sans; font-size: $text-size; white-space: pre-wrap; };
 const REPLY: Style = css! {
     display: flex; flex-direction: column; gap: 2px; margin-top: 4px; padding-top: 6px; border-top: 1px solid $border;
 };
-const ACTIONS: Style = css! { display: flex; gap: 4px; margin: 4px 0 0 -6px; };
-const QUIET: Style = css! {
-    padding: 3px 7px; border-radius: 6px; color: $text-2; font-size: 12px; font-weight: 400;
-    &:hover { background: $soft; color: $ink; }
-};
+const ACTIONS: Style = css! { display: flex; gap: 4px; margin-top: 4px; };
+const QUIET: Style = css! { height: 28px; padding: 0 8px; };
 const FORM: Style = css! { display: flex; flex-direction: column; gap: 4px; };
-const AREA: Style = css! { height: 64px; font-size: 13px; };
-const SAVE: Style = css! {
-    margin-left: 6px; padding: 4px 10px; border-radius: 6px; background: $accent; color: $on-accent; font-size: 12px;
-    &:hover { background: $accent-strong; }
-    &:disabled { opacity: 0.45; background: $accent; }
-};
-const REFUSED: Style = css! { color: $danger; font-size: 12px; };
+const SAVE: Style = css! { height: 28px; padding: 0 12px; };
+const REFUSED: Style = css! { font-family: $sans; color: $danger; font-size: $text-small; };
 
-stories! { title: "Components/Margin" }
+stories! { title: "Components/All", rows: { "Comments": [a_thread, only_reading, writing_one] } }
 
 fn said(text: &str, active: bool) -> Note {
     Note {

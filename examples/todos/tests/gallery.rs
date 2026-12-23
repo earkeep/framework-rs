@@ -6,16 +6,17 @@ use earkeep_framework::{
     testing::mount,
     tree::{Button, Modifiers},
 };
-use earkeep_gallery::{
+use earkeep_framework_gallery::{
     Gallery, Themes,
     comments::{CommentStore, Folder, InMemory},
     dark, light,
     memory::{Forgetful, Memory},
+    reload::Reload,
 };
 // Links the app, and so its stories.
 use todos as _;
 
-container! { Outside { provides: [Themes, InMemory => dyn CommentStore, Forgetful => dyn Memory] } }
+container! { Outside { provides: [Themes, InMemory => dyn CommentStore, Forgetful => dyn Memory, Reload] } }
 
 fn shot(ui: &Ui, name: &str) {
     if let Some(folder) = std::env::var_os("SCREENSHOTS") {
@@ -64,7 +65,7 @@ fn the_index_leads_to_every_canvas() {
     let ui = index();
     shot(&ui, "index.png");
     assert!(ui.tree().text_of(ui.tree().root()).contains("With todos · Nothing to show"));
-    for name in ["App", "Edit dialog", "Sidebar", "Todo", "Todo list"] {
+    for name in ["Todos", "All"] {
         ui.by_role(Role::Button, name).click();
         settle(&ui);
         assert!(ui.has_role(Role::Heading, name) && !ui.has_text("panicked"));
@@ -73,15 +74,15 @@ fn the_index_leads_to_every_canvas() {
     }
     // From the last one to the first.
     ui.press("[");
-    assert!(ui.has_role(Role::Heading, "App"));
+    assert!(ui.has_role(Role::Heading, "All"));
     ui.press("]");
-    assert!(ui.has_role(Role::Heading, "Edit dialog"));
+    assert!(ui.has_role(Role::Heading, "Todos"));
     ui.close();
 }
 
 #[test]
 fn the_canvas_pans_and_zooms() {
-    let (ui, _) = open("Todo list");
+    let (ui, _) = open("All");
     let (start, first) = (frame(&ui, "With items"), zoom(&ui));
     let (cx, cy) = (590.0, 500.0);
     // The wheel pans.
@@ -132,7 +133,7 @@ fn the_canvas_pans_and_zooms() {
 
 #[test]
 fn a_story_is_selected_entered_and_left() {
-    let (ui, _) = open("Todo list");
+    let (ui, _) = open("All");
     let r = frame(&ui, "With items");
     press_at(&ui, r.x + r.w / 2.0, r.y + r.h / 2.0);
     ui.press("2");
@@ -161,30 +162,30 @@ fn a_story_is_selected_entered_and_left() {
 
 #[test]
 fn search_goes_to_a_story_of_another_canvas() {
-    let (ui, _) = open("Sidebar");
+    let (ui, _) = open("Todos");
     ui.press("/");
     ui.by_role(Role::TextBox, "Search stories").type_text("cannot");
     settle(&ui);
     shot(&ui, "search.png");
     ui.press("Enter");
     settle(&ui);
-    assert!(ui.has_role(Role::Heading, "Todo list") && !ui.has_role(Role::Dialog, "Search stories"));
+    assert!(ui.has_role(Role::Heading, "All") && !ui.has_role(Role::Dialog, "Search stories"));
     assert!(ui.has_role(Role::Button, "Story: Nothing to show · Cannot be read"));
     let r = frame(&ui, "Cannot be read");
     assert!(r.x >= 0.0 && r.right() <= 1180.0, "{r:?}");
     // The pickers do the same with the pointer.
-    ui.by_role(Role::Button, "Canvas: Components · Todo list").click();
+    ui.by_role(Role::Button, "Canvas: Components · All").click();
     settle(&ui);
     shot(&ui, "picker.png");
-    ui.by_role(Role::Button, "Components · Todo").click();
+    ui.by_role(Role::Button, "Screens · Todos").click();
     settle(&ui);
-    assert!(ui.has_role(Role::Heading, "Todo"));
+    assert!(ui.has_role(Role::Heading, "Todos"));
     ui.close();
 }
 
 #[test]
 fn looks_widths_and_the_help() {
-    let (ui, _) = open("Todo list");
+    let (ui, _) = open("All");
     let wide = frame(&ui, "With items").w / zoom(&ui);
     ui.by_role(Role::Button, "Narrow").click();
     settle(&ui);
@@ -204,7 +205,7 @@ fn looks_widths_and_the_help() {
 
 #[test]
 fn comments_on_an_element_of_a_story() {
-    let (ui, store) = open("Todo list");
+    let (ui, store) = open("All");
     let k = zoom(&ui);
     let Rect { x, y, .. } = frame(&ui, "With items");
     // Where it is in the story, at whatever zoom.
@@ -223,7 +224,7 @@ fn comments_on_an_element_of_a_story() {
     ui.press("cmd+Enter");
 
     let [saved] = &store.list()[..] else { panic!("{:?}", store.list()) };
-    assert_eq!((&*saved.comment, &*saved.canvas), ("calm down", "Components/Todo list"));
+    assert_eq!((&*saved.comment, &*saved.canvas), ("calm down", "Components/All"));
     let target = &saved.target;
     assert!(!target.components.is_empty() && !target.path.is_empty(), "{target:?}");
     let source = target.source.clone().unwrap();
@@ -250,7 +251,7 @@ fn comments_on_an_element_of_a_story() {
 
 #[test]
 fn a_draft_is_not_lost_and_new_words_can_be_proposed() {
-    let (ui, store) = open("Todo list");
+    let (ui, store) = open("All");
     let k = zoom(&ui);
     ui.by_role(Role::Button, "Comment (c)").click();
     // Bringing the card into view may move the canvas.
@@ -288,7 +289,7 @@ fn the_comments_are_in_the_workspace() {
 /// As after a rebuild: the same picks, and a new gallery.
 #[test]
 fn it_opens_where_it_was_left() {
-    use earkeep_gallery::{Camera, memory::Picks};
+    use earkeep_framework_gallery::{Camera, memory::Picks};
     #[derive(Default)]
     struct Left(Forgetful);
     #[service]
@@ -297,9 +298,9 @@ fn it_opens_where_it_was_left() {
             let this = Self::default();
             let camera = Camera { x: 100.0, y: -50.0, scale: 0.8 };
             this.0.write(&Picks {
-                canvas: Some("Components/Todo list".into()),
+                canvas: Some("Components/All".into()),
                 narrow: true,
-                cameras: [("Components/Todo list".to_owned(), camera)].into(),
+                cameras: [("Components/All".to_owned(), camera)].into(),
                 ..Default::default()
             });
             this
@@ -313,27 +314,27 @@ fn it_opens_where_it_was_left() {
             self.0.write(picks);
         }
     }
-    container! { Again { provides: [Themes, InMemory => dyn CommentStore, Left => dyn Memory] } }
+    container! { Again { provides: [Themes, InMemory => dyn CommentStore, Left => dyn Memory, Reload] } }
     let ui = mount::<Gallery, Again>(());
     ui.set_theme(light());
     ui.resize(1180.0, 800.0);
     settle(&ui);
-    assert!(ui.has_role(Role::Heading, "Todo list") && ui.by_role(Role::Button, "Narrow").is_checked());
+    assert!(ui.has_role(Role::Heading, "All") && ui.by_role(Role::Button, "Narrow").is_checked());
     assert_eq!(zoom(&ui), 0.8);
     ui.press("]");
     settle(&ui);
     ui.press("0");
     settle(&ui);
     let picks = ui.get::<dyn Memory>().read();
-    assert_eq!((picks.canvas.as_deref(), picks.cameras["App"].scale), (Some("App"), 1.0));
-    assert_eq!(picks.cameras["Components/Todo list"].x, 100.0);
+    assert_eq!((picks.canvas.as_deref(), picks.cameras["Screens/Todos"].scale), (Some("Screens/Todos"), 1.0));
+    assert_eq!(picks.cameras["Components/All"].x, 100.0);
     ui.close();
 }
 
 /// The canvas goes up to the top edge of the window, and the window is moved by it there.
 #[test]
 fn the_bar_lies_beside_the_buttons_of_the_window() {
-    let (ui, _) = open("Todo list");
+    let (ui, _) = open("All");
     let beside = Point::new(1000.0, 4.0);
     assert!(!ui.tree().drags_window(beside), "there is a title bar");
     for (left, right) in [(100.0, 0.0), (0.0, 138.0)] {
@@ -348,4 +349,47 @@ fn the_bar_lies_beside_the_buttons_of_the_window() {
     ui.tree().wheel(beside, Point::new(0.0, 30.0), Modifiers::NONE);
     settle(&ui);
     assert_eq!(frame(&ui, "With items").y, before.y - 30.0, "it still scrolls there");
+}
+
+#[test]
+fn says_how_the_new_build_goes_and_gives_way_to_it() {
+    use earkeep_framework::{container::Store, shell::restart, view::component};
+    use earkeep_framework_gallery::reload::Building;
+    use std::sync::{Arc, Mutex};
+
+    let state = Arc::new(Mutex::new(Building::No));
+    let store = Store::root("test", |entries| {
+        entries.value::<Themes>(Rc::new(Themes::new()));
+        entries.value::<dyn CommentStore>(Rc::new(InMemory::new()));
+        entries.value::<dyn Memory>(Rc::new(Forgetful::new()));
+        entries.value::<Reload>(Rc::new(Reload::told_by(state.clone())));
+    });
+    let ui = Ui::new(store, component::<Gallery>(()), None, (1180.0, 800.0));
+    ui.set_theme(light());
+    settle(&ui);
+    let now = |building| {
+        *state.lock().unwrap() = building;
+        settle(&ui);
+    };
+    now(Building::Yes);
+    assert!(ui.has_text("Building…"));
+    now(Building::Failed("error[E0425]: cannot find value `x`\n --> src/item.rs:3:5".into()));
+    assert!(ui.has_role(Role::Alert, "Build") && ui.has_text("It does not compile. This is still the build before."));
+    shot(&ui, "gallery-broken.png");
+    now(Building::No);
+    assert!(!ui.has_role(Role::Alert, "Build"));
+
+    // What is being written to a comment would be lost.
+    ui.by_role(Role::Button, "Todos").click();
+    settle(&ui);
+    ui.press("c");
+    let at = frame(&ui, "Whole app");
+    press_at(&ui, at.x + 40.0, at.y + 20.0);
+    settle(&ui);
+    assert!(ui.has_role(Role::Dialog, "Comment"));
+    now(Building::Ready("/new/gallery".into()));
+    assert!(ui.has_text("The new build opens when the comment is closed") && restart::asked().is_none());
+    ui.press("Escape");
+    settle(&ui);
+    assert_eq!(restart::asked(), Some("/new/gallery".into()));
 }

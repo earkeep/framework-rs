@@ -2,5 +2,5 @@
 //! `k`, shows the same canvas in another kit.
 
 fn main() {
-    earkeep_gallery::run_kits(&kits::KITS);
+    earkeep_framework_gallery::run_kits(&kits::KITS);
 }

@@ -1,6 +1,5 @@
 use std::{
     cell::{Cell, RefCell},
-    collections::HashSet,
     ffi::OsString,
     fs::{self, Metadata},
     path::{Path, PathBuf},
@@ -13,7 +12,11 @@ use std::{
 
 use earkeep_framework::prelude::*;
 
-use crate::tree::{Found, Id, ROOT, Tree};
+use crate::{
+    removal::{How, Removal, remove},
+    shared::{Seen, taken},
+    tree::{Found, Id, ROOT, Taken, Tree},
+};
 
 /// A place where a scan can start.
 #[derive(Clone, Debug, PartialEq)]
@@ -36,7 +39,7 @@ impl Volume {
     }
 }
 
-/// The disk of the computer, which is only read.
+/// The disk of the computer.
 pub trait Disk {
     fn places(&self) -> Vec<Place>;
     fn volume(&self, path: &Path) -> Option<Volume>;
@@ -44,6 +47,10 @@ pub trait Disk {
     fn scan(&self, place: &Place) -> Arc<Scan>;
     /// Shows it in the Finder, or what the system has instead.
     fn reveal(&self, path: &Path);
+    /// Whether what is removed can be brought back.
+    fn has_trash(&self) -> bool;
+    /// Starts to remove them one after the other, and returns at once.
+    fn remove(&self, paths: Vec<PathBuf>, how: How) -> Arc<Removal>;
 }
 
 /// A scan that goes on in other threads.
@@ -81,14 +88,14 @@ impl Scan {
     fn run(self: Arc<Self>) {
         let device = fs::symlink_metadata(&self.root).map(|m| facts::device(&m)).unwrap_or_default();
         let work = Work { waiting: Mutex::new((vec![(ROOT, self.root.clone())], 0)), more: Condvar::new() };
-        let links = Mutex::new(HashSet::new());
+        let seen = Mutex::new(Seen::default());
         // Half of the processors: the computer stays usable meanwhile.
         let threads = thread::available_parallelism().map_or(2, |n| n.get() / 2).clamp(1, 6);
         thread::scope(|s| {
             for _ in 0..threads {
                 s.spawn(|| {
                     while let Some((id, path)) = work.take(self.as_ref()) {
-                        let mut found = look(&path, device, &links);
+                        let mut found = look(&path, device, &seen);
                         let names = std::mem::take(&mut found.folders);
                         let paths: Vec<_> = names.iter().map(|name| path.join(name)).collect();
                         found.folders = names;
@@ -133,7 +140,7 @@ impl Work {
     }
 }
 
-fn look(path: &Path, device: u64, links: &Mutex<HashSet<(u64, u64)>>) -> Found {
+fn look(path: &Path, device: u64, seen: &Mutex<Seen>) -> Found {
     let mut found = Found::default();
     let Ok(entries) = fs::read_dir(path) else {
         return Found { is_closed: true, ..found };
@@ -149,18 +156,24 @@ fn look(path: &Path, device: u64, links: &Mutex<HashSet<(u64, u64)>>) -> Found {
             continue;
         }
         // One file with several names takes its space once.
-        if let Some(link) = facts::shared(&about)
-            && !links.lock().unwrap_or_else(PoisonError::into_inner).insert(link)
+        let link = facts::shared(&about);
+        if let Some(link) = link
+            && !seen.lock().unwrap_or_else(PoisonError::into_inner).is_new_link(link)
         {
             continue;
         }
-        found.file(entry.file_name(), facts::size(&about));
+        let mut taken = taken(&entry.path(), &about, facts::size(&about), seen);
+        if link.is_some() {
+            // Its other names keep it.
+            taken.own = 0;
+        }
+        found.file(entry.file_name(), taken);
     }
     found
 }
 
 #[cfg(unix)]
-mod facts {
+pub(crate) mod facts {
     use std::os::unix::fs::MetadataExt;
 
     use super::*;
@@ -174,6 +187,9 @@ mod facts {
     }
     pub fn shared(about: &Metadata) -> Option<(u64, u64)> {
         (about.nlink() > 1).then(|| (about.dev(), about.ino()))
+    }
+    pub fn same(a: &Metadata, b: &Metadata) -> bool {
+        (a.dev(), a.ino()) == (b.dev(), b.ino())
     }
     #[cfg(target_os = "macos")]
     pub fn is_elsewhere(about: &Metadata) -> bool {
@@ -190,7 +206,7 @@ mod facts {
     }
 }
 #[cfg(not(unix))]
-mod facts {
+pub(crate) mod facts {
     use super::*;
 
     pub fn size(about: &Metadata) -> u64 {
@@ -201,6 +217,10 @@ mod facts {
     }
     pub fn shared(_: &Metadata) -> Option<(u64, u64)> {
         None
+    }
+    /// Asked of a folder and of those the home folder is in.
+    pub fn same(a: &Metadata, b: &Metadata) -> bool {
+        a.is_dir() && b.is_dir() && a.created().ok() == b.created().ok() && a.modified().ok() == b.modified().ok()
     }
     pub fn is_elsewhere(_: &Metadata) -> bool {
         false
@@ -259,6 +279,15 @@ impl Disk for ThisComputer {
             let _ = command.status();
         });
     }
+    fn has_trash(&self) -> bool {
+        cfg!(unix)
+    }
+    fn remove(&self, paths: Vec<PathBuf>, how: How) -> Arc<Removal> {
+        let removal = Arc::new(Removal::default());
+        let to = removal.clone();
+        thread::spawn(move || paths.iter().for_each(|path| to.add(remove(path, how))));
+        removal
+    }
 }
 
 /// A made-up disk, for stories and tests.
@@ -268,6 +297,9 @@ pub struct FakeDisk {
     /// Scans do not end by themselves.
     pub is_slow: Cell<bool>,
     pub scans: RefCell<Vec<Arc<Scan>>>,
+    pub removed: RefCell<Vec<(PathBuf, How)>>,
+    /// This one cannot be removed.
+    pub locked: RefCell<Option<PathBuf>>,
 }
 impl Default for FakeDisk {
     fn default() -> Self {
@@ -278,7 +310,14 @@ impl Default for FakeDisk {
 impl FakeDisk {
     pub fn new() -> Self {
         let volume = Cell::new(Volume { total: 500 * GB, available: 180 * GB });
-        Self { volume, revealed: RefCell::default(), is_slow: Cell::default(), scans: RefCell::default() }
+        Self {
+            volume,
+            revealed: RefCell::default(),
+            is_slow: Cell::default(),
+            scans: RefCell::default(),
+            removed: RefCell::default(),
+            locked: RefCell::default(),
+        }
     }
 }
 const GB: u64 = 1_000_000_000;
@@ -303,15 +342,34 @@ impl Disk for FakeDisk {
     fn reveal(&self, path: &Path) {
         self.revealed.borrow_mut().push(path.to_owned());
     }
+    fn has_trash(&self) -> bool {
+        true
+    }
+    fn remove(&self, paths: Vec<PathBuf>, how: How) -> Arc<Removal> {
+        let removal = Arc::new(Removal::default());
+        for path in paths {
+            if self.locked.borrow().as_ref() == Some(&path) {
+                removal.add(Err("it may not be removed".into()));
+            } else {
+                removal.add(Ok(()));
+                self.removed.borrow_mut().push((path, how));
+            }
+        }
+        removal
+    }
 }
 
-/// In tenths of a gigabyte.
+/// In tenths of a gigabyte. A third of what was built or installed is shared with copies.
 pub fn made_up(tree: &mut Tree) {
     let mut fill = |id: Id, folders: &[&str], files: &[(&str, u64)], small: (u64, u64)| {
-        let large = files.iter().map(|(name, size)| (OsString::from(name), size * GB / 10)).collect();
+        let is_shared = matches!(&*tree.name(id), "target" | "node_modules");
+        let taken = |tenths: u64, files| {
+            let size = tenths * GB / 10;
+            Taken { size, own: if is_shared { size * 2 / 3 } else { size }, files }
+        };
+        let large = files.iter().map(|(name, size)| (OsString::from(name), taken(*size, 1))).collect();
         let folders = folders.iter().map(OsString::from).collect();
-        let (small_files, small_size) = (small.0, small.1 * GB / 10);
-        tree.fill(id, Found { folders, large, small_files, small_size, is_closed: false })
+        tree.fill(id, Found { folders, large, small: taken(small.1, small.0), is_closed: false })
     };
     let top = fill(ROOT, &["Library", "Movies", "Projects", "Pictures", "Downloads", "Documents"], &[], (12, 1));
     let library = fill(top[0], &["Caches", "Application Support", "Containers", "Mail"], &[], (820, 6));

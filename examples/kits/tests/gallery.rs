@@ -3,11 +3,12 @@
 use std::{fs, path::Path};
 
 use earkeep_framework::{container::Store, prelude::*, view::component};
-use earkeep_gallery::{
+use earkeep_framework_gallery::{
     Gallery, Themes,
     comments::{CommentStore, InMemory},
     light,
     memory::{Forgetful, Memory},
+    reload::Reload,
 };
 
 fn shot(ui: &Ui, name: &str) {
@@ -22,6 +23,7 @@ fn gallery(memory: &Rc<dyn Memory>) -> Ui {
         entries.value::<Themes>(Rc::new(Themes { kits: &kits::KITS, ..Themes::new() }));
         entries.value::<dyn CommentStore>(Rc::new(InMemory::new()));
         entries.value::<dyn Memory>(memory);
+        entries.value::<Reload>(Rc::new(Reload::new()));
     });
     let ui = Ui::new(store, component::<Gallery>(()), None, (1280.0, 860.0));
     ui.set_theme(light());
