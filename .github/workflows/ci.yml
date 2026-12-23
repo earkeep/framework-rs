@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        os: [macos-15, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -36,7 +36,7 @@ jobs:
       # A GPU in software, for the tests that draw.
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libfontconfig1-dev mesa-vulkan-drivers
-      - run: cargo test --workspace
+      - run: cargo test --workspace --no-fail-fast
 
   oldest-rust:
     runs-on: ubuntu-latest

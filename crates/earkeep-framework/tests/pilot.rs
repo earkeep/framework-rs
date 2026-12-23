@@ -82,5 +82,5 @@ fn the_outline_leads_to_the_code() {
     let ui = mount_plain::<Page>(());
     let page = outline(ui.tree(), true, true);
     let add = page.lines().find(|l| l.contains("\"Add\"")).unwrap();
-    assert!(add.contains("tests/pilot.rs:") && add.contains("Page") && add.contains(" size "), "{add}");
+    assert!(add.contains("pilot.rs:") && add.contains("Page") && add.contains(" size "), "{add}");
 }
