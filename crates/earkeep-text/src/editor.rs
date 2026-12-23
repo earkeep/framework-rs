@@ -2,7 +2,7 @@ use earkeep_scene::{GlyphRun, Rect};
 use earkeep_style::Color;
 use parley::{PlainEditor, PlainEditorDriver, StyleProperty, TextWrapMode};
 
-use crate::paragraph::{SpanIndex, TextStyle, runs, with_fonts};
+use crate::paragraph::{CARET_WIDTH, SpanIndex, TextStyle, rect, runs, with_fonts};
 
 /// Where the caret goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,10 +37,6 @@ pub struct Editor {
 }
 
 const UNDO_LIMIT: usize = 200;
-
-fn rect(b: parley::BoundingBox) -> Rect {
-    Rect::new(b.x0 as f32, b.y0 as f32, (b.x1 - b.x0) as f32, (b.y1 - b.y0) as f32)
-}
 
 impl Editor {
     pub fn new(multiline: bool) -> Self {
@@ -206,7 +202,7 @@ impl Editor {
     /// The caret, from the text's top left corner.
     pub fn caret(&mut self) -> Option<Rect> {
         self.drive(|d| d.refresh_layout());
-        self.inner.cursor_geometry(1.5).map(rect)
+        self.inner.cursor_geometry(CARET_WIDTH).map(rect)
     }
 
     /// Where an input method should not put its window.

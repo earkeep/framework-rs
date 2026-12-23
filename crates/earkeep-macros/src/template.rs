@@ -10,7 +10,7 @@ use crate::{
 /// Name, tag, and the attributes that only make sense there.
 const ELEMENTS: &[(&str, &str, &[&str])] = &[
     ("box", "Box", &[]),
-    ("text", "Text", &[]),
+    ("text", "Text", &["caret", "selected"]),
     ("span", "Span", &[]),
     ("button", "Button", &["disabled"]),
     ("input", "Input", &["disabled", "placeholder", "value", "bind", "readonly"]),
@@ -37,11 +37,13 @@ const EVENTS: &[(&str, &str)] = &[
     ("keydown", "KeyDown"),
     ("keyup", "KeyUp"),
     ("input", "Input"),
+    ("commit", "Commit"),
     ("change", "Change"),
     ("submit", "Submit"),
     ("focus", "Focus"),
     ("blur", "Blur"),
     ("dismiss", "Dismiss"),
+    ("resize", "Resize"),
 ];
 
 fn rt() -> TokenStream {

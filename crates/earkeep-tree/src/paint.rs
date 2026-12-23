@@ -145,10 +145,34 @@ impl Inner {
                 let width = node.layout.size.width - insets[1] - insets[3];
                 let colors: Vec<_> = node.span_owners.iter().map(|o| self.nodes[*o].look_at(now).color).collect();
                 let color = |span: usize| colors.get(span).copied().unwrap_or(look.color);
+                let at = Point::new(content.x, content.y);
+                let moved = |r: Rect| Rect::new(r.x + at.x, r.y + at.y, r.w, r.h);
+                let shown = if self.has_ellipsis(owner) { paragraph.with_ellipsis(width) } else { &mut paragraph };
+                for (i, own) in node.span_owners.iter().enumerate() {
+                    let around = self.path(*own).into_iter().take_while(|n| self.nodes[*n].tag != Tag::Text);
+                    let around: Vec<_> = around.filter(|n| self.nodes[*n].tag == Tag::Span).collect();
+                    for look in around.iter().rev().map(|n| self.nodes[*n].look_at(now)) {
+                        if !matches!(look.background, Fill::None) {
+                            shown.fit(Some(width));
+                            shown.behind(i).into_iter().for_each(|r| paint_box(brush, moved(r), [0.0; 4], &look));
+                        }
+                    }
+                }
+                if let Some(range) = node.attrs.selected.clone() {
+                    paragraph.fit(Some(width));
+                    let behind = self.theme.color(&token::accent).fade(0.3);
+                    paragraph.selection(range).into_iter().for_each(|part| brush.rect(moved(part), behind, 0.0));
+                }
                 if !paragraph.text().is_empty() {
                     let drawn = if self.has_ellipsis(owner) { paragraph.with_ellipsis(width) } else { &mut paragraph };
                     drawn.fit(Some(width));
-                    brush.text(drawn.runs(color), Point::new(content.x, content.y));
+                    brush.text(drawn.runs(color), at);
+                }
+                if let Some((_, offset)) = self.shown_caret().filter(|(text, _)| *text == id)
+                    && self.caret_blinks_on(now)
+                {
+                    paragraph.fit(Some(width));
+                    brush.rect(moved(paragraph.caret(offset)), look.caret, 0.0);
                 }
                 self.nodes[id].paragraph = Some(paragraph);
             }
@@ -209,7 +233,7 @@ impl Inner {
         let placeholder = self.theme.color(&token::text_3);
         let selection = self.theme.color(&token::accent).fade(0.3);
         let style = self.text_style(id);
-        let shows_caret = (((now - self.caret_since.as_secs_f64()).max(0.0) / BLINK) as u64).is_multiple_of(2);
+        let shows_caret = self.caret_blinks_on(now);
         let node = &mut self.nodes[id];
         let room = Rect::new(content.x - 1.0, content.y - 1.0, content.w + 2.0, content.h + 2.0);
         brush.clip = brush.clip.and(Clip::new(brush.transform.bounds(room)));
@@ -241,7 +265,47 @@ impl Inner {
         }
     }
 
+    fn caret_blinks_on(&self, now: f64) -> bool {
+        (((now - self.caret_since.as_secs_f64()).max(0.0) / BLINK) as u64).is_multiple_of(2)
+    }
+
+    /// The `text` with a caret, if the focus is on it or on what it is in.
+    pub fn shown_caret(&self) -> Option<(NodeId, usize)> {
+        let (focused, id) = (self.focused?, self.caret_in?);
+        let offset = self.nodes.get(id)?.attrs.caret?;
+        self.path(id).contains(&focused).then_some((id, offset))
+    }
+
+    /// Calls `f` with the paragraph of a `text`, broken as it is drawn, where it starts before
+    /// transforms, and what undoes those.
+    pub fn in_paragraph<R>(&mut self, id: NodeId, f: impl FnOnce(&Paragraph, Point, Affine) -> R) -> Option<R> {
+        if self.nodes.get(id)?.tag != Tag::Text {
+            return None;
+        }
+        let mut paragraph = self.take_paragraph(id);
+        let node = &self.nodes[id];
+        let insets = node.insets();
+        paragraph.fit(Some(node.layout.size.width - insets[1] - insets[3]));
+        let content = node.content_rect();
+        let inverse = node.placed.transform.inverse().unwrap_or(Affine::IDENTITY);
+        let result = f(&paragraph, Point::new(content.x, content.y), inverse);
+        self.nodes[id].paragraph = Some(paragraph);
+        Some(result)
+    }
+
+    /// In the window.
+    pub fn text_caret(&mut self, id: NodeId, offset: usize) -> Option<Rect> {
+        let transform = self.nodes.get(id)?.placed.transform;
+        self.in_paragraph(id, |paragraph, at, _| {
+            let r = paragraph.caret(offset);
+            transform.bounds(Rect::new(r.x + at.x, r.y + at.y, r.w, r.h))
+        })
+    }
+
     pub fn caret_rect(&mut self) -> Option<Rect> {
+        if let Some((id, offset)) = self.shown_caret() {
+            return self.text_caret(id, offset);
+        }
         let node = &mut self.nodes[self.focused?];
         if node.attrs.read_only {
             return None;

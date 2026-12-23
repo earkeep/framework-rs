@@ -120,7 +120,8 @@ impl Tree {
         };
         let mut event = self.pointer_event(EventKind::PointerDown, target, p, button, modifiers);
         event.clicks = clicks;
-        if !dispatch(self, &event) || !self.exists(target) || button != Button::Left {
+        let focuses = dispatch(self, &event);
+        if !self.exists(target) || button != Button::Left {
             return;
         }
         let path = self.path(target);
@@ -128,6 +129,10 @@ impl Tree {
             s.pointer.pressed = Some(target);
             path.iter().for_each(|id| s.set_state(*id, State::Active, true));
         });
+        // As in browsers, a click still follows.
+        if !focuses {
+            return;
+        }
         let takes = path.iter().copied().find(|id| self.read(|s| s.nodes[*id].can_focus()));
         self.focus(takes);
         if let Some((inner, p)) = self.embedded(target, p) {
@@ -297,11 +302,23 @@ impl Tree {
     }
 
     fn submit_from(&self, id: NodeId) -> bool {
+        let changed = self.edit(|s| {
+            let text = s.nodes[id].editor.as_ref()?.text();
+            let changed = text != s.value_at_focus;
+            s.value_at_focus = text;
+            Some(changed)
+        });
+        if changed == Some(true) {
+            dispatch(self, &Event::new(self, EventKind::Change, id));
+        }
+        if !self.exists(id) {
+            return true;
+        }
         let form = self.path(id).into_iter().find(|id| self.tag(*id) == Tag::Form);
         if let Some(form) = form {
             dispatch(self, &Event::new(self, EventKind::Submit, form));
         }
-        form.is_some()
+        form.is_some() || changed == Some(true)
     }
 
     /// Returns whether the key did something, so that the system need not.
@@ -515,7 +532,9 @@ impl Tree {
         if let Some((inner, _)) = self.focused().and_then(|id| self.embedded(id, Point::default())) {
             return inner.commit(text);
         }
-        if let Some(id) = self.focused().filter(|id| self.read(|s| !s.nodes[*id].attrs.read_only)) {
+        if let Some(id) = self.focused().filter(|id| self.read(|s| s.nodes[*id].editor.is_none())) {
+            dispatch(self, &Event { value: Some(text.into()), ..Event::new(self, EventKind::Commit, id) });
+        } else if let Some(id) = self.focused().filter(|id| self.read(|s| !s.nodes[*id].attrs.read_only)) {
             self.edit_text(id, |editor| {
                 editor.compose("", None);
                 editor.insert(text);

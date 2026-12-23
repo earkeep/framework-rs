@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::{ops::Range, rc::Rc};
 
 use earkeep_reactive::Value;
 use earkeep_scene::Image;
@@ -110,6 +110,10 @@ impl El {
         stroke(Stroke: f32),
         modal(Modal: bool),
         decorative(Decorative: bool),
+        /// Where the caret is in a `text`, in bytes. It shows while the focus is on what it is in.
+        caret(Caret: Option<usize>),
+        /// The part of a `text` that is drawn as selected.
+        selected(Selected: Option<Range<usize>>),
     }
 
     /// Ties the text of an input, or the state of a checkbox, to a [`Value`], both ways.

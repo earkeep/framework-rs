@@ -60,7 +60,7 @@ impl Tree {
             let visible = s.by_keyboard || types;
             s.set_state(id, State::FocusVisible, visible);
             s.value_at_focus = s.nodes[id].editor.as_ref().map(|e| e.text()).unwrap_or_default();
-            s.show_caret = types;
+            s.show_caret = types || s.shown_caret().is_some();
         });
         dispatch(self, &Event::new(self, EventKind::Focus, id));
     }

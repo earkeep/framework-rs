@@ -105,9 +105,10 @@ impl Ui {
     pub fn tree(&self) -> &Tree {
         &self.tree
     }
-    /// A service, to look at what a click did.
+    /// A service, to look at what a click did: one that the page is using, or one of the
+    /// container that it was mounted in.
     pub fn get<T: ?Sized + 'static>(&self) -> Rc<T> {
-        self.store.get()
+        self.store.in_use().unwrap_or_else(|| self.store.get())
     }
     /// The stub the story was made with.
     pub fn stub<S: 'static>(&self) -> Rc<S> {

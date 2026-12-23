@@ -5,7 +5,8 @@ use earkeep_scene::{Affine, Clip, Point, Rect, Scene};
 use earkeep_style::{ContainerType, Overflow, PointerEvents, Visibility};
 
 use crate::{
-    NodeId, Tag, Tree,
+    Event, EventKind, NodeId, Tag, Tree,
+    event::dispatch,
     node::{Node, Placed},
     tree::Inner,
 };
@@ -40,13 +41,14 @@ impl Tree {
             inner.update(seconds);
             inner.paint(seconds)
         };
+        self.tell_resized();
         // What is under the pointer may be something else now, without the pointer moving.
         self.refresh_hover();
         let next = self.read(|s| {
             if s.nodes.values().any(|n| n.placed.visible && n.is_animating(seconds)) {
                 return Next::Now;
             }
-            let blinks = s.focused.is_some_and(|id| s.nodes[id].editor.is_some());
+            let blinks = s.focused.is_some_and(|id| s.nodes[id].editor.is_some()) || s.shown_caret().is_some();
             if s.embedded_next.contains(&Next::Now) {
                 return Next::Now;
             }
@@ -58,6 +60,22 @@ impl Tree {
             Next::At(s.caret_since + Duration::from_secs_f64(((since / BLINK).floor() + 1.0) * BLINK))
         });
         Frame { scene, next: if self.needs_frame() { Next::Now } else { next } }
+    }
+
+    fn tell_resized(&self) {
+        let resized: Vec<_> = {
+            let inner = &mut *self.0.state.borrow_mut();
+            let nodes = &mut inner.nodes;
+            let changed = |id: &NodeId| {
+                let node = &mut nodes[*id];
+                let size = Some((node.placed.rect.w, node.placed.rect.h));
+                node.placed.visible && std::mem::replace(&mut node.size_was, size) != size
+            };
+            inner.resize_listeners.iter().copied().filter(changed).collect()
+        };
+        for id in resized.into_iter().filter(|id| self.exists(*id)) {
+            dispatch(self, &Event::new(self, EventKind::Resize, id));
+        }
     }
 
     /// Brings styles and layout up to date without painting, for code that needs [`Tree::bounds`].
@@ -255,6 +273,14 @@ impl Inner {
 
     /// Returns whether it scrolled.
     fn scroll_to_caret(&mut self) -> bool {
+        if let Some((id, offset)) = self.shown_caret() {
+            let rect = self.in_paragraph(id, |p, at, _| {
+                let r = p.caret(offset);
+                Rect::new(r.x + at.x, r.y + at.y, r.w, r.h)
+            });
+            // With some of what is around it.
+            return rect.is_some_and(|r| self.show_rect(id, r.grow(r.h / 2.0)));
+        }
         let Some(id) = self.focused else { return false };
         let node = &mut self.nodes[id];
         let content = node.content_rect();

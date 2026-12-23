@@ -1,0 +1,103 @@
+//! The properties at the top of the file.
+
+use earkeep_framework::prelude::*;
+
+use crate::{editor::Mode, md::frontmatter::Field, model::DocModel, theme::token};
+
+#[view_model]
+pub trait PropertiesViewModel {
+    fn fields(&self) -> Vec<(String, Field)>;
+    /// Only while editing: a property cannot hold a suggestion.
+    fn can_change(&self) -> bool;
+    fn set(&self, key: String, to: String);
+}
+pub struct PropertiesVm {
+    model: Rc<DocModel>,
+}
+#[service]
+impl PropertiesVm {
+    pub fn new(model: Rc<DocModel>) -> Self {
+        Self { model }
+    }
+}
+impl PropertiesViewModel for PropertiesVm {
+    #[computed]
+    fn fields(&self) -> Vec<(String, Field)> {
+        self.model.read(|e| e.fields()).unwrap_or_default()
+    }
+    #[computed]
+    fn can_change(&self) -> bool {
+        self.model.read(|e| e.mode() == Mode::Edit && e.can_change()).unwrap_or(false)
+    }
+    fn set(&self, key: String, to: String) {
+        self.model.change(|e| e.set_field(&key, &to));
+        self.model.write();
+    }
+}
+
+#[derive(Default)]
+pub struct Properties;
+
+#[component]
+impl View for Properties {
+    type Vm = dyn PropertiesViewModel;
+
+    fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
+        view! {
+            {(!vm.fields().is_empty()).then(|| view! {
+                <box style={GRID} role="group" label="Properties">
+                    {repeat(vm.fields(), |(key, _)| key.clone(), |(key, field)| view! {
+                        <text style={KEY}>{key.clone()}</text>
+                        {value(&key, &field, &vm)}
+                    })}
+                </box>
+            })}
+        }
+    }
+}
+
+fn value(key: &str, field: &Field, vm: &Rc<dyn PropertiesViewModel>) -> Template {
+    let (key, vm) = (key.to_owned(), vm.clone());
+    match field.clone() {
+        Field::Bool(on) => view! {
+            <checkbox
+                label={key.clone()} checked={on} disabled={!vm.can_change()}
+                on:change={|e| vm.set(key.clone(), e.checked().to_string())}
+            />
+        },
+        Field::Text(text) | Field::Number(text) | Field::List(text) if vm.can_change() => view! {
+            <input label={key.clone()} style={FIELD} value={text.clone()} on:change={|e| vm.set(key.clone(), e.value())} />
+        },
+        Field::Text(text) | Field::Number(text) | Field::List(text) | Field::Other(text) => {
+            view! { <text style={VALUE}>{text}</text> }
+        }
+    }
+}
+
+const GRID: Style = css! {
+    display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 4px 18px;
+    margin-bottom: 18px; padding: 10px 14px; border: 1px solid $border; border-radius: 10px; font-size: 13px;
+};
+const KEY: Style = css! { color: $text-2; };
+const VALUE: Style = css! { padding: 5px 0; };
+const FIELD: Style = css! { padding: 4px 8px; margin-left: -9px; };
+
+stories! { title: "Components/Properties" }
+
+fn story(can_change: bool) -> Story<Properties> {
+    let fields = vec![
+        ("title".to_owned(), Field::Text("Launch notes".into())),
+        ("tags".to_owned(), Field::List("beta, importer".into())),
+        ("draft".to_owned(), Field::Bool(true)),
+    ];
+    Story::of(PropertiesStub { fields: fields.into(), can_change: can_change.into(), ..Default::default() })
+        .size(420.0, 160.0)
+}
+#[story]
+fn shown() -> Story<Properties> {
+    story(false)
+}
+#[story]
+fn editable() -> Story<Properties> {
+    story(true)
+}

@@ -9,6 +9,8 @@ The design and its alternatives are in `design/index.html`.
 ```sh
 cargo run -p todos                 # the sample app
 cargo run -p todos --bin gallery   # its stories
+cargo run -p markdown -- notes.md  # a markdown editor
+cargo run -p markdown --bin markdown-gallery
 cargo test --workspace
 ```
 
@@ -39,6 +41,17 @@ const ROW: Style = css! { display: flex; gap: 8px; padding: 16px; };
 ```
 
 A larger one, with ViewModels, a container, storage, stories and tests, is `examples/todos`. Start with `app.rs`.
+
+## The markdown editor
+
+`examples/markdown` is Earkeep's document editor on this framework. Without a file it opens a copy of its sample.
+
+- Viewing, Suggesting and Editing (Cmd+Option+3, 2 and 1). While suggesting, what you type and delete is written as CriticMarkup: `{++added++}`, `{--deleted--}`, `{~~old~>new~~}`. Notes are `{==words==}{>>note<<}`. Who wrote each and when is in a YAML block at the end of the file.
+- Only what you change is written; every other byte of the file stays. If someone else changes the file meanwhile, both changes are kept, or you are told that it was not possible.
+- `src/md` reads, edits and prints markdown and knows nothing of windows. `src/editor` adds the selection, modes, history and notes. The rest is views.
+- `tests` are Earkeep's TypeScript tests in Rust. `SCREENSHOTS=folder cargo test -p markdown --test app` draws the app into a folder, and `FUZZ_MS=60000 cargo test -p markdown --test fuzz` tries random edits for longer.
+
+Suggestions cannot be accepted or rejected with a button. Only local PNG pictures are shown.
 
 ## Crates
 

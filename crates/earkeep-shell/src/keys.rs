@@ -8,7 +8,8 @@ use winit::{
 
 /// Named as the DOM names keys, which is also what winit calls them.
 pub fn press(event: &KeyEvent, modifiers: Modifiers) -> KeyPress {
-    let key = match &event.logical_key {
+    let logical = plain(event, modifiers).unwrap_or_else(|| event.logical_key.clone());
+    let key = match &logical {
         Key::Named(NamedKey::Space) => " ".to_owned(),
         Key::Named(NamedKey::Super) => "Meta".to_owned(),
         Key::Named(named) => format!("{named:?}"),
@@ -17,6 +18,17 @@ pub fn press(event: &KeyEvent, modifiers: Modifiers) -> KeyPress {
         Key::Unidentified(_) => "Unidentified".to_owned(),
     };
     KeyPress { key: key.into(), text: event.text.as_ref().map(|t| t.as_str().into()), modifiers, repeat: event.repeat }
+}
+
+/// With Option a Mac key is another letter: `µ` for `m`. In a shortcut it means the letter on it.
+#[cfg(target_os = "macos")]
+fn plain(event: &KeyEvent, modifiers: Modifiers) -> Option<Key> {
+    use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
+    (modifiers.alt && modifiers.meta).then(|| event.key_without_modifiers())
+}
+#[cfg(not(target_os = "macos"))]
+fn plain(_: &KeyEvent, _: Modifiers) -> Option<Key> {
+    None
 }
 
 pub fn cursor(cursor: Cursor) -> CursorIcon {

@@ -2,7 +2,7 @@ use std::{
     any::{Any, TypeId, type_name},
     cell::RefCell,
     collections::HashMap,
-    rc::Rc,
+    rc::{Rc, Weak},
 };
 
 use earkeep_lifecycle::Life;
@@ -94,6 +94,7 @@ pub struct Store {
     entries: HashMap<TypeId, Entry>,
     built: RefCell<HashMap<TypeId, Rc<dyn Any>>>,
     building: RefCell<Vec<&'static str>>,
+    below: RefCell<Vec<Weak<Store>>>,
     life: Life,
 }
 
@@ -107,6 +108,7 @@ impl Store {
             entries: entries.0,
             built: RefCell::default(),
             building: RefCell::default(),
+            below: RefCell::default(),
             life,
         })
     }
@@ -117,7 +119,12 @@ impl Store {
 
     /// A store below this one. It ends with `life`.
     pub fn child(self: &Rc<Self>, name: &'static str, life: Life, fill: impl FnOnce(&mut Entries)) -> Rc<Self> {
-        Self::new(name, Some(self.clone()), life, fill)
+        let child = Self::new(name, Some(self.clone()), life, fill);
+        let mut below = self.below.borrow_mut();
+        below.retain(|s| s.strong_count() > 0);
+        below.push(Rc::downgrade(&child));
+        drop(below);
+        child
     }
 
     pub fn open<C: Container>(self: &Rc<Self>, life: Life) -> Rc<Self> {
@@ -137,6 +144,13 @@ impl Store {
     /// The shared `T`, built on first use in the nearest store that provides it (DI-10).
     pub fn get<T: ?Sized + 'static>(self: &Rc<Self>) -> Rc<T> {
         self.find(None, &self.life)
+    }
+
+    /// The shared `T` that a view further down is using, for tests. A service never gets at what
+    /// is below it.
+    pub fn in_use<T: ?Sized + 'static>(&self) -> Option<Rc<T>> {
+        let own = self.built.borrow().get(&TypeId::of::<T>()).and_then(|any| any.downcast_ref::<Rc<T>>().cloned());
+        own.or_else(|| self.below.borrow().iter().filter_map(Weak::upgrade).find_map(|s| s.in_use()))
     }
 
     /// The `T` for a view: the shared one, or a new one made from the view's props.

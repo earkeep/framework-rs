@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::{ops::Range, rc::Rc};
 
 use earkeep_scene::{Affine, Clip, Image, Point, Rect};
 use earkeep_style::{Sheet, State, Str, Style};
@@ -63,6 +63,11 @@ pub enum Attr {
     Modal(bool),
     /// Not visible to screen readers.
     Decorative(bool),
+    /// Where the caret is in a `text`, in bytes. It shows while the focus is on the text or on
+    /// what it is in. For editors that do more than an input can.
+    Caret(Option<usize>),
+    /// The part of a `text` that is drawn as selected.
+    Selected(Option<Range<usize>>),
     OnEdit(Rc<dyn Fn(&str)>),
     OnCheck(Rc<dyn Fn(bool)>),
 }
@@ -97,6 +102,8 @@ kinds!(
     Stroke,
     Modal,
     Decorative,
+    Caret,
+    Selected,
     OnEdit,
     OnCheck
 );
@@ -120,6 +127,8 @@ pub(crate) struct Attrs {
     pub stroke: Option<f32>,
     pub modal: bool,
     pub decorative: bool,
+    pub caret: Option<usize>,
+    pub selected: Option<Range<usize>>,
     pub on_edit: Option<Rc<dyn Fn(&str)>>,
     pub on_check: Option<Rc<dyn Fn(bool)>>,
 }
@@ -199,6 +208,7 @@ pub(crate) struct Node {
     pub inside: Clip,
     /// The content's size when `@container` conditions were last answered.
     pub container_was: (f32, f32),
+    pub size_was: Option<(f32, f32)>,
     pub look: Look,
     pub animation: Option<Animation>,
 }
@@ -232,6 +242,7 @@ impl Node {
             placed: Placed::default(),
             inside: Clip::new(Rect::default()),
             container_was: (-1.0, -1.0),
+            size_was: None,
             look: Look::default(),
             animation: None,
         }

@@ -1,0 +1,3572 @@
+[
+ {
+  "name": "commonmark 1 (Tabs)",
+  "src": "\tfoo\tbaz\t\tbim\n",
+  "html": "<pre><code>foo\tbaz\t\tbim\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 2 (Tabs)",
+  "src": "  \tfoo\tbaz\t\tbim\n",
+  "html": "<pre><code>foo\tbaz\t\tbim\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 3 (Tabs)",
+  "src": "    a\ta\n    ὐ\ta\n",
+  "html": "<pre><code>a\ta\nὐ\ta\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 4 (Tabs)",
+  "src": "  - foo\n\n\tbar\n",
+  "html": "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 5 (Tabs)",
+  "src": "- foo\n\n\t\tbar\n",
+  "html": "<ul>\n<li>\n<p>foo</p>\n<pre><code>  bar\n</code></pre>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 6 (Tabs)",
+  "src": ">\t\tfoo\n",
+  "html": "<blockquote>\n<pre><code>  foo\n</code></pre>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 7 (Tabs)",
+  "src": "-\t\tfoo\n",
+  "html": "<ul>\n<li>\n<pre><code>  foo\n</code></pre>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 8 (Tabs)",
+  "src": "    foo\n\tbar\n",
+  "html": "<pre><code>foo\nbar\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 9 (Tabs)",
+  "src": " - foo\n   - bar\n\t - baz\n",
+  "html": "<ul>\n<li>foo\n<ul>\n<li>bar\n<ul>\n<li>baz</li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 10 (Tabs)",
+  "src": "#\tFoo\n",
+  "html": "<h1>Foo</h1>\n"
+ },
+ {
+  "name": "commonmark 11 (Tabs)",
+  "src": "*\t*\t*\t\n",
+  "html": "<hr>\n"
+ },
+ {
+  "name": "commonmark 12 (Backslash escapes)",
+  "src": "\\!\\\"\\#\\$\\%\\&\\'\\(\\)\\*\\+\\,\\-\\.\\/\\:\\;\\<\\=\\>\\?\\@\\[\\\\\\]\\^\\_\\`\\{\\|\\}\\~\n",
+  "html": "<p>!&quot;#$%&amp;'()*+,-./:;&lt;=&gt;?@[\\]^_`{|}~</p>\n"
+ },
+ {
+  "name": "commonmark 13 (Backslash escapes)",
+  "src": "\\\t\\A\\a\\ \\3\\φ\\«\n",
+  "html": "<p>\\\t\\A\\a\\ \\3\\φ\\«</p>\n"
+ },
+ {
+  "name": "commonmark 14 (Backslash escapes)",
+  "src": "\\*not emphasized*\n\\<br/> not a tag\n\\[not a link](/foo)\n\\`not code`\n1\\. not a list\n\\* not a list\n\\# not a heading\n\\[foo]: /url \"not a reference\"\n\\&ouml; not a character entity\n",
+  "html": "<p>*not emphasized*\n&lt;br/&gt; not a tag\n[not a link](/foo)\n`not code`\n1. not a list\n* not a list\n# not a heading\n[foo]: /url &quot;not a reference&quot;\n&amp;ouml; not a character entity</p>\n"
+ },
+ {
+  "name": "commonmark 15 (Backslash escapes)",
+  "src": "\\\\*emphasis*\n",
+  "html": "<p>\\<em>emphasis</em></p>\n"
+ },
+ {
+  "name": "commonmark 16 (Backslash escapes)",
+  "src": "foo\\\nbar\n",
+  "html": "<p>foo<br>\nbar</p>\n"
+ },
+ {
+  "name": "commonmark 17 (Backslash escapes)",
+  "src": "`` \\[\\` ``\n",
+  "html": "<p><code>\\[\\`</code></p>\n"
+ },
+ {
+  "name": "commonmark 18 (Backslash escapes)",
+  "src": "    \\[\\]\n",
+  "html": "<pre><code>\\[\\]\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 19 (Backslash escapes)",
+  "src": "~~~\n\\[\\]\n~~~\n",
+  "html": "<pre><code>\\[\\]\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 20 (Backslash escapes)",
+  "src": "<https://example.com?find=\\*>\n",
+  "html": "<p><a href=\"https://example.com?find=%5C*\">https://example.com?find=\\*</a></p>\n"
+ },
+ {
+  "name": "commonmark 21 (Backslash escapes)",
+  "src": "<a href=\"/bar\\/)\">\n",
+  "html": "<p>&lt;a href=&quot;/bar/)&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 22 (Backslash escapes)",
+  "src": "[foo](/bar\\* \"ti\\*tle\")\n",
+  "html": "<p><a href=\"/bar*\" title=\"ti*tle\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 23 (Backslash escapes)",
+  "src": "[foo]\n\n[foo]: /bar\\* \"ti\\*tle\"\n",
+  "html": "<p><a href=\"/bar*\" title=\"ti*tle\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 24 (Backslash escapes)",
+  "src": "``` foo\\+bar\nfoo\n```\n",
+  "html": "<pre><code class=\"language-foo+bar\">foo\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 25 (Entity and numeric character references)",
+  "src": "&nbsp; &amp; &copy; &AElig; &Dcaron;\n&frac34; &HilbertSpace; &DifferentialD;\n&ClockwiseContourIntegral; &ngE;\n",
+  "html": "<p>  &amp; © Æ Ď\n¾ ℋ ⅆ\n∲ ≧̸</p>\n"
+ },
+ {
+  "name": "commonmark 26 (Entity and numeric character references)",
+  "src": "&#35; &#1234; &#992; &#0;\n",
+  "html": "<p># Ӓ Ϡ �</p>\n"
+ },
+ {
+  "name": "commonmark 27 (Entity and numeric character references)",
+  "src": "&#X22; &#XD06; &#xcab;\n",
+  "html": "<p>&quot; ആ ಫ</p>\n"
+ },
+ {
+  "name": "commonmark 28 (Entity and numeric character references)",
+  "src": "&nbsp &x; &#; &#x;\n&#87654321;\n&#abcdef0;\n&ThisIsNotDefined; &hi?;\n",
+  "html": "<p>&amp;nbsp &amp;x; &amp;#; &amp;#x;\n&amp;#87654321;\n&amp;#abcdef0;\n&amp;ThisIsNotDefined; &amp;hi?;</p>\n"
+ },
+ {
+  "name": "commonmark 29 (Entity and numeric character references)",
+  "src": "&copy\n",
+  "html": "<p>&amp;copy</p>\n"
+ },
+ {
+  "name": "commonmark 30 (Entity and numeric character references)",
+  "src": "&MadeUpEntity;\n",
+  "html": "<p>&amp;MadeUpEntity;</p>\n"
+ },
+ {
+  "name": "commonmark 31 (Entity and numeric character references)",
+  "src": "<a href=\"&ouml;&ouml;.html\">\n",
+  "html": "<p>&lt;a href=&quot;öö.html&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 32 (Entity and numeric character references)",
+  "src": "[foo](/f&ouml;&ouml; \"f&ouml;&ouml;\")\n",
+  "html": "<p><a href=\"/f%C3%B6%C3%B6\" title=\"föö\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 33 (Entity and numeric character references)",
+  "src": "[foo]\n\n[foo]: /f&ouml;&ouml; \"f&ouml;&ouml;\"\n",
+  "html": "<p><a href=\"/f%C3%B6%C3%B6\" title=\"föö\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 34 (Entity and numeric character references)",
+  "src": "``` f&ouml;&ouml;\nfoo\n```\n",
+  "html": "<pre><code class=\"language-föö\">foo\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 35 (Entity and numeric character references)",
+  "src": "`f&ouml;&ouml;`\n",
+  "html": "<p><code>f&amp;ouml;&amp;ouml;</code></p>\n"
+ },
+ {
+  "name": "commonmark 36 (Entity and numeric character references)",
+  "src": "    f&ouml;f&ouml;\n",
+  "html": "<pre><code>f&amp;ouml;f&amp;ouml;\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 37 (Entity and numeric character references)",
+  "src": "&#42;foo&#42;\n*foo*\n",
+  "html": "<p>*foo*\n<em>foo</em></p>\n"
+ },
+ {
+  "name": "commonmark 38 (Entity and numeric character references)",
+  "src": "&#42; foo\n\n* foo\n",
+  "html": "<p>* foo</p>\n<ul>\n<li>foo</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 39 (Entity and numeric character references)",
+  "src": "foo&#10;&#10;bar\n",
+  "html": "<p>foo\n\nbar</p>\n"
+ },
+ {
+  "name": "commonmark 40 (Entity and numeric character references)",
+  "src": "&#9;foo\n",
+  "html": "<p>\tfoo</p>\n"
+ },
+ {
+  "name": "commonmark 41 (Entity and numeric character references)",
+  "src": "[a](url &quot;tit&quot;)\n",
+  "html": "<p>[a](url &quot;tit&quot;)</p>\n"
+ },
+ {
+  "name": "commonmark 42 (Precedence)",
+  "src": "- `one\n- two`\n",
+  "html": "<ul>\n<li>`one</li>\n<li>two`</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 43 (Thematic breaks)",
+  "src": "***\n---\n___\n",
+  "html": "<hr>\n<hr>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 44 (Thematic breaks)",
+  "src": "+++\n",
+  "html": "<p>+++</p>\n"
+ },
+ {
+  "name": "commonmark 45 (Thematic breaks)",
+  "src": "===\n",
+  "html": "<p>===</p>\n"
+ },
+ {
+  "name": "commonmark 46 (Thematic breaks)",
+  "src": "--\n**\n__\n",
+  "html": "<p>--\n**\n__</p>\n"
+ },
+ {
+  "name": "commonmark 47 (Thematic breaks)",
+  "src": " ***\n  ***\n   ***\n",
+  "html": "<hr>\n<hr>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 48 (Thematic breaks)",
+  "src": "    ***\n",
+  "html": "<pre><code>***\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 49 (Thematic breaks)",
+  "src": "Foo\n    ***\n",
+  "html": "<p>Foo\n***</p>\n"
+ },
+ {
+  "name": "commonmark 50 (Thematic breaks)",
+  "src": "_____________________________________\n",
+  "html": "<hr>\n"
+ },
+ {
+  "name": "commonmark 51 (Thematic breaks)",
+  "src": " - - -\n",
+  "html": "<hr>\n"
+ },
+ {
+  "name": "commonmark 52 (Thematic breaks)",
+  "src": " **  * ** * ** * **\n",
+  "html": "<hr>\n"
+ },
+ {
+  "name": "commonmark 53 (Thematic breaks)",
+  "src": "-     -      -      -\n",
+  "html": "<hr>\n"
+ },
+ {
+  "name": "commonmark 54 (Thematic breaks)",
+  "src": "- - - -    \n",
+  "html": "<hr>\n"
+ },
+ {
+  "name": "commonmark 55 (Thematic breaks)",
+  "src": "_ _ _ _ a\n\na------\n\n---a---\n",
+  "html": "<p>_ _ _ _ a</p>\n<p>a------</p>\n<p>---a---</p>\n"
+ },
+ {
+  "name": "commonmark 56 (Thematic breaks)",
+  "src": " *-*\n",
+  "html": "<p><em>-</em></p>\n"
+ },
+ {
+  "name": "commonmark 57 (Thematic breaks)",
+  "src": "- foo\n***\n- bar\n",
+  "html": "<ul>\n<li>foo</li>\n</ul>\n<hr>\n<ul>\n<li>bar</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 58 (Thematic breaks)",
+  "src": "Foo\n***\nbar\n",
+  "html": "<p>Foo</p>\n<hr>\n<p>bar</p>\n"
+ },
+ {
+  "name": "commonmark 59 (Thematic breaks)",
+  "src": "Foo\n---\nbar\n",
+  "html": "<h2>Foo</h2>\n<p>bar</p>\n"
+ },
+ {
+  "name": "commonmark 60 (Thematic breaks)",
+  "src": "* Foo\n* * *\n* Bar\n",
+  "html": "<ul>\n<li>Foo</li>\n</ul>\n<hr>\n<ul>\n<li>Bar</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 61 (Thematic breaks)",
+  "src": "- Foo\n- * * *\n",
+  "html": "<ul>\n<li>Foo</li>\n<li>\n<hr>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 62 (ATX headings)",
+  "src": "# foo\n## foo\n### foo\n#### foo\n##### foo\n###### foo\n",
+  "html": "<h1>foo</h1>\n<h2>foo</h2>\n<h3>foo</h3>\n<h4>foo</h4>\n<h5>foo</h5>\n<h6>foo</h6>\n"
+ },
+ {
+  "name": "commonmark 63 (ATX headings)",
+  "src": "####### foo\n",
+  "html": "<p>####### foo</p>\n"
+ },
+ {
+  "name": "commonmark 64 (ATX headings)",
+  "src": "#5 bolt\n\n#hashtag\n",
+  "html": "<p>#5 bolt</p>\n<p>#hashtag</p>\n"
+ },
+ {
+  "name": "commonmark 65 (ATX headings)",
+  "src": "\\## foo\n",
+  "html": "<p>## foo</p>\n"
+ },
+ {
+  "name": "commonmark 66 (ATX headings)",
+  "src": "# foo *bar* \\*baz\\*\n",
+  "html": "<h1>foo <em>bar</em> *baz*</h1>\n"
+ },
+ {
+  "name": "commonmark 67 (ATX headings)",
+  "src": "#                  foo                     \n",
+  "html": "<h1>foo</h1>\n"
+ },
+ {
+  "name": "commonmark 68 (ATX headings)",
+  "src": " ### foo\n  ## foo\n   # foo\n",
+  "html": "<h3>foo</h3>\n<h2>foo</h2>\n<h1>foo</h1>\n"
+ },
+ {
+  "name": "commonmark 69 (ATX headings)",
+  "src": "    # foo\n",
+  "html": "<pre><code># foo\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 70 (ATX headings)",
+  "src": "foo\n    # bar\n",
+  "html": "<p>foo\n# bar</p>\n"
+ },
+ {
+  "name": "commonmark 71 (ATX headings)",
+  "src": "## foo ##\n  ###   bar    ###\n",
+  "html": "<h2>foo</h2>\n<h3>bar</h3>\n"
+ },
+ {
+  "name": "commonmark 72 (ATX headings)",
+  "src": "# foo ##################################\n##### foo ##\n",
+  "html": "<h1>foo</h1>\n<h5>foo</h5>\n"
+ },
+ {
+  "name": "commonmark 73 (ATX headings)",
+  "src": "### foo ###     \n",
+  "html": "<h3>foo</h3>\n"
+ },
+ {
+  "name": "commonmark 74 (ATX headings)",
+  "src": "### foo ### b\n",
+  "html": "<h3>foo ### b</h3>\n"
+ },
+ {
+  "name": "commonmark 75 (ATX headings)",
+  "src": "# foo#\n",
+  "html": "<h1>foo#</h1>\n"
+ },
+ {
+  "name": "commonmark 76 (ATX headings)",
+  "src": "### foo \\###\n## foo #\\##\n# foo \\#\n",
+  "html": "<h3>foo ###</h3>\n<h2>foo ###</h2>\n<h1>foo #</h1>\n"
+ },
+ {
+  "name": "commonmark 77 (ATX headings)",
+  "src": "****\n## foo\n****\n",
+  "html": "<hr>\n<h2>foo</h2>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 78 (ATX headings)",
+  "src": "Foo bar\n# baz\nBar foo\n",
+  "html": "<p>Foo bar</p>\n<h1>baz</h1>\n<p>Bar foo</p>\n"
+ },
+ {
+  "name": "commonmark 79 (ATX headings)",
+  "src": "## \n#\n### ###\n",
+  "html": "<h2></h2>\n<h1></h1>\n<h3></h3>\n"
+ },
+ {
+  "name": "commonmark 80 (Setext headings)",
+  "src": "Foo *bar*\n=========\n\nFoo *bar*\n---------\n",
+  "html": "<h1>Foo <em>bar</em></h1>\n<h2>Foo <em>bar</em></h2>\n"
+ },
+ {
+  "name": "commonmark 81 (Setext headings)",
+  "src": "Foo *bar\nbaz*\n====\n",
+  "html": "<h1>Foo <em>bar\nbaz</em></h1>\n"
+ },
+ {
+  "name": "commonmark 82 (Setext headings)",
+  "src": "  Foo *bar\nbaz*\t\n====\n",
+  "html": "<h1>Foo <em>bar\nbaz</em></h1>\n"
+ },
+ {
+  "name": "commonmark 83 (Setext headings)",
+  "src": "Foo\n-------------------------\n\nFoo\n=\n",
+  "html": "<h2>Foo</h2>\n<h1>Foo</h1>\n"
+ },
+ {
+  "name": "commonmark 84 (Setext headings)",
+  "src": "   Foo\n---\n\n  Foo\n-----\n\n  Foo\n  ===\n",
+  "html": "<h2>Foo</h2>\n<h2>Foo</h2>\n<h1>Foo</h1>\n"
+ },
+ {
+  "name": "commonmark 85 (Setext headings)",
+  "src": "    Foo\n    ---\n\n    Foo\n---\n",
+  "html": "<pre><code>Foo\n---\n\nFoo\n</code></pre>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 86 (Setext headings)",
+  "src": "Foo\n   ----      \n",
+  "html": "<h2>Foo</h2>\n"
+ },
+ {
+  "name": "commonmark 87 (Setext headings)",
+  "src": "Foo\n    ---\n",
+  "html": "<p>Foo\n---</p>\n"
+ },
+ {
+  "name": "commonmark 88 (Setext headings)",
+  "src": "Foo\n= =\n\nFoo\n--- -\n",
+  "html": "<p>Foo\n= =</p>\n<p>Foo</p>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 89 (Setext headings)",
+  "src": "Foo  \n-----\n",
+  "html": "<h2>Foo</h2>\n"
+ },
+ {
+  "name": "commonmark 90 (Setext headings)",
+  "src": "Foo\\\n----\n",
+  "html": "<h2>Foo\\</h2>\n"
+ },
+ {
+  "name": "commonmark 91 (Setext headings)",
+  "src": "`Foo\n----\n`\n\n<a title=\"a lot\n---\nof dashes\"/>\n",
+  "html": "<h2>`Foo</h2>\n<p>`</p>\n<h2>&lt;a title=&quot;a lot</h2>\n<p>of dashes&quot;/&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 92 (Setext headings)",
+  "src": "> Foo\n---\n",
+  "html": "<blockquote>\n<p>Foo</p>\n</blockquote>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 93 (Setext headings)",
+  "src": "> foo\nbar\n===\n",
+  "html": "<blockquote>\n<p>foo\nbar\n===</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 94 (Setext headings)",
+  "src": "- Foo\n---\n",
+  "html": "<ul>\n<li>Foo</li>\n</ul>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 95 (Setext headings)",
+  "src": "Foo\nBar\n---\n",
+  "html": "<h2>Foo\nBar</h2>\n"
+ },
+ {
+  "name": "commonmark 96 (Setext headings)",
+  "src": "---\nFoo\n---\nBar\n---\nBaz\n",
+  "html": "<hr>\n<h2>Foo</h2>\n<h2>Bar</h2>\n<p>Baz</p>\n"
+ },
+ {
+  "name": "commonmark 97 (Setext headings)",
+  "src": "\n====\n",
+  "html": "<p>====</p>\n"
+ },
+ {
+  "name": "commonmark 98 (Setext headings)",
+  "src": "---\n---\n",
+  "html": "<hr>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 99 (Setext headings)",
+  "src": "- foo\n-----\n",
+  "html": "<ul>\n<li>foo</li>\n</ul>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 100 (Setext headings)",
+  "src": "    foo\n---\n",
+  "html": "<pre><code>foo\n</code></pre>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 101 (Setext headings)",
+  "src": "> foo\n-----\n",
+  "html": "<blockquote>\n<p>foo</p>\n</blockquote>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 102 (Setext headings)",
+  "src": "\\> foo\n------\n",
+  "html": "<h2>&gt; foo</h2>\n"
+ },
+ {
+  "name": "commonmark 103 (Setext headings)",
+  "src": "Foo\n\nbar\n---\nbaz\n",
+  "html": "<p>Foo</p>\n<h2>bar</h2>\n<p>baz</p>\n"
+ },
+ {
+  "name": "commonmark 104 (Setext headings)",
+  "src": "Foo\nbar\n\n---\n\nbaz\n",
+  "html": "<p>Foo\nbar</p>\n<hr>\n<p>baz</p>\n"
+ },
+ {
+  "name": "commonmark 105 (Setext headings)",
+  "src": "Foo\nbar\n* * *\nbaz\n",
+  "html": "<p>Foo\nbar</p>\n<hr>\n<p>baz</p>\n"
+ },
+ {
+  "name": "commonmark 106 (Setext headings)",
+  "src": "Foo\nbar\n\\---\nbaz\n",
+  "html": "<p>Foo\nbar\n---\nbaz</p>\n"
+ },
+ {
+  "name": "commonmark 107 (Indented code blocks)",
+  "src": "    a simple\n      indented code block\n",
+  "html": "<pre><code>a simple\n  indented code block\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 108 (Indented code blocks)",
+  "src": "  - foo\n\n    bar\n",
+  "html": "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 109 (Indented code blocks)",
+  "src": "1.  foo\n\n    - bar\n",
+  "html": "<ol>\n<li>\n<p>foo</p>\n<ul>\n<li>bar</li>\n</ul>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 110 (Indented code blocks)",
+  "src": "    <a/>\n    *hi*\n\n    - one\n",
+  "html": "<pre><code>&lt;a/&gt;\n*hi*\n\n- one\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 111 (Indented code blocks)",
+  "src": "    chunk1\n\n    chunk2\n  \n \n \n    chunk3\n",
+  "html": "<pre><code>chunk1\n\nchunk2\n\n\n\nchunk3\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 112 (Indented code blocks)",
+  "src": "    chunk1\n      \n      chunk2\n",
+  "html": "<pre><code>chunk1\n  \n  chunk2\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 113 (Indented code blocks)",
+  "src": "Foo\n    bar\n\n",
+  "html": "<p>Foo\nbar</p>\n"
+ },
+ {
+  "name": "commonmark 114 (Indented code blocks)",
+  "src": "    foo\nbar\n",
+  "html": "<pre><code>foo\n</code></pre>\n<p>bar</p>\n"
+ },
+ {
+  "name": "commonmark 115 (Indented code blocks)",
+  "src": "# Heading\n    foo\nHeading\n------\n    foo\n----\n",
+  "html": "<h1>Heading</h1>\n<pre><code>foo\n</code></pre>\n<h2>Heading</h2>\n<pre><code>foo\n</code></pre>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 116 (Indented code blocks)",
+  "src": "        foo\n    bar\n",
+  "html": "<pre><code>    foo\nbar\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 117 (Indented code blocks)",
+  "src": "\n    \n    foo\n    \n\n",
+  "html": "<pre><code>foo\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 118 (Indented code blocks)",
+  "src": "    foo  \n",
+  "html": "<pre><code>foo  \n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 119 (Fenced code blocks)",
+  "src": "```\n<\n >\n```\n",
+  "html": "<pre><code>&lt;\n &gt;\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 120 (Fenced code blocks)",
+  "src": "~~~\n<\n >\n~~~\n",
+  "html": "<pre><code>&lt;\n &gt;\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 121 (Fenced code blocks)",
+  "src": "``\nfoo\n``\n",
+  "html": "<p><code>foo</code></p>\n"
+ },
+ {
+  "name": "commonmark 122 (Fenced code blocks)",
+  "src": "```\naaa\n~~~\n```\n",
+  "html": "<pre><code>aaa\n~~~\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 123 (Fenced code blocks)",
+  "src": "~~~\naaa\n```\n~~~\n",
+  "html": "<pre><code>aaa\n```\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 124 (Fenced code blocks)",
+  "src": "````\naaa\n```\n``````\n",
+  "html": "<pre><code>aaa\n```\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 125 (Fenced code blocks)",
+  "src": "~~~~\naaa\n~~~\n~~~~\n",
+  "html": "<pre><code>aaa\n~~~\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 126 (Fenced code blocks)",
+  "src": "```\n",
+  "html": "<pre><code></code></pre>\n"
+ },
+ {
+  "name": "commonmark 127 (Fenced code blocks)",
+  "src": "`````\n\n```\naaa\n",
+  "html": "<pre><code>\n```\naaa\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 128 (Fenced code blocks)",
+  "src": "> ```\n> aaa\n\nbbb\n",
+  "html": "<blockquote>\n<pre><code>aaa\n</code></pre>\n</blockquote>\n<p>bbb</p>\n"
+ },
+ {
+  "name": "commonmark 129 (Fenced code blocks)",
+  "src": "```\n\n  \n```\n",
+  "html": "<pre><code>\n  \n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 130 (Fenced code blocks)",
+  "src": "```\n```\n",
+  "html": "<pre><code></code></pre>\n"
+ },
+ {
+  "name": "commonmark 131 (Fenced code blocks)",
+  "src": " ```\n aaa\naaa\n```\n",
+  "html": "<pre><code>aaa\naaa\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 132 (Fenced code blocks)",
+  "src": "  ```\naaa\n  aaa\naaa\n  ```\n",
+  "html": "<pre><code>aaa\naaa\naaa\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 133 (Fenced code blocks)",
+  "src": "   ```\n   aaa\n    aaa\n  aaa\n   ```\n",
+  "html": "<pre><code>aaa\n aaa\naaa\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 134 (Fenced code blocks)",
+  "src": "    ```\n    aaa\n    ```\n",
+  "html": "<pre><code>```\naaa\n```\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 135 (Fenced code blocks)",
+  "src": "```\naaa\n  ```\n",
+  "html": "<pre><code>aaa\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 136 (Fenced code blocks)",
+  "src": "   ```\naaa\n  ```\n",
+  "html": "<pre><code>aaa\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 137 (Fenced code blocks)",
+  "src": "```\naaa\n    ```\n",
+  "html": "<pre><code>aaa\n    ```\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 138 (Fenced code blocks)",
+  "src": "``` ```\naaa\n",
+  "html": "<p><code> </code>\naaa</p>\n"
+ },
+ {
+  "name": "commonmark 139 (Fenced code blocks)",
+  "src": "~~~~~~\naaa\n~~~ ~~\n",
+  "html": "<pre><code>aaa\n~~~ ~~\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 140 (Fenced code blocks)",
+  "src": "foo\n```\nbar\n```\nbaz\n",
+  "html": "<p>foo</p>\n<pre><code>bar\n</code></pre>\n<p>baz</p>\n"
+ },
+ {
+  "name": "commonmark 141 (Fenced code blocks)",
+  "src": "foo\n---\n~~~\nbar\n~~~\n# baz\n",
+  "html": "<h2>foo</h2>\n<pre><code>bar\n</code></pre>\n<h1>baz</h1>\n"
+ },
+ {
+  "name": "commonmark 142 (Fenced code blocks)",
+  "src": "```ruby\ndef foo(x)\n  return 3\nend\n```\n",
+  "html": "<pre><code class=\"language-ruby\">def foo(x)\n  return 3\nend\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 143 (Fenced code blocks)",
+  "src": "~~~~    ruby startline=3 $%@#$\ndef foo(x)\n  return 3\nend\n~~~~~~~\n",
+  "html": "<pre><code class=\"language-ruby\">def foo(x)\n  return 3\nend\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 144 (Fenced code blocks)",
+  "src": "````;\n````\n",
+  "html": "<pre><code class=\"language-;\"></code></pre>\n"
+ },
+ {
+  "name": "commonmark 145 (Fenced code blocks)",
+  "src": "``` aa ```\nfoo\n",
+  "html": "<p><code>aa</code>\nfoo</p>\n"
+ },
+ {
+  "name": "commonmark 146 (Fenced code blocks)",
+  "src": "~~~ aa ``` ~~~\nfoo\n~~~\n",
+  "html": "<pre><code class=\"language-aa\">foo\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 147 (Fenced code blocks)",
+  "src": "```\n``` aaa\n```\n",
+  "html": "<pre><code>``` aaa\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 148 (HTML blocks)",
+  "src": "<table><tr><td>\n<pre>\n**Hello**,\n\n_world_.\n</pre>\n</td></tr></table>\n",
+  "html": "<p>&lt;table&gt;&lt;tr&gt;&lt;td&gt;\n&lt;pre&gt;\n<strong>Hello</strong>,</p>\n<p><em>world</em>.\n&lt;/pre&gt;\n&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 149 (HTML blocks)",
+  "src": "<table>\n  <tr>\n    <td>\n           hi\n    </td>\n  </tr>\n</table>\n\nokay.\n",
+  "html": "<p>&lt;table&gt;\n&lt;tr&gt;\n&lt;td&gt;\nhi\n&lt;/td&gt;\n&lt;/tr&gt;\n&lt;/table&gt;</p>\n<p>okay.</p>\n"
+ },
+ {
+  "name": "commonmark 150 (HTML blocks)",
+  "src": " <div>\n  *hello*\n         <foo><a>\n",
+  "html": "<p>&lt;div&gt;\n<em>hello</em>\n&lt;foo&gt;&lt;a&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 151 (HTML blocks)",
+  "src": "</div>\n*foo*\n",
+  "html": "<p>&lt;/div&gt;\n<em>foo</em></p>\n"
+ },
+ {
+  "name": "commonmark 152 (HTML blocks)",
+  "src": "<DIV CLASS=\"foo\">\n\n*Markdown*\n\n</DIV>\n",
+  "html": "<p>&lt;DIV CLASS=&quot;foo&quot;&gt;</p>\n<p><em>Markdown</em></p>\n<p>&lt;/DIV&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 153 (HTML blocks)",
+  "src": "<div id=\"foo\"\n  class=\"bar\">\n</div>\n",
+  "html": "<p>&lt;div id=&quot;foo&quot;\nclass=&quot;bar&quot;&gt;\n&lt;/div&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 154 (HTML blocks)",
+  "src": "<div id=\"foo\" class=\"bar\n  baz\">\n</div>\n",
+  "html": "<p>&lt;div id=&quot;foo&quot; class=&quot;bar\nbaz&quot;&gt;\n&lt;/div&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 155 (HTML blocks)",
+  "src": "<div>\n*foo*\n\n*bar*\n",
+  "html": "<p>&lt;div&gt;\n<em>foo</em></p>\n<p><em>bar</em></p>\n"
+ },
+ {
+  "name": "commonmark 156 (HTML blocks)",
+  "src": "<div id=\"foo\"\n*hi*\n",
+  "html": "<p>&lt;div id=&quot;foo&quot;\n<em>hi</em></p>\n"
+ },
+ {
+  "name": "commonmark 157 (HTML blocks)",
+  "src": "<div class\nfoo\n",
+  "html": "<p>&lt;div class\nfoo</p>\n"
+ },
+ {
+  "name": "commonmark 158 (HTML blocks)",
+  "src": "<div *???-&&&-<---\n*foo*\n",
+  "html": "<p>&lt;div *???-&amp;&amp;&amp;-&lt;---\n<em>foo</em></p>\n"
+ },
+ {
+  "name": "commonmark 159 (HTML blocks)",
+  "src": "<div><a href=\"bar\">*foo*</a></div>\n",
+  "html": "<p>&lt;div&gt;&lt;a href=&quot;bar&quot;&gt;<em>foo</em>&lt;/a&gt;&lt;/div&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 160 (HTML blocks)",
+  "src": "<table><tr><td>\nfoo\n</td></tr></table>\n",
+  "html": "<p>&lt;table&gt;&lt;tr&gt;&lt;td&gt;\nfoo\n&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 161 (HTML blocks)",
+  "src": "<div></div>\n``` c\nint x = 33;\n```\n",
+  "html": "<p>&lt;div&gt;&lt;/div&gt;</p>\n<pre><code class=\"language-c\">int x = 33;\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 162 (HTML blocks)",
+  "src": "<a href=\"foo\">\n*bar*\n</a>\n",
+  "html": "<p>&lt;a href=&quot;foo&quot;&gt;\n<em>bar</em>\n&lt;/a&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 163 (HTML blocks)",
+  "src": "<Warning>\n*bar*\n</Warning>\n",
+  "html": "<p>&lt;Warning&gt;\n<em>bar</em>\n&lt;/Warning&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 164 (HTML blocks)",
+  "src": "<i class=\"foo\">\n*bar*\n</i>\n",
+  "html": "<p>&lt;i class=&quot;foo&quot;&gt;\n<em>bar</em>\n&lt;/i&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 165 (HTML blocks)",
+  "src": "</ins>\n*bar*\n",
+  "html": "<p>&lt;/ins&gt;\n<em>bar</em></p>\n"
+ },
+ {
+  "name": "commonmark 166 (HTML blocks)",
+  "src": "<del>\n*foo*\n</del>\n",
+  "html": "<p>&lt;del&gt;\n<em>foo</em>\n&lt;/del&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 167 (HTML blocks)",
+  "src": "<del>\n\n*foo*\n\n</del>\n",
+  "html": "<p>&lt;del&gt;</p>\n<p><em>foo</em></p>\n<p>&lt;/del&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 168 (HTML blocks)",
+  "src": "<del>*foo*</del>\n",
+  "html": "<p>&lt;del&gt;<em>foo</em>&lt;/del&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 169 (HTML blocks)",
+  "src": "<pre language=\"haskell\"><code>\nimport Text.HTML.TagSoup\n\nmain :: IO ()\nmain = print $ parseTags tags\n</code></pre>\nokay\n",
+  "html": "<p>&lt;pre language=&quot;haskell&quot;&gt;&lt;code&gt;\nimport Text.HTML.TagSoup</p>\n<p>main :: IO ()\nmain = print $ parseTags tags\n&lt;/code&gt;&lt;/pre&gt;\nokay</p>\n"
+ },
+ {
+  "name": "commonmark 170 (HTML blocks)",
+  "src": "<script type=\"text/javascript\">\n// JavaScript example\n\ndocument.getElementById(\"demo\").innerHTML = \"Hello JavaScript!\";\n</script>\nokay\n",
+  "html": "<p>&lt;script type=&quot;text/javascript&quot;&gt;\n// JavaScript example</p>\n<p>document.getElementById(&quot;demo&quot;).innerHTML = &quot;Hello JavaScript!&quot;;\n&lt;/script&gt;\nokay</p>\n"
+ },
+ {
+  "name": "commonmark 171 (HTML blocks)",
+  "src": "<textarea>\n\n*foo*\n\n_bar_\n\n</textarea>\n",
+  "html": "<p>&lt;textarea&gt;</p>\n<p><em>foo</em></p>\n<p><em>bar</em></p>\n<p>&lt;/textarea&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 172 (HTML blocks)",
+  "src": "<style\n  type=\"text/css\">\nh1 {color:red;}\n\np {color:blue;}\n</style>\nokay\n",
+  "html": "<p>&lt;style\ntype=&quot;text/css&quot;&gt;\nh1 {color:red;}</p>\n<p>p {color:blue;}\n&lt;/style&gt;\nokay</p>\n"
+ },
+ {
+  "name": "commonmark 173 (HTML blocks)",
+  "src": "<style\n  type=\"text/css\">\n\nfoo\n",
+  "html": "<p>&lt;style\ntype=&quot;text/css&quot;&gt;</p>\n<p>foo</p>\n"
+ },
+ {
+  "name": "commonmark 174 (HTML blocks)",
+  "src": "> <div>\n> foo\n\nbar\n",
+  "html": "<blockquote>\n<p>&lt;div&gt;\nfoo</p>\n</blockquote>\n<p>bar</p>\n"
+ },
+ {
+  "name": "commonmark 175 (HTML blocks)",
+  "src": "- <div>\n- foo\n",
+  "html": "<ul>\n<li>&lt;div&gt;</li>\n<li>foo</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 176 (HTML blocks)",
+  "src": "<style>p{color:red;}</style>\n*foo*\n",
+  "html": "<p>&lt;style&gt;p{color:red;}&lt;/style&gt;\n<em>foo</em></p>\n"
+ },
+ {
+  "name": "commonmark 177 (HTML blocks)",
+  "src": "<!-- foo -->*bar*\n*baz*\n",
+  "html": "<p>&lt;!-- foo --&gt;<em>bar</em>\n<em>baz</em></p>\n"
+ },
+ {
+  "name": "commonmark 178 (HTML blocks)",
+  "src": "<script>\nfoo\n</script>1. *bar*\n",
+  "html": "<p>&lt;script&gt;\nfoo\n&lt;/script&gt;1. <em>bar</em></p>\n"
+ },
+ {
+  "name": "commonmark 179 (HTML blocks)",
+  "src": "<!-- Foo\n\nbar\n   baz -->\nokay\n",
+  "html": "<p>&lt;!-- Foo</p>\n<p>bar\nbaz --&gt;\nokay</p>\n"
+ },
+ {
+  "name": "commonmark 180 (HTML blocks)",
+  "src": "<?php\n\n  echo '>';\n\n?>\nokay\n",
+  "html": "<p>&lt;?php</p>\n<p>echo '&gt;';</p>\n<p>?&gt;\nokay</p>\n"
+ },
+ {
+  "name": "commonmark 181 (HTML blocks)",
+  "src": "<!DOCTYPE html>\n",
+  "html": "<p>&lt;!DOCTYPE html&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 182 (HTML blocks)",
+  "src": "<![CDATA[\nfunction matchwo(a,b)\n{\n  if (a < b && a < 0) then {\n    return 1;\n\n  } else {\n\n    return 0;\n  }\n}\n]]>\nokay\n",
+  "html": "<p>&lt;![CDATA[\nfunction matchwo(a,b)\n{\nif (a &lt; b &amp;&amp; a &lt; 0) then {\nreturn 1;</p>\n<p>} else {</p>\n<pre><code>return 0;\n</code></pre>\n<p>}\n}\n]]&gt;\nokay</p>\n"
+ },
+ {
+  "name": "commonmark 183 (HTML blocks)",
+  "src": "  <!-- foo -->\n\n    <!-- foo -->\n",
+  "html": "<p>&lt;!-- foo --&gt;</p>\n<pre><code>&lt;!-- foo --&gt;\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 184 (HTML blocks)",
+  "src": "  <div>\n\n    <div>\n",
+  "html": "<p>&lt;div&gt;</p>\n<pre><code>&lt;div&gt;\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 185 (HTML blocks)",
+  "src": "Foo\n<div>\nbar\n</div>\n",
+  "html": "<p>Foo\n&lt;div&gt;\nbar\n&lt;/div&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 186 (HTML blocks)",
+  "src": "<div>\nbar\n</div>\n*foo*\n",
+  "html": "<p>&lt;div&gt;\nbar\n&lt;/div&gt;\n<em>foo</em></p>\n"
+ },
+ {
+  "name": "commonmark 187 (HTML blocks)",
+  "src": "Foo\n<a href=\"bar\">\nbaz\n",
+  "html": "<p>Foo\n&lt;a href=&quot;bar&quot;&gt;\nbaz</p>\n"
+ },
+ {
+  "name": "commonmark 188 (HTML blocks)",
+  "src": "<div>\n\n*Emphasized* text.\n\n</div>\n",
+  "html": "<p>&lt;div&gt;</p>\n<p><em>Emphasized</em> text.</p>\n<p>&lt;/div&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 189 (HTML blocks)",
+  "src": "<div>\n*Emphasized* text.\n</div>\n",
+  "html": "<p>&lt;div&gt;\n<em>Emphasized</em> text.\n&lt;/div&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 190 (HTML blocks)",
+  "src": "<table>\n\n<tr>\n\n<td>\nHi\n</td>\n\n</tr>\n\n</table>\n",
+  "html": "<p>&lt;table&gt;</p>\n<p>&lt;tr&gt;</p>\n<p>&lt;td&gt;\nHi\n&lt;/td&gt;</p>\n<p>&lt;/tr&gt;</p>\n<p>&lt;/table&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 191 (HTML blocks)",
+  "src": "<table>\n\n  <tr>\n\n    <td>\n      Hi\n    </td>\n\n  </tr>\n\n</table>\n",
+  "html": "<p>&lt;table&gt;</p>\n<p>&lt;tr&gt;</p>\n<pre><code>&lt;td&gt;\n  Hi\n&lt;/td&gt;\n</code></pre>\n<p>&lt;/tr&gt;</p>\n<p>&lt;/table&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 192 (Link reference definitions)",
+  "src": "[foo]: /url \"title\"\n\n[foo]\n",
+  "html": "<p><a href=\"/url\" title=\"title\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 193 (Link reference definitions)",
+  "src": "   [foo]: \n      /url  \n           'the title'  \n\n[foo]\n",
+  "html": "<p><a href=\"/url\" title=\"the title\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 194 (Link reference definitions)",
+  "src": "[Foo*bar\\]]:my_(url) 'title (with parens)'\n\n[Foo*bar\\]]\n",
+  "html": "<p><a href=\"my_(url)\" title=\"title (with parens)\">Foo*bar]</a></p>\n"
+ },
+ {
+  "name": "commonmark 195 (Link reference definitions)",
+  "src": "[Foo bar]:\n<my url>\n'title'\n\n[Foo bar]\n",
+  "html": "<p><a href=\"my%20url\" title=\"title\">Foo bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 196 (Link reference definitions)",
+  "src": "[foo]: /url '\ntitle\nline1\nline2\n'\n\n[foo]\n",
+  "html": "<p><a href=\"/url\" title=\"\ntitle\nline1\nline2\n\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 197 (Link reference definitions)",
+  "src": "[foo]: /url 'title\n\nwith blank line'\n\n[foo]\n",
+  "html": "<p>[foo]: /url 'title</p>\n<p>with blank line'</p>\n<p>[foo]</p>\n"
+ },
+ {
+  "name": "commonmark 198 (Link reference definitions)",
+  "src": "[foo]:\n/url\n\n[foo]\n",
+  "html": "<p><a href=\"/url\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 199 (Link reference definitions)",
+  "src": "[foo]:\n\n[foo]\n",
+  "html": "<p>[foo]:</p>\n<p>[foo]</p>\n"
+ },
+ {
+  "name": "commonmark 200 (Link reference definitions)",
+  "src": "[foo]: <>\n\n[foo]\n",
+  "html": "<p><a href=\"\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 201 (Link reference definitions)",
+  "src": "[foo]: <bar>(baz)\n\n[foo]\n",
+  "html": "<p>[foo]: &lt;bar&gt;(baz)</p>\n<p>[foo]</p>\n"
+ },
+ {
+  "name": "commonmark 202 (Link reference definitions)",
+  "src": "[foo]: /url\\bar\\*baz \"foo\\\"bar\\baz\"\n\n[foo]\n",
+  "html": "<p><a href=\"/url%5Cbar*baz\" title=\"foo&quot;bar\\baz\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 203 (Link reference definitions)",
+  "src": "[foo]\n\n[foo]: url\n",
+  "html": "<p><a href=\"url\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 204 (Link reference definitions)",
+  "src": "[foo]\n\n[foo]: first\n[foo]: second\n",
+  "html": "<p><a href=\"first\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 205 (Link reference definitions)",
+  "src": "[FOO]: /url\n\n[Foo]\n",
+  "html": "<p><a href=\"/url\">Foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 206 (Link reference definitions)",
+  "src": "[ΑΓΩ]: /φου\n\n[αγω]\n",
+  "html": "<p><a href=\"/%CF%86%CE%BF%CF%85\">αγω</a></p>\n"
+ },
+ {
+  "name": "commonmark 207 (Link reference definitions)",
+  "src": "[foo]: /url\n",
+  "html": ""
+ },
+ {
+  "name": "commonmark 208 (Link reference definitions)",
+  "src": "[\nfoo\n]: /url\nbar\n",
+  "html": "<p>bar</p>\n"
+ },
+ {
+  "name": "commonmark 209 (Link reference definitions)",
+  "src": "[foo]: /url \"title\" ok\n",
+  "html": "<p>[foo]: /url &quot;title&quot; ok</p>\n"
+ },
+ {
+  "name": "commonmark 210 (Link reference definitions)",
+  "src": "[foo]: /url\n\"title\" ok\n",
+  "html": "<p>&quot;title&quot; ok</p>\n"
+ },
+ {
+  "name": "commonmark 211 (Link reference definitions)",
+  "src": "    [foo]: /url \"title\"\n\n[foo]\n",
+  "html": "<pre><code>[foo]: /url &quot;title&quot;\n</code></pre>\n<p>[foo]</p>\n"
+ },
+ {
+  "name": "commonmark 212 (Link reference definitions)",
+  "src": "```\n[foo]: /url\n```\n\n[foo]\n",
+  "html": "<pre><code>[foo]: /url\n</code></pre>\n<p>[foo]</p>\n"
+ },
+ {
+  "name": "commonmark 213 (Link reference definitions)",
+  "src": "Foo\n[bar]: /baz\n\n[bar]\n",
+  "html": "<p>Foo\n[bar]: /baz</p>\n<p>[bar]</p>\n"
+ },
+ {
+  "name": "commonmark 214 (Link reference definitions)",
+  "src": "# [Foo]\n[foo]: /url\n> bar\n",
+  "html": "<h1><a href=\"/url\">Foo</a></h1>\n<blockquote>\n<p>bar</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 215 (Link reference definitions)",
+  "src": "[foo]: /url\nbar\n===\n[foo]\n",
+  "html": "<h1>bar</h1>\n<p><a href=\"/url\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 216 (Link reference definitions)",
+  "src": "[foo]: /url\n===\n[foo]\n",
+  "html": "<p>===\n<a href=\"/url\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 217 (Link reference definitions)",
+  "src": "[foo]: /foo-url \"foo\"\n[bar]: /bar-url\n  \"bar\"\n[baz]: /baz-url\n\n[foo],\n[bar],\n[baz]\n",
+  "html": "<p><a href=\"/foo-url\" title=\"foo\">foo</a>,\n<a href=\"/bar-url\" title=\"bar\">bar</a>,\n<a href=\"/baz-url\">baz</a></p>\n"
+ },
+ {
+  "name": "commonmark 218 (Link reference definitions)",
+  "src": "[foo]\n\n> [foo]: /url\n",
+  "html": "<p><a href=\"/url\">foo</a></p>\n<blockquote></blockquote>\n"
+ },
+ {
+  "name": "commonmark 219 (Paragraphs)",
+  "src": "aaa\n\nbbb\n",
+  "html": "<p>aaa</p>\n<p>bbb</p>\n"
+ },
+ {
+  "name": "commonmark 220 (Paragraphs)",
+  "src": "aaa\nbbb\n\nccc\nddd\n",
+  "html": "<p>aaa\nbbb</p>\n<p>ccc\nddd</p>\n"
+ },
+ {
+  "name": "commonmark 221 (Paragraphs)",
+  "src": "aaa\n\n\nbbb\n",
+  "html": "<p>aaa</p>\n<p>bbb</p>\n"
+ },
+ {
+  "name": "commonmark 222 (Paragraphs)",
+  "src": "  aaa\n bbb\n",
+  "html": "<p>aaa\nbbb</p>\n"
+ },
+ {
+  "name": "commonmark 223 (Paragraphs)",
+  "src": "aaa\n             bbb\n                                       ccc\n",
+  "html": "<p>aaa\nbbb\nccc</p>\n"
+ },
+ {
+  "name": "commonmark 224 (Paragraphs)",
+  "src": "   aaa\nbbb\n",
+  "html": "<p>aaa\nbbb</p>\n"
+ },
+ {
+  "name": "commonmark 225 (Paragraphs)",
+  "src": "    aaa\nbbb\n",
+  "html": "<pre><code>aaa\n</code></pre>\n<p>bbb</p>\n"
+ },
+ {
+  "name": "commonmark 226 (Paragraphs)",
+  "src": "aaa     \nbbb     \n",
+  "html": "<p>aaa<br>\nbbb</p>\n"
+ },
+ {
+  "name": "commonmark 227 (Blank lines)",
+  "src": "  \n\naaa\n  \n\n# aaa\n\n  \n",
+  "html": "<p>aaa</p>\n<h1>aaa</h1>\n"
+ },
+ {
+  "name": "commonmark 228 (Block quotes)",
+  "src": "> # Foo\n> bar\n> baz\n",
+  "html": "<blockquote>\n<h1>Foo</h1>\n<p>bar\nbaz</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 229 (Block quotes)",
+  "src": "># Foo\n>bar\n> baz\n",
+  "html": "<blockquote>\n<h1>Foo</h1>\n<p>bar\nbaz</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 230 (Block quotes)",
+  "src": "   > # Foo\n   > bar\n > baz\n",
+  "html": "<blockquote>\n<h1>Foo</h1>\n<p>bar\nbaz</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 231 (Block quotes)",
+  "src": "    > # Foo\n    > bar\n    > baz\n",
+  "html": "<pre><code>&gt; # Foo\n&gt; bar\n&gt; baz\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 232 (Block quotes)",
+  "src": "> # Foo\n> bar\nbaz\n",
+  "html": "<blockquote>\n<h1>Foo</h1>\n<p>bar\nbaz</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 233 (Block quotes)",
+  "src": "> bar\nbaz\n> foo\n",
+  "html": "<blockquote>\n<p>bar\nbaz\nfoo</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 234 (Block quotes)",
+  "src": "> foo\n---\n",
+  "html": "<blockquote>\n<p>foo</p>\n</blockquote>\n<hr>\n"
+ },
+ {
+  "name": "commonmark 235 (Block quotes)",
+  "src": "> - foo\n- bar\n",
+  "html": "<blockquote>\n<ul>\n<li>foo</li>\n</ul>\n</blockquote>\n<ul>\n<li>bar</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 236 (Block quotes)",
+  "src": ">     foo\n    bar\n",
+  "html": "<blockquote>\n<pre><code>foo\n</code></pre>\n</blockquote>\n<pre><code>bar\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 237 (Block quotes)",
+  "src": "> ```\nfoo\n```\n",
+  "html": "<blockquote>\n<pre><code></code></pre>\n</blockquote>\n<p>foo</p>\n<pre><code></code></pre>\n"
+ },
+ {
+  "name": "commonmark 238 (Block quotes)",
+  "src": "> foo\n    - bar\n",
+  "html": "<blockquote>\n<p>foo\n- bar</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 239 (Block quotes)",
+  "src": ">\n",
+  "html": "<blockquote></blockquote>\n"
+ },
+ {
+  "name": "commonmark 240 (Block quotes)",
+  "src": ">\n>  \n> \n",
+  "html": "<blockquote></blockquote>\n"
+ },
+ {
+  "name": "commonmark 241 (Block quotes)",
+  "src": ">\n> foo\n>  \n",
+  "html": "<blockquote>\n<p>foo</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 242 (Block quotes)",
+  "src": "> foo\n\n> bar\n",
+  "html": "<blockquote>\n<p>foo</p>\n</blockquote>\n<blockquote>\n<p>bar</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 243 (Block quotes)",
+  "src": "> foo\n> bar\n",
+  "html": "<blockquote>\n<p>foo\nbar</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 244 (Block quotes)",
+  "src": "> foo\n>\n> bar\n",
+  "html": "<blockquote>\n<p>foo</p>\n<p>bar</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 245 (Block quotes)",
+  "src": "foo\n> bar\n",
+  "html": "<p>foo</p>\n<blockquote>\n<p>bar</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 246 (Block quotes)",
+  "src": "> aaa\n***\n> bbb\n",
+  "html": "<blockquote>\n<p>aaa</p>\n</blockquote>\n<hr>\n<blockquote>\n<p>bbb</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 247 (Block quotes)",
+  "src": "> bar\nbaz\n",
+  "html": "<blockquote>\n<p>bar\nbaz</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 248 (Block quotes)",
+  "src": "> bar\n\nbaz\n",
+  "html": "<blockquote>\n<p>bar</p>\n</blockquote>\n<p>baz</p>\n"
+ },
+ {
+  "name": "commonmark 249 (Block quotes)",
+  "src": "> bar\n>\nbaz\n",
+  "html": "<blockquote>\n<p>bar</p>\n</blockquote>\n<p>baz</p>\n"
+ },
+ {
+  "name": "commonmark 250 (Block quotes)",
+  "src": "> > > foo\nbar\n",
+  "html": "<blockquote>\n<blockquote>\n<blockquote>\n<p>foo\nbar</p>\n</blockquote>\n</blockquote>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 251 (Block quotes)",
+  "src": ">>> foo\n> bar\n>>baz\n",
+  "html": "<blockquote>\n<blockquote>\n<blockquote>\n<p>foo\nbar\nbaz</p>\n</blockquote>\n</blockquote>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 252 (Block quotes)",
+  "src": ">     code\n\n>    not code\n",
+  "html": "<blockquote>\n<pre><code>code\n</code></pre>\n</blockquote>\n<blockquote>\n<p>not code</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 253 (List items)",
+  "src": "A paragraph\nwith two lines.\n\n    indented code\n\n> A block quote.\n",
+  "html": "<p>A paragraph\nwith two lines.</p>\n<pre><code>indented code\n</code></pre>\n<blockquote>\n<p>A block quote.</p>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 254 (List items)",
+  "src": "1.  A paragraph\n    with two lines.\n\n        indented code\n\n    > A block quote.\n",
+  "html": "<ol>\n<li>\n<p>A paragraph\nwith two lines.</p>\n<pre><code>indented code\n</code></pre>\n<blockquote>\n<p>A block quote.</p>\n</blockquote>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 255 (List items)",
+  "src": "- one\n\n two\n",
+  "html": "<ul>\n<li>one</li>\n</ul>\n<p>two</p>\n"
+ },
+ {
+  "name": "commonmark 256 (List items)",
+  "src": "- one\n\n  two\n",
+  "html": "<ul>\n<li>\n<p>one</p>\n<p>two</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 257 (List items)",
+  "src": " -    one\n\n     two\n",
+  "html": "<ul>\n<li>one</li>\n</ul>\n<pre><code> two\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 258 (List items)",
+  "src": " -    one\n\n      two\n",
+  "html": "<ul>\n<li>\n<p>one</p>\n<p>two</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 259 (List items)",
+  "src": "   > > 1.  one\n>>\n>>     two\n",
+  "html": "<blockquote>\n<blockquote>\n<ol>\n<li>\n<p>one</p>\n<p>two</p>\n</li>\n</ol>\n</blockquote>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 260 (List items)",
+  "src": ">>- one\n>>\n  >  > two\n",
+  "html": "<blockquote>\n<blockquote>\n<ul>\n<li>one</li>\n</ul>\n<p>two</p>\n</blockquote>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 261 (List items)",
+  "src": "-one\n\n2.two\n",
+  "html": "<p>-one</p>\n<p>2.two</p>\n"
+ },
+ {
+  "name": "commonmark 262 (List items)",
+  "src": "- foo\n\n\n  bar\n",
+  "html": "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 263 (List items)",
+  "src": "1.  foo\n\n    ```\n    bar\n    ```\n\n    baz\n\n    > bam\n",
+  "html": "<ol>\n<li>\n<p>foo</p>\n<pre><code>bar\n</code></pre>\n<p>baz</p>\n<blockquote>\n<p>bam</p>\n</blockquote>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 264 (List items)",
+  "src": "- Foo\n\n      bar\n\n\n      baz\n",
+  "html": "<ul>\n<li>\n<p>Foo</p>\n<pre><code>bar\n\n\nbaz\n</code></pre>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 265 (List items)",
+  "src": "123456789. ok\n",
+  "html": "<ol start=\"123456789\">\n<li>ok</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 266 (List items)",
+  "src": "1234567890. not ok\n",
+  "html": "<p>1234567890. not ok</p>\n"
+ },
+ {
+  "name": "commonmark 267 (List items)",
+  "src": "0. ok\n",
+  "html": "<ol start=\"0\">\n<li>ok</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 268 (List items)",
+  "src": "003. ok\n",
+  "html": "<ol start=\"3\">\n<li>ok</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 269 (List items)",
+  "src": "-1. not ok\n",
+  "html": "<p>-1. not ok</p>\n"
+ },
+ {
+  "name": "commonmark 270 (List items)",
+  "src": "- foo\n\n      bar\n",
+  "html": "<ul>\n<li>\n<p>foo</p>\n<pre><code>bar\n</code></pre>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 271 (List items)",
+  "src": "  10.  foo\n\n           bar\n",
+  "html": "<ol start=\"10\">\n<li>\n<p>foo</p>\n<pre><code>bar\n</code></pre>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 272 (List items)",
+  "src": "    indented code\n\nparagraph\n\n    more code\n",
+  "html": "<pre><code>indented code\n</code></pre>\n<p>paragraph</p>\n<pre><code>more code\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 273 (List items)",
+  "src": "1.     indented code\n\n   paragraph\n\n       more code\n",
+  "html": "<ol>\n<li>\n<pre><code>indented code\n</code></pre>\n<p>paragraph</p>\n<pre><code>more code\n</code></pre>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 274 (List items)",
+  "src": "1.      indented code\n\n   paragraph\n\n       more code\n",
+  "html": "<ol>\n<li>\n<pre><code> indented code\n</code></pre>\n<p>paragraph</p>\n<pre><code>more code\n</code></pre>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 275 (List items)",
+  "src": "   foo\n\nbar\n",
+  "html": "<p>foo</p>\n<p>bar</p>\n"
+ },
+ {
+  "name": "commonmark 276 (List items)",
+  "src": "-    foo\n\n  bar\n",
+  "html": "<ul>\n<li>foo</li>\n</ul>\n<p>bar</p>\n"
+ },
+ {
+  "name": "commonmark 277 (List items)",
+  "src": "-  foo\n\n   bar\n",
+  "html": "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 278 (List items)",
+  "src": "-\n  foo\n-\n  ```\n  bar\n  ```\n-\n      baz\n",
+  "html": "<ul>\n<li>foo</li>\n<li>\n<pre><code>bar\n</code></pre>\n</li>\n<li>\n<pre><code>baz\n</code></pre>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 279 (List items)",
+  "src": "-   \n  foo\n",
+  "html": "<ul>\n<li>foo</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 280 (List items)",
+  "src": "-\n\n  foo\n",
+  "html": "<ul>\n<li></li>\n</ul>\n<p>foo</p>\n"
+ },
+ {
+  "name": "commonmark 281 (List items)",
+  "src": "- foo\n-\n- bar\n",
+  "html": "<ul>\n<li>foo</li>\n<li></li>\n<li>bar</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 282 (List items)",
+  "src": "- foo\n-   \n- bar\n",
+  "html": "<ul>\n<li>foo</li>\n<li></li>\n<li>bar</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 283 (List items)",
+  "src": "1. foo\n2.\n3. bar\n",
+  "html": "<ol>\n<li>foo</li>\n<li></li>\n<li>bar</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 284 (List items)",
+  "src": "*\n",
+  "html": "<ul>\n<li></li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 285 (List items)",
+  "src": "foo\n*\n\nfoo\n1.\n",
+  "html": "<p>foo\n*</p>\n<p>foo\n1.</p>\n"
+ },
+ {
+  "name": "commonmark 286 (List items)",
+  "src": " 1.  A paragraph\n     with two lines.\n\n         indented code\n\n     > A block quote.\n",
+  "html": "<ol>\n<li>\n<p>A paragraph\nwith two lines.</p>\n<pre><code>indented code\n</code></pre>\n<blockquote>\n<p>A block quote.</p>\n</blockquote>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 287 (List items)",
+  "src": "  1.  A paragraph\n      with two lines.\n\n          indented code\n\n      > A block quote.\n",
+  "html": "<ol>\n<li>\n<p>A paragraph\nwith two lines.</p>\n<pre><code>indented code\n</code></pre>\n<blockquote>\n<p>A block quote.</p>\n</blockquote>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 288 (List items)",
+  "src": "   1.  A paragraph\n       with two lines.\n\n           indented code\n\n       > A block quote.\n",
+  "html": "<ol>\n<li>\n<p>A paragraph\nwith two lines.</p>\n<pre><code>indented code\n</code></pre>\n<blockquote>\n<p>A block quote.</p>\n</blockquote>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 289 (List items)",
+  "src": "    1.  A paragraph\n        with two lines.\n\n            indented code\n\n        > A block quote.\n",
+  "html": "<pre><code>1.  A paragraph\n    with two lines.\n\n        indented code\n\n    &gt; A block quote.\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 290 (List items)",
+  "src": "  1.  A paragraph\nwith two lines.\n\n          indented code\n\n      > A block quote.\n",
+  "html": "<ol>\n<li>\n<p>A paragraph\nwith two lines.</p>\n<pre><code>indented code\n</code></pre>\n<blockquote>\n<p>A block quote.</p>\n</blockquote>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 291 (List items)",
+  "src": "  1.  A paragraph\n    with two lines.\n",
+  "html": "<ol>\n<li>A paragraph\nwith two lines.</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 292 (List items)",
+  "src": "> 1. > Blockquote\ncontinued here.\n",
+  "html": "<blockquote>\n<ol>\n<li>\n<blockquote>\n<p>Blockquote\ncontinued here.</p>\n</blockquote>\n</li>\n</ol>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 293 (List items)",
+  "src": "> 1. > Blockquote\n> continued here.\n",
+  "html": "<blockquote>\n<ol>\n<li>\n<blockquote>\n<p>Blockquote\ncontinued here.</p>\n</blockquote>\n</li>\n</ol>\n</blockquote>\n"
+ },
+ {
+  "name": "commonmark 294 (List items)",
+  "src": "- foo\n  - bar\n    - baz\n      - boo\n",
+  "html": "<ul>\n<li>foo\n<ul>\n<li>bar\n<ul>\n<li>baz\n<ul>\n<li>boo</li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 295 (List items)",
+  "src": "- foo\n - bar\n  - baz\n   - boo\n",
+  "html": "<ul>\n<li>foo</li>\n<li>bar</li>\n<li>baz</li>\n<li>boo</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 296 (List items)",
+  "src": "10) foo\n    - bar\n",
+  "html": "<ol start=\"10\">\n<li>foo\n<ul>\n<li>bar</li>\n</ul>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 297 (List items)",
+  "src": "10) foo\n   - bar\n",
+  "html": "<ol start=\"10\">\n<li>foo</li>\n</ol>\n<ul>\n<li>bar</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 298 (List items)",
+  "src": "- - foo\n",
+  "html": "<ul>\n<li>\n<ul>\n<li>foo</li>\n</ul>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 299 (List items)",
+  "src": "1. - 2. foo\n",
+  "html": "<ol>\n<li>\n<ul>\n<li>\n<ol start=\"2\">\n<li>foo</li>\n</ol>\n</li>\n</ul>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 300 (List items)",
+  "src": "- # Foo\n- Bar\n  ---\n  baz\n",
+  "html": "<ul>\n<li>\n<h1>Foo</h1>\n</li>\n<li>\n<h2>Bar</h2>\nbaz</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 301 (Lists)",
+  "src": "- foo\n- bar\n+ baz\n",
+  "html": "<ul>\n<li>foo</li>\n<li>bar</li>\n</ul>\n<ul>\n<li>baz</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 302 (Lists)",
+  "src": "1. foo\n2. bar\n3) baz\n",
+  "html": "<ol>\n<li>foo</li>\n<li>bar</li>\n</ol>\n<ol start=\"3\">\n<li>baz</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 303 (Lists)",
+  "src": "Foo\n- bar\n- baz\n",
+  "html": "<p>Foo</p>\n<ul>\n<li>bar</li>\n<li>baz</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 304 (Lists)",
+  "src": "The number of windows in my house is\n14.  The number of doors is 6.\n",
+  "html": "<p>The number of windows in my house is\n14.  The number of doors is 6.</p>\n"
+ },
+ {
+  "name": "commonmark 305 (Lists)",
+  "src": "The number of windows in my house is\n1.  The number of doors is 6.\n",
+  "html": "<p>The number of windows in my house is</p>\n<ol>\n<li>The number of doors is 6.</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 306 (Lists)",
+  "src": "- foo\n\n- bar\n\n\n- baz\n",
+  "html": "<ul>\n<li>\n<p>foo</p>\n</li>\n<li>\n<p>bar</p>\n</li>\n<li>\n<p>baz</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 307 (Lists)",
+  "src": "- foo\n  - bar\n    - baz\n\n\n      bim\n",
+  "html": "<ul>\n<li>foo\n<ul>\n<li>bar\n<ul>\n<li>\n<p>baz</p>\n<p>bim</p>\n</li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 308 (Lists)",
+  "src": "- foo\n- bar\n\n<!-- -->\n\n- baz\n- bim\n",
+  "html": "<ul>\n<li>foo</li>\n<li>bar</li>\n</ul>\n<p>&lt;!-- --&gt;</p>\n<ul>\n<li>baz</li>\n<li>bim</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 309 (Lists)",
+  "src": "-   foo\n\n    notcode\n\n-   foo\n\n<!-- -->\n\n    code\n",
+  "html": "<ul>\n<li>\n<p>foo</p>\n<p>notcode</p>\n</li>\n<li>\n<p>foo</p>\n</li>\n</ul>\n<p>&lt;!-- --&gt;</p>\n<pre><code>code\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 310 (Lists)",
+  "src": "- a\n - b\n  - c\n   - d\n  - e\n - f\n- g\n",
+  "html": "<ul>\n<li>a</li>\n<li>b</li>\n<li>c</li>\n<li>d</li>\n<li>e</li>\n<li>f</li>\n<li>g</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 311 (Lists)",
+  "src": "1. a\n\n  2. b\n\n   3. c\n",
+  "html": "<ol>\n<li>\n<p>a</p>\n</li>\n<li>\n<p>b</p>\n</li>\n<li>\n<p>c</p>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 312 (Lists)",
+  "src": "- a\n - b\n  - c\n   - d\n    - e\n",
+  "html": "<ul>\n<li>a</li>\n<li>b</li>\n<li>c</li>\n<li>d\n- e</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 313 (Lists)",
+  "src": "1. a\n\n  2. b\n\n    3. c\n",
+  "html": "<ol>\n<li>\n<p>a</p>\n</li>\n<li>\n<p>b</p>\n</li>\n</ol>\n<pre><code>3. c\n</code></pre>\n"
+ },
+ {
+  "name": "commonmark 314 (Lists)",
+  "src": "- a\n- b\n\n- c\n",
+  "html": "<ul>\n<li>\n<p>a</p>\n</li>\n<li>\n<p>b</p>\n</li>\n<li>\n<p>c</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 315 (Lists)",
+  "src": "* a\n*\n\n* c\n",
+  "html": "<ul>\n<li>\n<p>a</p>\n</li>\n<li></li>\n<li>\n<p>c</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 316 (Lists)",
+  "src": "- a\n- b\n\n  c\n- d\n",
+  "html": "<ul>\n<li>\n<p>a</p>\n</li>\n<li>\n<p>b</p>\n<p>c</p>\n</li>\n<li>\n<p>d</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 317 (Lists)",
+  "src": "- a\n- b\n\n  [ref]: /url\n- d\n",
+  "html": "<ul>\n<li>\n<p>a</p>\n</li>\n<li>\n<p>b</p>\n</li>\n<li>\n<p>d</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 318 (Lists)",
+  "src": "- a\n- ```\n  b\n\n\n  ```\n- c\n",
+  "html": "<ul>\n<li>a</li>\n<li>\n<pre><code>b\n\n\n</code></pre>\n</li>\n<li>c</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 319 (Lists)",
+  "src": "- a\n  - b\n\n    c\n- d\n",
+  "html": "<ul>\n<li>a\n<ul>\n<li>\n<p>b</p>\n<p>c</p>\n</li>\n</ul>\n</li>\n<li>d</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 320 (Lists)",
+  "src": "* a\n  > b\n  >\n* c\n",
+  "html": "<ul>\n<li>a\n<blockquote>\n<p>b</p>\n</blockquote>\n</li>\n<li>c</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 321 (Lists)",
+  "src": "- a\n  > b\n  ```\n  c\n  ```\n- d\n",
+  "html": "<ul>\n<li>a\n<blockquote>\n<p>b</p>\n</blockquote>\n<pre><code>c\n</code></pre>\n</li>\n<li>d</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 322 (Lists)",
+  "src": "- a\n",
+  "html": "<ul>\n<li>a</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 323 (Lists)",
+  "src": "- a\n  - b\n",
+  "html": "<ul>\n<li>a\n<ul>\n<li>b</li>\n</ul>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 324 (Lists)",
+  "src": "1. ```\n   foo\n   ```\n\n   bar\n",
+  "html": "<ol>\n<li>\n<pre><code>foo\n</code></pre>\n<p>bar</p>\n</li>\n</ol>\n"
+ },
+ {
+  "name": "commonmark 325 (Lists)",
+  "src": "* foo\n  * bar\n\n  baz\n",
+  "html": "<ul>\n<li>\n<p>foo</p>\n<ul>\n<li>bar</li>\n</ul>\n<p>baz</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 326 (Lists)",
+  "src": "- a\n  - b\n  - c\n\n- d\n  - e\n  - f\n",
+  "html": "<ul>\n<li>\n<p>a</p>\n<ul>\n<li>b</li>\n<li>c</li>\n</ul>\n</li>\n<li>\n<p>d</p>\n<ul>\n<li>e</li>\n<li>f</li>\n</ul>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "commonmark 327 (Inlines)",
+  "src": "`hi`lo`\n",
+  "html": "<p><code>hi</code>lo`</p>\n"
+ },
+ {
+  "name": "commonmark 328 (Code spans)",
+  "src": "`foo`\n",
+  "html": "<p><code>foo</code></p>\n"
+ },
+ {
+  "name": "commonmark 329 (Code spans)",
+  "src": "`` foo ` bar ``\n",
+  "html": "<p><code>foo ` bar</code></p>\n"
+ },
+ {
+  "name": "commonmark 330 (Code spans)",
+  "src": "` `` `\n",
+  "html": "<p><code>``</code></p>\n"
+ },
+ {
+  "name": "commonmark 331 (Code spans)",
+  "src": "`  ``  `\n",
+  "html": "<p><code> `` </code></p>\n"
+ },
+ {
+  "name": "commonmark 332 (Code spans)",
+  "src": "` a`\n",
+  "html": "<p><code> a</code></p>\n"
+ },
+ {
+  "name": "commonmark 333 (Code spans)",
+  "src": "` b `\n",
+  "html": "<p><code> b </code></p>\n"
+ },
+ {
+  "name": "commonmark 334 (Code spans)",
+  "src": "` `\n`  `\n",
+  "html": "<p><code> </code>\n<code>  </code></p>\n"
+ },
+ {
+  "name": "commonmark 335 (Code spans)",
+  "src": "``\nfoo\nbar  \nbaz\n``\n",
+  "html": "<p><code>foo bar   baz</code></p>\n"
+ },
+ {
+  "name": "commonmark 336 (Code spans)",
+  "src": "``\nfoo \n``\n",
+  "html": "<p><code>foo </code></p>\n"
+ },
+ {
+  "name": "commonmark 337 (Code spans)",
+  "src": "`foo   bar \nbaz`\n",
+  "html": "<p><code>foo   bar  baz</code></p>\n"
+ },
+ {
+  "name": "commonmark 338 (Code spans)",
+  "src": "`foo\\`bar`\n",
+  "html": "<p><code>foo\\</code>bar`</p>\n"
+ },
+ {
+  "name": "commonmark 339 (Code spans)",
+  "src": "``foo`bar``\n",
+  "html": "<p><code>foo`bar</code></p>\n"
+ },
+ {
+  "name": "commonmark 340 (Code spans)",
+  "src": "` foo `` bar `\n",
+  "html": "<p><code>foo `` bar</code></p>\n"
+ },
+ {
+  "name": "commonmark 341 (Code spans)",
+  "src": "*foo`*`\n",
+  "html": "<p>*foo<code>*</code></p>\n"
+ },
+ {
+  "name": "commonmark 342 (Code spans)",
+  "src": "[not a `link](/foo`)\n",
+  "html": "<p>[not a <code>link](/foo</code>)</p>\n"
+ },
+ {
+  "name": "commonmark 343 (Code spans)",
+  "src": "`<a href=\"`\">`\n",
+  "html": "<p><code>&lt;a href=&quot;</code>&quot;&gt;`</p>\n"
+ },
+ {
+  "name": "commonmark 344 (Code spans)",
+  "src": "<a href=\"`\">`\n",
+  "html": "<p>&lt;a href=&quot;<code>&quot;&gt;</code></p>\n"
+ },
+ {
+  "name": "commonmark 345 (Code spans)",
+  "src": "`<https://foo.bar.`baz>`\n",
+  "html": "<p><code>&lt;https://foo.bar.</code>baz&gt;`</p>\n"
+ },
+ {
+  "name": "commonmark 346 (Code spans)",
+  "src": "<https://foo.bar.`baz>`\n",
+  "html": "<p><a href=\"https://foo.bar.%60baz\">https://foo.bar.`baz</a>`</p>\n"
+ },
+ {
+  "name": "commonmark 347 (Code spans)",
+  "src": "```foo``\n",
+  "html": "<p>```foo``</p>\n"
+ },
+ {
+  "name": "commonmark 348 (Code spans)",
+  "src": "`foo\n",
+  "html": "<p>`foo</p>\n"
+ },
+ {
+  "name": "commonmark 349 (Code spans)",
+  "src": "`foo``bar``\n",
+  "html": "<p>`foo<code>bar</code></p>\n"
+ },
+ {
+  "name": "commonmark 350 (Emphasis and strong emphasis)",
+  "src": "*foo bar*\n",
+  "html": "<p><em>foo bar</em></p>\n"
+ },
+ {
+  "name": "commonmark 351 (Emphasis and strong emphasis)",
+  "src": "a * foo bar*\n",
+  "html": "<p>a * foo bar*</p>\n"
+ },
+ {
+  "name": "commonmark 352 (Emphasis and strong emphasis)",
+  "src": "a*\"foo\"*\n",
+  "html": "<p>a*&quot;foo&quot;*</p>\n"
+ },
+ {
+  "name": "commonmark 353 (Emphasis and strong emphasis)",
+  "src": "* a *\n",
+  "html": "<p>* a *</p>\n"
+ },
+ {
+  "name": "commonmark 354 (Emphasis and strong emphasis)",
+  "src": "*$*alpha.\n\n*£*bravo.\n\n*€*charlie.\n",
+  "html": "<p>*$*alpha.</p>\n<p>*£*bravo.</p>\n<p>*€*charlie.</p>\n"
+ },
+ {
+  "name": "commonmark 355 (Emphasis and strong emphasis)",
+  "src": "foo*bar*\n",
+  "html": "<p>foo<em>bar</em></p>\n"
+ },
+ {
+  "name": "commonmark 356 (Emphasis and strong emphasis)",
+  "src": "5*6*78\n",
+  "html": "<p>5<em>6</em>78</p>\n"
+ },
+ {
+  "name": "commonmark 357 (Emphasis and strong emphasis)",
+  "src": "_foo bar_\n",
+  "html": "<p><em>foo bar</em></p>\n"
+ },
+ {
+  "name": "commonmark 358 (Emphasis and strong emphasis)",
+  "src": "_ foo bar_\n",
+  "html": "<p>_ foo bar_</p>\n"
+ },
+ {
+  "name": "commonmark 359 (Emphasis and strong emphasis)",
+  "src": "a_\"foo\"_\n",
+  "html": "<p>a_&quot;foo&quot;_</p>\n"
+ },
+ {
+  "name": "commonmark 360 (Emphasis and strong emphasis)",
+  "src": "foo_bar_\n",
+  "html": "<p>foo_bar_</p>\n"
+ },
+ {
+  "name": "commonmark 361 (Emphasis and strong emphasis)",
+  "src": "5_6_78\n",
+  "html": "<p>5_6_78</p>\n"
+ },
+ {
+  "name": "commonmark 362 (Emphasis and strong emphasis)",
+  "src": "пристаням_стремятся_\n",
+  "html": "<p>пристаням_стремятся_</p>\n"
+ },
+ {
+  "name": "commonmark 363 (Emphasis and strong emphasis)",
+  "src": "aa_\"bb\"_cc\n",
+  "html": "<p>aa_&quot;bb&quot;_cc</p>\n"
+ },
+ {
+  "name": "commonmark 364 (Emphasis and strong emphasis)",
+  "src": "foo-_(bar)_\n",
+  "html": "<p>foo-<em>(bar)</em></p>\n"
+ },
+ {
+  "name": "commonmark 365 (Emphasis and strong emphasis)",
+  "src": "_foo*\n",
+  "html": "<p>_foo*</p>\n"
+ },
+ {
+  "name": "commonmark 366 (Emphasis and strong emphasis)",
+  "src": "*foo bar *\n",
+  "html": "<p>*foo bar *</p>\n"
+ },
+ {
+  "name": "commonmark 367 (Emphasis and strong emphasis)",
+  "src": "*foo bar\n*\n",
+  "html": "<p>*foo bar\n*</p>\n"
+ },
+ {
+  "name": "commonmark 368 (Emphasis and strong emphasis)",
+  "src": "*(*foo)\n",
+  "html": "<p>*(*foo)</p>\n"
+ },
+ {
+  "name": "commonmark 369 (Emphasis and strong emphasis)",
+  "src": "*(*foo*)*\n",
+  "html": "<p><em>(<em>foo</em>)</em></p>\n"
+ },
+ {
+  "name": "commonmark 370 (Emphasis and strong emphasis)",
+  "src": "*foo*bar\n",
+  "html": "<p><em>foo</em>bar</p>\n"
+ },
+ {
+  "name": "commonmark 371 (Emphasis and strong emphasis)",
+  "src": "_foo bar _\n",
+  "html": "<p>_foo bar _</p>\n"
+ },
+ {
+  "name": "commonmark 372 (Emphasis and strong emphasis)",
+  "src": "_(_foo)\n",
+  "html": "<p>_(_foo)</p>\n"
+ },
+ {
+  "name": "commonmark 373 (Emphasis and strong emphasis)",
+  "src": "_(_foo_)_\n",
+  "html": "<p><em>(<em>foo</em>)</em></p>\n"
+ },
+ {
+  "name": "commonmark 374 (Emphasis and strong emphasis)",
+  "src": "_foo_bar\n",
+  "html": "<p>_foo_bar</p>\n"
+ },
+ {
+  "name": "commonmark 375 (Emphasis and strong emphasis)",
+  "src": "_пристаням_стремятся\n",
+  "html": "<p>_пристаням_стремятся</p>\n"
+ },
+ {
+  "name": "commonmark 376 (Emphasis and strong emphasis)",
+  "src": "_foo_bar_baz_\n",
+  "html": "<p><em>foo_bar_baz</em></p>\n"
+ },
+ {
+  "name": "commonmark 377 (Emphasis and strong emphasis)",
+  "src": "_(bar)_.\n",
+  "html": "<p><em>(bar)</em>.</p>\n"
+ },
+ {
+  "name": "commonmark 378 (Emphasis and strong emphasis)",
+  "src": "**foo bar**\n",
+  "html": "<p><strong>foo bar</strong></p>\n"
+ },
+ {
+  "name": "commonmark 379 (Emphasis and strong emphasis)",
+  "src": "** foo bar**\n",
+  "html": "<p>** foo bar**</p>\n"
+ },
+ {
+  "name": "commonmark 380 (Emphasis and strong emphasis)",
+  "src": "a**\"foo\"**\n",
+  "html": "<p>a**&quot;foo&quot;**</p>\n"
+ },
+ {
+  "name": "commonmark 381 (Emphasis and strong emphasis)",
+  "src": "foo**bar**\n",
+  "html": "<p>foo<strong>bar</strong></p>\n"
+ },
+ {
+  "name": "commonmark 382 (Emphasis and strong emphasis)",
+  "src": "__foo bar__\n",
+  "html": "<p><strong>foo bar</strong></p>\n"
+ },
+ {
+  "name": "commonmark 383 (Emphasis and strong emphasis)",
+  "src": "__ foo bar__\n",
+  "html": "<p>__ foo bar__</p>\n"
+ },
+ {
+  "name": "commonmark 384 (Emphasis and strong emphasis)",
+  "src": "__\nfoo bar__\n",
+  "html": "<p>__\nfoo bar__</p>\n"
+ },
+ {
+  "name": "commonmark 385 (Emphasis and strong emphasis)",
+  "src": "a__\"foo\"__\n",
+  "html": "<p>a__&quot;foo&quot;__</p>\n"
+ },
+ {
+  "name": "commonmark 386 (Emphasis and strong emphasis)",
+  "src": "foo__bar__\n",
+  "html": "<p>foo__bar__</p>\n"
+ },
+ {
+  "name": "commonmark 387 (Emphasis and strong emphasis)",
+  "src": "5__6__78\n",
+  "html": "<p>5__6__78</p>\n"
+ },
+ {
+  "name": "commonmark 388 (Emphasis and strong emphasis)",
+  "src": "пристаням__стремятся__\n",
+  "html": "<p>пристаням__стремятся__</p>\n"
+ },
+ {
+  "name": "commonmark 389 (Emphasis and strong emphasis)",
+  "src": "__foo, __bar__, baz__\n",
+  "html": "<p><strong>foo, <strong>bar</strong>, baz</strong></p>\n"
+ },
+ {
+  "name": "commonmark 390 (Emphasis and strong emphasis)",
+  "src": "foo-__(bar)__\n",
+  "html": "<p>foo-<strong>(bar)</strong></p>\n"
+ },
+ {
+  "name": "commonmark 391 (Emphasis and strong emphasis)",
+  "src": "**foo bar **\n",
+  "html": "<p>**foo bar **</p>\n"
+ },
+ {
+  "name": "commonmark 392 (Emphasis and strong emphasis)",
+  "src": "**(**foo)\n",
+  "html": "<p>**(**foo)</p>\n"
+ },
+ {
+  "name": "commonmark 393 (Emphasis and strong emphasis)",
+  "src": "*(**foo**)*\n",
+  "html": "<p><em>(<strong>foo</strong>)</em></p>\n"
+ },
+ {
+  "name": "commonmark 394 (Emphasis and strong emphasis)",
+  "src": "**Gomphocarpus (*Gomphocarpus physocarpus*, syn.\n*Asclepias physocarpa*)**\n",
+  "html": "<p><strong>Gomphocarpus (<em>Gomphocarpus physocarpus</em>, syn.\n<em>Asclepias physocarpa</em>)</strong></p>\n"
+ },
+ {
+  "name": "commonmark 395 (Emphasis and strong emphasis)",
+  "src": "**foo \"*bar*\" foo**\n",
+  "html": "<p><strong>foo &quot;<em>bar</em>&quot; foo</strong></p>\n"
+ },
+ {
+  "name": "commonmark 396 (Emphasis and strong emphasis)",
+  "src": "**foo**bar\n",
+  "html": "<p><strong>foo</strong>bar</p>\n"
+ },
+ {
+  "name": "commonmark 397 (Emphasis and strong emphasis)",
+  "src": "__foo bar __\n",
+  "html": "<p>__foo bar __</p>\n"
+ },
+ {
+  "name": "commonmark 398 (Emphasis and strong emphasis)",
+  "src": "__(__foo)\n",
+  "html": "<p>__(__foo)</p>\n"
+ },
+ {
+  "name": "commonmark 399 (Emphasis and strong emphasis)",
+  "src": "_(__foo__)_\n",
+  "html": "<p><em>(<strong>foo</strong>)</em></p>\n"
+ },
+ {
+  "name": "commonmark 400 (Emphasis and strong emphasis)",
+  "src": "__foo__bar\n",
+  "html": "<p>__foo__bar</p>\n"
+ },
+ {
+  "name": "commonmark 401 (Emphasis and strong emphasis)",
+  "src": "__пристаням__стремятся\n",
+  "html": "<p>__пристаням__стремятся</p>\n"
+ },
+ {
+  "name": "commonmark 402 (Emphasis and strong emphasis)",
+  "src": "__foo__bar__baz__\n",
+  "html": "<p><strong>foo__bar__baz</strong></p>\n"
+ },
+ {
+  "name": "commonmark 403 (Emphasis and strong emphasis)",
+  "src": "__(bar)__.\n",
+  "html": "<p><strong>(bar)</strong>.</p>\n"
+ },
+ {
+  "name": "commonmark 404 (Emphasis and strong emphasis)",
+  "src": "*foo [bar](/url)*\n",
+  "html": "<p><em>foo <a href=\"/url\">bar</a></em></p>\n"
+ },
+ {
+  "name": "commonmark 405 (Emphasis and strong emphasis)",
+  "src": "*foo\nbar*\n",
+  "html": "<p><em>foo\nbar</em></p>\n"
+ },
+ {
+  "name": "commonmark 406 (Emphasis and strong emphasis)",
+  "src": "_foo __bar__ baz_\n",
+  "html": "<p><em>foo <strong>bar</strong> baz</em></p>\n"
+ },
+ {
+  "name": "commonmark 407 (Emphasis and strong emphasis)",
+  "src": "_foo _bar_ baz_\n",
+  "html": "<p><em>foo <em>bar</em> baz</em></p>\n"
+ },
+ {
+  "name": "commonmark 408 (Emphasis and strong emphasis)",
+  "src": "__foo_ bar_\n",
+  "html": "<p><em><em>foo</em> bar</em></p>\n"
+ },
+ {
+  "name": "commonmark 409 (Emphasis and strong emphasis)",
+  "src": "*foo *bar**\n",
+  "html": "<p><em>foo <em>bar</em></em></p>\n"
+ },
+ {
+  "name": "commonmark 410 (Emphasis and strong emphasis)",
+  "src": "*foo **bar** baz*\n",
+  "html": "<p><em>foo <strong>bar</strong> baz</em></p>\n"
+ },
+ {
+  "name": "commonmark 411 (Emphasis and strong emphasis)",
+  "src": "*foo**bar**baz*\n",
+  "html": "<p><em>foo<strong>bar</strong>baz</em></p>\n"
+ },
+ {
+  "name": "commonmark 412 (Emphasis and strong emphasis)",
+  "src": "*foo**bar*\n",
+  "html": "<p><em>foo**bar</em></p>\n"
+ },
+ {
+  "name": "commonmark 413 (Emphasis and strong emphasis)",
+  "src": "***foo** bar*\n",
+  "html": "<p><em><strong>foo</strong> bar</em></p>\n"
+ },
+ {
+  "name": "commonmark 414 (Emphasis and strong emphasis)",
+  "src": "*foo **bar***\n",
+  "html": "<p><em>foo <strong>bar</strong></em></p>\n"
+ },
+ {
+  "name": "commonmark 415 (Emphasis and strong emphasis)",
+  "src": "*foo**bar***\n",
+  "html": "<p><em>foo<strong>bar</strong></em></p>\n"
+ },
+ {
+  "name": "commonmark 416 (Emphasis and strong emphasis)",
+  "src": "foo***bar***baz\n",
+  "html": "<p>foo<em><strong>bar</strong></em>baz</p>\n"
+ },
+ {
+  "name": "commonmark 417 (Emphasis and strong emphasis)",
+  "src": "foo******bar*********baz\n",
+  "html": "<p>foo<strong><strong><strong>bar</strong></strong></strong>***baz</p>\n"
+ },
+ {
+  "name": "commonmark 418 (Emphasis and strong emphasis)",
+  "src": "*foo **bar *baz* bim** bop*\n",
+  "html": "<p><em>foo <strong>bar <em>baz</em> bim</strong> bop</em></p>\n"
+ },
+ {
+  "name": "commonmark 419 (Emphasis and strong emphasis)",
+  "src": "*foo [*bar*](/url)*\n",
+  "html": "<p><em>foo <a href=\"/url\"><em>bar</em></a></em></p>\n"
+ },
+ {
+  "name": "commonmark 420 (Emphasis and strong emphasis)",
+  "src": "** is not an empty emphasis\n",
+  "html": "<p>** is not an empty emphasis</p>\n"
+ },
+ {
+  "name": "commonmark 421 (Emphasis and strong emphasis)",
+  "src": "**** is not an empty strong emphasis\n",
+  "html": "<p>**** is not an empty strong emphasis</p>\n"
+ },
+ {
+  "name": "commonmark 422 (Emphasis and strong emphasis)",
+  "src": "**foo [bar](/url)**\n",
+  "html": "<p><strong>foo <a href=\"/url\">bar</a></strong></p>\n"
+ },
+ {
+  "name": "commonmark 423 (Emphasis and strong emphasis)",
+  "src": "**foo\nbar**\n",
+  "html": "<p><strong>foo\nbar</strong></p>\n"
+ },
+ {
+  "name": "commonmark 424 (Emphasis and strong emphasis)",
+  "src": "__foo _bar_ baz__\n",
+  "html": "<p><strong>foo <em>bar</em> baz</strong></p>\n"
+ },
+ {
+  "name": "commonmark 425 (Emphasis and strong emphasis)",
+  "src": "__foo __bar__ baz__\n",
+  "html": "<p><strong>foo <strong>bar</strong> baz</strong></p>\n"
+ },
+ {
+  "name": "commonmark 426 (Emphasis and strong emphasis)",
+  "src": "____foo__ bar__\n",
+  "html": "<p><strong><strong>foo</strong> bar</strong></p>\n"
+ },
+ {
+  "name": "commonmark 427 (Emphasis and strong emphasis)",
+  "src": "**foo **bar****\n",
+  "html": "<p><strong>foo <strong>bar</strong></strong></p>\n"
+ },
+ {
+  "name": "commonmark 428 (Emphasis and strong emphasis)",
+  "src": "**foo *bar* baz**\n",
+  "html": "<p><strong>foo <em>bar</em> baz</strong></p>\n"
+ },
+ {
+  "name": "commonmark 429 (Emphasis and strong emphasis)",
+  "src": "**foo*bar*baz**\n",
+  "html": "<p><strong>foo<em>bar</em>baz</strong></p>\n"
+ },
+ {
+  "name": "commonmark 430 (Emphasis and strong emphasis)",
+  "src": "***foo* bar**\n",
+  "html": "<p><strong><em>foo</em> bar</strong></p>\n"
+ },
+ {
+  "name": "commonmark 431 (Emphasis and strong emphasis)",
+  "src": "**foo *bar***\n",
+  "html": "<p><strong>foo <em>bar</em></strong></p>\n"
+ },
+ {
+  "name": "commonmark 432 (Emphasis and strong emphasis)",
+  "src": "**foo *bar **baz**\nbim* bop**\n",
+  "html": "<p><strong>foo <em>bar <strong>baz</strong>\nbim</em> bop</strong></p>\n"
+ },
+ {
+  "name": "commonmark 433 (Emphasis and strong emphasis)",
+  "src": "**foo [*bar*](/url)**\n",
+  "html": "<p><strong>foo <a href=\"/url\"><em>bar</em></a></strong></p>\n"
+ },
+ {
+  "name": "commonmark 434 (Emphasis and strong emphasis)",
+  "src": "__ is not an empty emphasis\n",
+  "html": "<p>__ is not an empty emphasis</p>\n"
+ },
+ {
+  "name": "commonmark 435 (Emphasis and strong emphasis)",
+  "src": "____ is not an empty strong emphasis\n",
+  "html": "<p>____ is not an empty strong emphasis</p>\n"
+ },
+ {
+  "name": "commonmark 436 (Emphasis and strong emphasis)",
+  "src": "foo ***\n",
+  "html": "<p>foo ***</p>\n"
+ },
+ {
+  "name": "commonmark 437 (Emphasis and strong emphasis)",
+  "src": "foo *\\**\n",
+  "html": "<p>foo <em>*</em></p>\n"
+ },
+ {
+  "name": "commonmark 438 (Emphasis and strong emphasis)",
+  "src": "foo *_*\n",
+  "html": "<p>foo <em>_</em></p>\n"
+ },
+ {
+  "name": "commonmark 439 (Emphasis and strong emphasis)",
+  "src": "foo *****\n",
+  "html": "<p>foo *****</p>\n"
+ },
+ {
+  "name": "commonmark 440 (Emphasis and strong emphasis)",
+  "src": "foo **\\***\n",
+  "html": "<p>foo <strong>*</strong></p>\n"
+ },
+ {
+  "name": "commonmark 441 (Emphasis and strong emphasis)",
+  "src": "foo **_**\n",
+  "html": "<p>foo <strong>_</strong></p>\n"
+ },
+ {
+  "name": "commonmark 442 (Emphasis and strong emphasis)",
+  "src": "**foo*\n",
+  "html": "<p>*<em>foo</em></p>\n"
+ },
+ {
+  "name": "commonmark 443 (Emphasis and strong emphasis)",
+  "src": "*foo**\n",
+  "html": "<p><em>foo</em>*</p>\n"
+ },
+ {
+  "name": "commonmark 444 (Emphasis and strong emphasis)",
+  "src": "***foo**\n",
+  "html": "<p>*<strong>foo</strong></p>\n"
+ },
+ {
+  "name": "commonmark 445 (Emphasis and strong emphasis)",
+  "src": "****foo*\n",
+  "html": "<p>***<em>foo</em></p>\n"
+ },
+ {
+  "name": "commonmark 446 (Emphasis and strong emphasis)",
+  "src": "**foo***\n",
+  "html": "<p><strong>foo</strong>*</p>\n"
+ },
+ {
+  "name": "commonmark 447 (Emphasis and strong emphasis)",
+  "src": "*foo****\n",
+  "html": "<p><em>foo</em>***</p>\n"
+ },
+ {
+  "name": "commonmark 448 (Emphasis and strong emphasis)",
+  "src": "foo ___\n",
+  "html": "<p>foo ___</p>\n"
+ },
+ {
+  "name": "commonmark 449 (Emphasis and strong emphasis)",
+  "src": "foo _\\__\n",
+  "html": "<p>foo <em>_</em></p>\n"
+ },
+ {
+  "name": "commonmark 450 (Emphasis and strong emphasis)",
+  "src": "foo _*_\n",
+  "html": "<p>foo <em>*</em></p>\n"
+ },
+ {
+  "name": "commonmark 451 (Emphasis and strong emphasis)",
+  "src": "foo _____\n",
+  "html": "<p>foo _____</p>\n"
+ },
+ {
+  "name": "commonmark 452 (Emphasis and strong emphasis)",
+  "src": "foo __\\___\n",
+  "html": "<p>foo <strong>_</strong></p>\n"
+ },
+ {
+  "name": "commonmark 453 (Emphasis and strong emphasis)",
+  "src": "foo __*__\n",
+  "html": "<p>foo <strong>*</strong></p>\n"
+ },
+ {
+  "name": "commonmark 454 (Emphasis and strong emphasis)",
+  "src": "__foo_\n",
+  "html": "<p>_<em>foo</em></p>\n"
+ },
+ {
+  "name": "commonmark 455 (Emphasis and strong emphasis)",
+  "src": "_foo__\n",
+  "html": "<p><em>foo</em>_</p>\n"
+ },
+ {
+  "name": "commonmark 456 (Emphasis and strong emphasis)",
+  "src": "___foo__\n",
+  "html": "<p>_<strong>foo</strong></p>\n"
+ },
+ {
+  "name": "commonmark 457 (Emphasis and strong emphasis)",
+  "src": "____foo_\n",
+  "html": "<p>___<em>foo</em></p>\n"
+ },
+ {
+  "name": "commonmark 458 (Emphasis and strong emphasis)",
+  "src": "__foo___\n",
+  "html": "<p><strong>foo</strong>_</p>\n"
+ },
+ {
+  "name": "commonmark 459 (Emphasis and strong emphasis)",
+  "src": "_foo____\n",
+  "html": "<p><em>foo</em>___</p>\n"
+ },
+ {
+  "name": "commonmark 460 (Emphasis and strong emphasis)",
+  "src": "**foo**\n",
+  "html": "<p><strong>foo</strong></p>\n"
+ },
+ {
+  "name": "commonmark 461 (Emphasis and strong emphasis)",
+  "src": "*_foo_*\n",
+  "html": "<p><em><em>foo</em></em></p>\n"
+ },
+ {
+  "name": "commonmark 462 (Emphasis and strong emphasis)",
+  "src": "__foo__\n",
+  "html": "<p><strong>foo</strong></p>\n"
+ },
+ {
+  "name": "commonmark 463 (Emphasis and strong emphasis)",
+  "src": "_*foo*_\n",
+  "html": "<p><em><em>foo</em></em></p>\n"
+ },
+ {
+  "name": "commonmark 464 (Emphasis and strong emphasis)",
+  "src": "****foo****\n",
+  "html": "<p><strong><strong>foo</strong></strong></p>\n"
+ },
+ {
+  "name": "commonmark 465 (Emphasis and strong emphasis)",
+  "src": "____foo____\n",
+  "html": "<p><strong><strong>foo</strong></strong></p>\n"
+ },
+ {
+  "name": "commonmark 466 (Emphasis and strong emphasis)",
+  "src": "******foo******\n",
+  "html": "<p><strong><strong><strong>foo</strong></strong></strong></p>\n"
+ },
+ {
+  "name": "commonmark 467 (Emphasis and strong emphasis)",
+  "src": "***foo***\n",
+  "html": "<p><em><strong>foo</strong></em></p>\n"
+ },
+ {
+  "name": "commonmark 468 (Emphasis and strong emphasis)",
+  "src": "_____foo_____\n",
+  "html": "<p><em><strong><strong>foo</strong></strong></em></p>\n"
+ },
+ {
+  "name": "commonmark 469 (Emphasis and strong emphasis)",
+  "src": "*foo _bar* baz_\n",
+  "html": "<p><em>foo _bar</em> baz_</p>\n"
+ },
+ {
+  "name": "commonmark 470 (Emphasis and strong emphasis)",
+  "src": "*foo __bar *baz bim__ bam*\n",
+  "html": "<p><em>foo <strong>bar *baz bim</strong> bam</em></p>\n"
+ },
+ {
+  "name": "commonmark 471 (Emphasis and strong emphasis)",
+  "src": "**foo **bar baz**\n",
+  "html": "<p>**foo <strong>bar baz</strong></p>\n"
+ },
+ {
+  "name": "commonmark 472 (Emphasis and strong emphasis)",
+  "src": "*foo *bar baz*\n",
+  "html": "<p>*foo <em>bar baz</em></p>\n"
+ },
+ {
+  "name": "commonmark 473 (Emphasis and strong emphasis)",
+  "src": "*[bar*](/url)\n",
+  "html": "<p>*<a href=\"/url\">bar*</a></p>\n"
+ },
+ {
+  "name": "commonmark 474 (Emphasis and strong emphasis)",
+  "src": "_foo [bar_](/url)\n",
+  "html": "<p>_foo <a href=\"/url\">bar_</a></p>\n"
+ },
+ {
+  "name": "commonmark 475 (Emphasis and strong emphasis)",
+  "src": "*<img src=\"foo\" title=\"*\"/>\n",
+  "html": "<p><em>&lt;img src=&quot;foo&quot; title=&quot;</em>&quot;/&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 476 (Emphasis and strong emphasis)",
+  "src": "**<a href=\"**\">\n",
+  "html": "<p><strong>&lt;a href=&quot;</strong>&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 477 (Emphasis and strong emphasis)",
+  "src": "__<a href=\"__\">\n",
+  "html": "<p><strong>&lt;a href=&quot;</strong>&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 478 (Emphasis and strong emphasis)",
+  "src": "*a `*`*\n",
+  "html": "<p><em>a <code>*</code></em></p>\n"
+ },
+ {
+  "name": "commonmark 479 (Emphasis and strong emphasis)",
+  "src": "_a `_`_\n",
+  "html": "<p><em>a <code>_</code></em></p>\n"
+ },
+ {
+  "name": "commonmark 480 (Emphasis and strong emphasis)",
+  "src": "**a<https://foo.bar/?q=**>\n",
+  "html": "<p>**a<a href=\"https://foo.bar/?q=**\">https://foo.bar/?q=**</a></p>\n"
+ },
+ {
+  "name": "commonmark 481 (Emphasis and strong emphasis)",
+  "src": "__a<https://foo.bar/?q=__>\n",
+  "html": "<p>__a<a href=\"https://foo.bar/?q=__\">https://foo.bar/?q=__</a></p>\n"
+ },
+ {
+  "name": "commonmark 482 (Links)",
+  "src": "[link](/uri \"title\")\n",
+  "html": "<p><a href=\"/uri\" title=\"title\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 483 (Links)",
+  "src": "[link](/uri)\n",
+  "html": "<p><a href=\"/uri\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 484 (Links)",
+  "src": "[](./target.md)\n",
+  "html": "<p><a href=\"./target.md\"></a></p>\n"
+ },
+ {
+  "name": "commonmark 485 (Links)",
+  "src": "[link]()\n",
+  "html": "<p><a href=\"\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 486 (Links)",
+  "src": "[link](<>)\n",
+  "html": "<p><a href=\"\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 487 (Links)",
+  "src": "[]()\n",
+  "html": "<p><a href=\"\"></a></p>\n"
+ },
+ {
+  "name": "commonmark 488 (Links)",
+  "src": "[link](/my uri)\n",
+  "html": "<p>[link](/my uri)</p>\n"
+ },
+ {
+  "name": "commonmark 489 (Links)",
+  "src": "[link](</my uri>)\n",
+  "html": "<p><a href=\"/my%20uri\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 490 (Links)",
+  "src": "[link](foo\nbar)\n",
+  "html": "<p>[link](foo\nbar)</p>\n"
+ },
+ {
+  "name": "commonmark 491 (Links)",
+  "src": "[link](<foo\nbar>)\n",
+  "html": "<p>[link](&lt;foo\nbar&gt;)</p>\n"
+ },
+ {
+  "name": "commonmark 492 (Links)",
+  "src": "[a](<b)c>)\n",
+  "html": "<p><a href=\"b)c\">a</a></p>\n"
+ },
+ {
+  "name": "commonmark 493 (Links)",
+  "src": "[link](<foo\\>)\n",
+  "html": "<p>[link](&lt;foo&gt;)</p>\n"
+ },
+ {
+  "name": "commonmark 494 (Links)",
+  "src": "[a](<b)c\n[a](<b)c>\n[a](<b>c)\n",
+  "html": "<p>[a](&lt;b)c\n[a](&lt;b)c&gt;\n[a](&lt;b&gt;c)</p>\n"
+ },
+ {
+  "name": "commonmark 495 (Links)",
+  "src": "[link](\\(foo\\))\n",
+  "html": "<p><a href=\"(foo)\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 496 (Links)",
+  "src": "[link](foo(and(bar)))\n",
+  "html": "<p><a href=\"foo(and(bar))\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 497 (Links)",
+  "src": "[link](foo(and(bar))\n",
+  "html": "<p>[link](foo(and(bar))</p>\n"
+ },
+ {
+  "name": "commonmark 498 (Links)",
+  "src": "[link](foo\\(and\\(bar\\))\n",
+  "html": "<p><a href=\"foo(and(bar)\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 499 (Links)",
+  "src": "[link](<foo(and(bar)>)\n",
+  "html": "<p><a href=\"foo(and(bar)\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 500 (Links)",
+  "src": "[link](foo\\)\\:)\n",
+  "html": "<p><a href=\"foo):\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 501 (Links)",
+  "src": "[link](#fragment)\n\n[link](https://example.com#fragment)\n\n[link](https://example.com?foo=3#frag)\n",
+  "html": "<p><a href=\"#fragment\">link</a></p>\n<p><a href=\"https://example.com#fragment\">link</a></p>\n<p><a href=\"https://example.com?foo=3#frag\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 502 (Links)",
+  "src": "[link](foo\\bar)\n",
+  "html": "<p><a href=\"foo%5Cbar\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 503 (Links)",
+  "src": "[link](foo%20b&auml;)\n",
+  "html": "<p><a href=\"foo%20b%C3%A4\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 504 (Links)",
+  "src": "[link](\"title\")\n",
+  "html": "<p><a href=\"%22title%22\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 505 (Links)",
+  "src": "[link](/url \"title\")\n[link](/url 'title')\n[link](/url (title))\n",
+  "html": "<p><a href=\"/url\" title=\"title\">link</a>\n<a href=\"/url\" title=\"title\">link</a>\n<a href=\"/url\" title=\"title\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 506 (Links)",
+  "src": "[link](/url \"title \\\"&quot;\")\n",
+  "html": "<p><a href=\"/url\" title=\"title &quot;&quot;\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 507 (Links)",
+  "src": "[link](/url \"title\")\n",
+  "html": "<p><a href=\"/url%C2%A0%22title%22\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 508 (Links)",
+  "src": "[link](/url \"title \"and\" title\")\n",
+  "html": "<p>[link](/url &quot;title &quot;and&quot; title&quot;)</p>\n"
+ },
+ {
+  "name": "commonmark 509 (Links)",
+  "src": "[link](/url 'title \"and\" title')\n",
+  "html": "<p><a href=\"/url\" title=\"title &quot;and&quot; title\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 510 (Links)",
+  "src": "[link](   /uri\n  \"title\"  )\n",
+  "html": "<p><a href=\"/uri\" title=\"title\">link</a></p>\n"
+ },
+ {
+  "name": "commonmark 511 (Links)",
+  "src": "[link] (/uri)\n",
+  "html": "<p>[link] (/uri)</p>\n"
+ },
+ {
+  "name": "commonmark 512 (Links)",
+  "src": "[link [foo [bar]]](/uri)\n",
+  "html": "<p><a href=\"/uri\">link [foo [bar]]</a></p>\n"
+ },
+ {
+  "name": "commonmark 513 (Links)",
+  "src": "[link] bar](/uri)\n",
+  "html": "<p>[link] bar](/uri)</p>\n"
+ },
+ {
+  "name": "commonmark 514 (Links)",
+  "src": "[link [bar](/uri)\n",
+  "html": "<p>[link <a href=\"/uri\">bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 515 (Links)",
+  "src": "[link \\[bar](/uri)\n",
+  "html": "<p><a href=\"/uri\">link [bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 516 (Links)",
+  "src": "[link *foo **bar** `#`*](/uri)\n",
+  "html": "<p><a href=\"/uri\">link <em>foo <strong>bar</strong> <code>#</code></em></a></p>\n"
+ },
+ {
+  "name": "commonmark 517 (Links)",
+  "src": "[![moon](moon.jpg)](/uri)\n",
+  "html": "<p><a href=\"/uri\"><img src=\"moon.jpg\" alt=\"moon\"></a></p>\n"
+ },
+ {
+  "name": "commonmark 518 (Links)",
+  "src": "[foo [bar](/uri)](/uri)\n",
+  "html": "<p>[foo <a href=\"/uri\">bar</a>](/uri)</p>\n"
+ },
+ {
+  "name": "commonmark 519 (Links)",
+  "src": "[foo *[bar [baz](/uri)](/uri)*](/uri)\n",
+  "html": "<p>[foo <em>[bar <a href=\"/uri\">baz</a>](/uri)</em>](/uri)</p>\n"
+ },
+ {
+  "name": "commonmark 520 (Links)",
+  "src": "![[[foo](uri1)](uri2)](uri3)\n",
+  "html": "<p><img src=\"uri3\" alt=\"[foo](uri2)\"></p>\n"
+ },
+ {
+  "name": "commonmark 521 (Links)",
+  "src": "*[foo*](/uri)\n",
+  "html": "<p>*<a href=\"/uri\">foo*</a></p>\n"
+ },
+ {
+  "name": "commonmark 522 (Links)",
+  "src": "[foo *bar](baz*)\n",
+  "html": "<p><a href=\"baz*\">foo *bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 523 (Links)",
+  "src": "*foo [bar* baz]\n",
+  "html": "<p><em>foo [bar</em> baz]</p>\n"
+ },
+ {
+  "name": "commonmark 524 (Links)",
+  "src": "[foo <bar attr=\"](baz)\">\n",
+  "html": "<p><a href=\"baz\">foo &lt;bar attr=&quot;</a>&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 525 (Links)",
+  "src": "[foo`](/uri)`\n",
+  "html": "<p>[foo<code>](/uri)</code></p>\n"
+ },
+ {
+  "name": "commonmark 526 (Links)",
+  "src": "[foo<https://example.com/?search=](uri)>\n",
+  "html": "<p>[foo<a href=\"https://example.com/?search=%5D(uri)\">https://example.com/?search=](uri)</a></p>\n"
+ },
+ {
+  "name": "commonmark 527 (Links)",
+  "src": "[foo][bar]\n\n[bar]: /url \"title\"\n",
+  "html": "<p><a href=\"/url\" title=\"title\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 528 (Links)",
+  "src": "[link [foo [bar]]][ref]\n\n[ref]: /uri\n",
+  "html": "<p><a href=\"/uri\">link [foo [bar]]</a></p>\n"
+ },
+ {
+  "name": "commonmark 529 (Links)",
+  "src": "[link \\[bar][ref]\n\n[ref]: /uri\n",
+  "html": "<p><a href=\"/uri\">link [bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 530 (Links)",
+  "src": "[link *foo **bar** `#`*][ref]\n\n[ref]: /uri\n",
+  "html": "<p><a href=\"/uri\">link <em>foo <strong>bar</strong> <code>#</code></em></a></p>\n"
+ },
+ {
+  "name": "commonmark 531 (Links)",
+  "src": "[![moon](moon.jpg)][ref]\n\n[ref]: /uri\n",
+  "html": "<p><a href=\"/uri\"><img src=\"moon.jpg\" alt=\"moon\"></a></p>\n"
+ },
+ {
+  "name": "commonmark 532 (Links)",
+  "src": "[foo [bar](/uri)][ref]\n\n[ref]: /uri\n",
+  "html": "<p>[foo <a href=\"/uri\">bar</a>]<a href=\"/uri\">ref</a></p>\n"
+ },
+ {
+  "name": "commonmark 533 (Links)",
+  "src": "[foo *bar [baz][ref]*][ref]\n\n[ref]: /uri\n",
+  "html": "<p>[foo <em>bar <a href=\"/uri\">baz</a></em>]<a href=\"/uri\">ref</a></p>\n"
+ },
+ {
+  "name": "commonmark 534 (Links)",
+  "src": "*[foo*][ref]\n\n[ref]: /uri\n",
+  "html": "<p>*<a href=\"/uri\">foo*</a></p>\n"
+ },
+ {
+  "name": "commonmark 535 (Links)",
+  "src": "[foo *bar][ref]*\n\n[ref]: /uri\n",
+  "html": "<p><a href=\"/uri\">foo *bar</a>*</p>\n"
+ },
+ {
+  "name": "commonmark 536 (Links)",
+  "src": "[foo <bar attr=\"][ref]\">\n\n[ref]: /uri\n",
+  "html": "<p><a href=\"/uri\">foo &lt;bar attr=&quot;</a>&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 537 (Links)",
+  "src": "[foo`][ref]`\n\n[ref]: /uri\n",
+  "html": "<p>[foo<code>][ref]</code></p>\n"
+ },
+ {
+  "name": "commonmark 538 (Links)",
+  "src": "[foo<https://example.com/?search=][ref]>\n\n[ref]: /uri\n",
+  "html": "<p>[foo<a href=\"https://example.com/?search=%5D%5Bref%5D\">https://example.com/?search=][ref]</a></p>\n"
+ },
+ {
+  "name": "commonmark 539 (Links)",
+  "src": "[foo][BaR]\n\n[bar]: /url \"title\"\n",
+  "html": "<p><a href=\"/url\" title=\"title\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 540 (Links)",
+  "src": "[ẞ]\n\n[SS]: /url\n",
+  "html": "<p><a href=\"/url\">ẞ</a></p>\n"
+ },
+ {
+  "name": "commonmark 541 (Links)",
+  "src": "[Foo\n  bar]: /url\n\n[Baz][Foo bar]\n",
+  "html": "<p><a href=\"/url\">Baz</a></p>\n"
+ },
+ {
+  "name": "commonmark 542 (Links)",
+  "src": "[foo] [bar]\n\n[bar]: /url \"title\"\n",
+  "html": "<p>[foo] <a href=\"/url\" title=\"title\">bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 543 (Links)",
+  "src": "[foo]\n[bar]\n\n[bar]: /url \"title\"\n",
+  "html": "<p>[foo]\n<a href=\"/url\" title=\"title\">bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 544 (Links)",
+  "src": "[foo]: /url1\n\n[foo]: /url2\n\n[bar][foo]\n",
+  "html": "<p><a href=\"/url1\">bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 545 (Links)",
+  "src": "[bar][foo\\!]\n\n[foo!]: /url\n",
+  "html": "<p>[bar][foo!]</p>\n"
+ },
+ {
+  "name": "commonmark 546 (Links)",
+  "src": "[foo][ref[]\n\n[ref[]: /uri\n",
+  "html": "<p>[foo][ref[]</p>\n<p>[ref[]: /uri</p>\n"
+ },
+ {
+  "name": "commonmark 547 (Links)",
+  "src": "[foo][ref[bar]]\n\n[ref[bar]]: /uri\n",
+  "html": "<p>[foo][ref[bar]]</p>\n<p>[ref[bar]]: /uri</p>\n"
+ },
+ {
+  "name": "commonmark 548 (Links)",
+  "src": "[[[foo]]]\n\n[[[foo]]]: /url\n",
+  "html": "<p>[[[foo]]]</p>\n<p>[[[foo]]]: /url</p>\n"
+ },
+ {
+  "name": "commonmark 549 (Links)",
+  "src": "[foo][ref\\[]\n\n[ref\\[]: /uri\n",
+  "html": "<p><a href=\"/uri\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 550 (Links)",
+  "src": "[bar\\\\]: /uri\n\n[bar\\\\]\n",
+  "html": "<p><a href=\"/uri\">bar\\</a></p>\n"
+ },
+ {
+  "name": "commonmark 551 (Links)",
+  "src": "[]\n\n[]: /uri\n",
+  "html": "<p>[]</p>\n<p>[]: /uri</p>\n"
+ },
+ {
+  "name": "commonmark 552 (Links)",
+  "src": "[\n ]\n\n[\n ]: /uri\n",
+  "html": "<p>[\n]</p>\n<p>[\n]: /uri</p>\n"
+ },
+ {
+  "name": "commonmark 553 (Links)",
+  "src": "[foo][]\n\n[foo]: /url \"title\"\n",
+  "html": "<p><a href=\"/url\" title=\"title\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 554 (Links)",
+  "src": "[*foo* bar][]\n\n[*foo* bar]: /url \"title\"\n",
+  "html": "<p><a href=\"/url\" title=\"title\"><em>foo</em> bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 555 (Links)",
+  "src": "[Foo][]\n\n[foo]: /url \"title\"\n",
+  "html": "<p><a href=\"/url\" title=\"title\">Foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 556 (Links)",
+  "src": "[foo] \n[]\n\n[foo]: /url \"title\"\n",
+  "html": "<p><a href=\"/url\" title=\"title\">foo</a>\n[]</p>\n"
+ },
+ {
+  "name": "commonmark 557 (Links)",
+  "src": "[foo]\n\n[foo]: /url \"title\"\n",
+  "html": "<p><a href=\"/url\" title=\"title\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 558 (Links)",
+  "src": "[*foo* bar]\n\n[*foo* bar]: /url \"title\"\n",
+  "html": "<p><a href=\"/url\" title=\"title\"><em>foo</em> bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 559 (Links)",
+  "src": "[[*foo* bar]]\n\n[*foo* bar]: /url \"title\"\n",
+  "html": "<p>[<a href=\"/url\" title=\"title\"><em>foo</em> bar</a>]</p>\n"
+ },
+ {
+  "name": "commonmark 560 (Links)",
+  "src": "[[bar [foo]\n\n[foo]: /url\n",
+  "html": "<p>[[bar <a href=\"/url\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 561 (Links)",
+  "src": "[Foo]\n\n[foo]: /url \"title\"\n",
+  "html": "<p><a href=\"/url\" title=\"title\">Foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 562 (Links)",
+  "src": "[foo] bar\n\n[foo]: /url\n",
+  "html": "<p><a href=\"/url\">foo</a> bar</p>\n"
+ },
+ {
+  "name": "commonmark 563 (Links)",
+  "src": "\\[foo]\n\n[foo]: /url \"title\"\n",
+  "html": "<p>[foo]</p>\n"
+ },
+ {
+  "name": "commonmark 564 (Links)",
+  "src": "[foo*]: /url\n\n*[foo*]\n",
+  "html": "<p>*<a href=\"/url\">foo*</a></p>\n"
+ },
+ {
+  "name": "commonmark 565 (Links)",
+  "src": "[foo][bar]\n\n[foo]: /url1\n[bar]: /url2\n",
+  "html": "<p><a href=\"/url2\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 566 (Links)",
+  "src": "[foo][]\n\n[foo]: /url1\n",
+  "html": "<p><a href=\"/url1\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 567 (Links)",
+  "src": "[foo]()\n\n[foo]: /url1\n",
+  "html": "<p><a href=\"\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 568 (Links)",
+  "src": "[foo](not a link)\n\n[foo]: /url1\n",
+  "html": "<p><a href=\"/url1\">foo</a>(not a link)</p>\n"
+ },
+ {
+  "name": "commonmark 569 (Links)",
+  "src": "[foo][bar][baz]\n\n[baz]: /url\n",
+  "html": "<p>[foo]<a href=\"/url\">bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 570 (Links)",
+  "src": "[foo][bar][baz]\n\n[baz]: /url1\n[bar]: /url2\n",
+  "html": "<p><a href=\"/url2\">foo</a><a href=\"/url1\">baz</a></p>\n"
+ },
+ {
+  "name": "commonmark 571 (Links)",
+  "src": "[foo][bar][baz]\n\n[baz]: /url1\n[foo]: /url2\n",
+  "html": "<p>[foo]<a href=\"/url1\">bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 572 (Images)",
+  "src": "![foo](/url \"title\")\n",
+  "html": "<p><img src=\"/url\" alt=\"foo\" title=\"title\"></p>\n"
+ },
+ {
+  "name": "commonmark 573 (Images)",
+  "src": "![foo *bar*]\n\n[foo *bar*]: train.jpg \"train & tracks\"\n",
+  "html": "<p><img src=\"train.jpg\" alt=\"foo bar\" title=\"train &amp; tracks\"></p>\n"
+ },
+ {
+  "name": "commonmark 574 (Images)",
+  "src": "![foo ![bar](/url)](/url2)\n",
+  "html": "<p><img src=\"/url2\" alt=\"foo bar\"></p>\n"
+ },
+ {
+  "name": "commonmark 575 (Images)",
+  "src": "![foo [bar](/url)](/url2)\n",
+  "html": "<p><img src=\"/url2\" alt=\"foo bar\"></p>\n"
+ },
+ {
+  "name": "commonmark 576 (Images)",
+  "src": "![foo *bar*][]\n\n[foo *bar*]: train.jpg \"train & tracks\"\n",
+  "html": "<p><img src=\"train.jpg\" alt=\"foo bar\" title=\"train &amp; tracks\"></p>\n"
+ },
+ {
+  "name": "commonmark 577 (Images)",
+  "src": "![foo *bar*][foobar]\n\n[FOOBAR]: train.jpg \"train & tracks\"\n",
+  "html": "<p><img src=\"train.jpg\" alt=\"foo bar\" title=\"train &amp; tracks\"></p>\n"
+ },
+ {
+  "name": "commonmark 578 (Images)",
+  "src": "![foo](train.jpg)\n",
+  "html": "<p><img src=\"train.jpg\" alt=\"foo\"></p>\n"
+ },
+ {
+  "name": "commonmark 579 (Images)",
+  "src": "My ![foo bar](/path/to/train.jpg  \"title\"   )\n",
+  "html": "<p>My <img src=\"/path/to/train.jpg\" alt=\"foo bar\" title=\"title\"></p>\n"
+ },
+ {
+  "name": "commonmark 580 (Images)",
+  "src": "![foo](<url>)\n",
+  "html": "<p><img src=\"url\" alt=\"foo\"></p>\n"
+ },
+ {
+  "name": "commonmark 581 (Images)",
+  "src": "![](/url)\n",
+  "html": "<p><img src=\"/url\" alt=\"\"></p>\n"
+ },
+ {
+  "name": "commonmark 582 (Images)",
+  "src": "![foo][bar]\n\n[bar]: /url\n",
+  "html": "<p><img src=\"/url\" alt=\"foo\"></p>\n"
+ },
+ {
+  "name": "commonmark 583 (Images)",
+  "src": "![foo][bar]\n\n[BAR]: /url\n",
+  "html": "<p><img src=\"/url\" alt=\"foo\"></p>\n"
+ },
+ {
+  "name": "commonmark 584 (Images)",
+  "src": "![foo][]\n\n[foo]: /url \"title\"\n",
+  "html": "<p><img src=\"/url\" alt=\"foo\" title=\"title\"></p>\n"
+ },
+ {
+  "name": "commonmark 585 (Images)",
+  "src": "![*foo* bar][]\n\n[*foo* bar]: /url \"title\"\n",
+  "html": "<p><img src=\"/url\" alt=\"foo bar\" title=\"title\"></p>\n"
+ },
+ {
+  "name": "commonmark 586 (Images)",
+  "src": "![Foo][]\n\n[foo]: /url \"title\"\n",
+  "html": "<p><img src=\"/url\" alt=\"Foo\" title=\"title\"></p>\n"
+ },
+ {
+  "name": "commonmark 587 (Images)",
+  "src": "![foo] \n[]\n\n[foo]: /url \"title\"\n",
+  "html": "<p><img src=\"/url\" alt=\"foo\" title=\"title\">\n[]</p>\n"
+ },
+ {
+  "name": "commonmark 588 (Images)",
+  "src": "![foo]\n\n[foo]: /url \"title\"\n",
+  "html": "<p><img src=\"/url\" alt=\"foo\" title=\"title\"></p>\n"
+ },
+ {
+  "name": "commonmark 589 (Images)",
+  "src": "![*foo* bar]\n\n[*foo* bar]: /url \"title\"\n",
+  "html": "<p><img src=\"/url\" alt=\"foo bar\" title=\"title\"></p>\n"
+ },
+ {
+  "name": "commonmark 590 (Images)",
+  "src": "![[foo]]\n\n[[foo]]: /url \"title\"\n",
+  "html": "<p>![[foo]]</p>\n<p>[[foo]]: /url &quot;title&quot;</p>\n"
+ },
+ {
+  "name": "commonmark 591 (Images)",
+  "src": "![Foo]\n\n[foo]: /url \"title\"\n",
+  "html": "<p><img src=\"/url\" alt=\"Foo\" title=\"title\"></p>\n"
+ },
+ {
+  "name": "commonmark 592 (Images)",
+  "src": "!\\[foo]\n\n[foo]: /url \"title\"\n",
+  "html": "<p>![foo]</p>\n"
+ },
+ {
+  "name": "commonmark 593 (Images)",
+  "src": "\\![foo]\n\n[foo]: /url \"title\"\n",
+  "html": "<p>!<a href=\"/url\" title=\"title\">foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 594 (Autolinks)",
+  "src": "<http://foo.bar.baz>\n",
+  "html": "<p><a href=\"http://foo.bar.baz\">http://foo.bar.baz</a></p>\n"
+ },
+ {
+  "name": "commonmark 595 (Autolinks)",
+  "src": "<https://foo.bar.baz/test?q=hello&id=22&boolean>\n",
+  "html": "<p><a href=\"https://foo.bar.baz/test?q=hello&amp;id=22&amp;boolean\">https://foo.bar.baz/test?q=hello&amp;id=22&amp;boolean</a></p>\n"
+ },
+ {
+  "name": "commonmark 596 (Autolinks)",
+  "src": "<irc://foo.bar:2233/baz>\n",
+  "html": "<p><a href=\"irc://foo.bar:2233/baz\">irc://foo.bar:2233/baz</a></p>\n"
+ },
+ {
+  "name": "commonmark 597 (Autolinks)",
+  "src": "<MAILTO:FOO@BAR.BAZ>\n",
+  "html": "<p><a href=\"MAILTO:FOO@BAR.BAZ\">MAILTO:FOO@BAR.BAZ</a></p>\n"
+ },
+ {
+  "name": "commonmark 598 (Autolinks)",
+  "src": "<a+b+c:d>\n",
+  "html": "<p><a href=\"a+b+c:d\">a+b+c:d</a></p>\n"
+ },
+ {
+  "name": "commonmark 599 (Autolinks)",
+  "src": "<made-up-scheme://foo,bar>\n",
+  "html": "<p><a href=\"made-up-scheme://foo,bar\">made-up-scheme://foo,bar</a></p>\n"
+ },
+ {
+  "name": "commonmark 600 (Autolinks)",
+  "src": "<https://../>\n",
+  "html": "<p><a href=\"https://../\">https://../</a></p>\n"
+ },
+ {
+  "name": "commonmark 601 (Autolinks)",
+  "src": "<localhost:5001/foo>\n",
+  "html": "<p><a href=\"localhost:5001/foo\">localhost:5001/foo</a></p>\n"
+ },
+ {
+  "name": "commonmark 602 (Autolinks)",
+  "src": "<https://foo.bar/baz bim>\n",
+  "html": "<p>&lt;<a href=\"https://foo.bar/baz\">https://foo.bar/baz</a> bim&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 603 (Autolinks)",
+  "src": "<https://example.com/\\[\\>\n",
+  "html": "<p><a href=\"https://example.com/%5C%5B%5C\">https://example.com/\\[\\</a></p>\n"
+ },
+ {
+  "name": "commonmark 604 (Autolinks)",
+  "src": "<foo@bar.example.com>\n",
+  "html": "<p><a href=\"mailto:foo@bar.example.com\">foo@bar.example.com</a></p>\n"
+ },
+ {
+  "name": "commonmark 605 (Autolinks)",
+  "src": "<foo+special@Bar.baz-bar0.com>\n",
+  "html": "<p><a href=\"mailto:foo+special@Bar.baz-bar0.com\">foo+special@Bar.baz-bar0.com</a></p>\n"
+ },
+ {
+  "name": "commonmark 606 (Autolinks)",
+  "src": "<foo\\+@bar.example.com>\n",
+  "html": "<p>&lt;foo+@bar.example.com&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 607 (Autolinks)",
+  "src": "<>\n",
+  "html": "<p>&lt;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 608 (Autolinks)",
+  "src": "< https://foo.bar >\n",
+  "html": "<p>&lt; <a href=\"https://foo.bar\">https://foo.bar</a> &gt;</p>\n"
+ },
+ {
+  "name": "commonmark 609 (Autolinks)",
+  "src": "<m:abc>\n",
+  "html": "<p>&lt;m:abc&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 610 (Autolinks)",
+  "src": "<foo.bar.baz>\n",
+  "html": "<p>&lt;foo.bar.baz&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 611 (Autolinks)",
+  "src": "https://example.com\n",
+  "html": "<p><a href=\"https://example.com\">https://example.com</a></p>\n"
+ },
+ {
+  "name": "commonmark 612 (Autolinks)",
+  "src": "foo@bar.example.com\n",
+  "html": "<p><a href=\"mailto:foo@bar.example.com\">foo@bar.example.com</a></p>\n"
+ },
+ {
+  "name": "commonmark 613 (Raw HTML)",
+  "src": "<a><bab><c2c>\n",
+  "html": "<p>&lt;a&gt;&lt;bab&gt;&lt;c2c&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 614 (Raw HTML)",
+  "src": "<a/><b2/>\n",
+  "html": "<p>&lt;a/&gt;&lt;b2/&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 615 (Raw HTML)",
+  "src": "<a  /><b2\ndata=\"foo\" >\n",
+  "html": "<p>&lt;a  /&gt;&lt;b2\ndata=&quot;foo&quot; &gt;</p>\n"
+ },
+ {
+  "name": "commonmark 616 (Raw HTML)",
+  "src": "<a foo=\"bar\" bam = 'baz <em>\"</em>'\n_boolean zoop:33=zoop:33 />\n",
+  "html": "<p>&lt;a foo=&quot;bar&quot; bam = 'baz &lt;em&gt;&quot;&lt;/em&gt;'\n_boolean zoop:33=zoop:33 /&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 617 (Raw HTML)",
+  "src": "Foo <responsive-image src=\"foo.jpg\" />\n",
+  "html": "<p>Foo &lt;responsive-image src=&quot;foo.jpg&quot; /&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 618 (Raw HTML)",
+  "src": "<33> <__>\n",
+  "html": "<p>&lt;33&gt; &lt;__&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 619 (Raw HTML)",
+  "src": "<a h*#ref=\"hi\">\n",
+  "html": "<p>&lt;a h*#ref=&quot;hi&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 620 (Raw HTML)",
+  "src": "<a href=\"hi'> <a href=hi'>\n",
+  "html": "<p>&lt;a href=&quot;hi'&gt; &lt;a href=hi'&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 621 (Raw HTML)",
+  "src": "< a><\nfoo><bar/ >\n<foo bar=baz\nbim!bop />\n",
+  "html": "<p>&lt; a&gt;&lt;\nfoo&gt;&lt;bar/ &gt;\n&lt;foo bar=baz\nbim!bop /&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 622 (Raw HTML)",
+  "src": "<a href='bar'title=title>\n",
+  "html": "<p>&lt;a href='bar'title=title&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 623 (Raw HTML)",
+  "src": "</a></foo >\n",
+  "html": "<p>&lt;/a&gt;&lt;/foo &gt;</p>\n"
+ },
+ {
+  "name": "commonmark 624 (Raw HTML)",
+  "src": "</a href=\"foo\">\n",
+  "html": "<p>&lt;/a href=&quot;foo&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 625 (Raw HTML)",
+  "src": "foo <!-- this is a --\ncomment - with hyphens -->\n",
+  "html": "<p>foo &lt;!-- this is a --\ncomment - with hyphens --&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 626 (Raw HTML)",
+  "src": "foo <!--> foo -->\n\nfoo <!---> foo -->\n",
+  "html": "<p>foo &lt;!--&gt; foo --&gt;</p>\n<p>foo &lt;!---&gt; foo --&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 627 (Raw HTML)",
+  "src": "foo <?php echo $a; ?>\n",
+  "html": "<p>foo &lt;?php echo $a; ?&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 628 (Raw HTML)",
+  "src": "foo <!ELEMENT br EMPTY>\n",
+  "html": "<p>foo &lt;!ELEMENT br EMPTY&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 629 (Raw HTML)",
+  "src": "foo <![CDATA[>&<]]>\n",
+  "html": "<p>foo &lt;![CDATA[&gt;&amp;&lt;]]&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 630 (Raw HTML)",
+  "src": "foo <a href=\"&ouml;\">\n",
+  "html": "<p>foo &lt;a href=&quot;ö&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 631 (Raw HTML)",
+  "src": "foo <a href=\"\\*\">\n",
+  "html": "<p>foo &lt;a href=&quot;*&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 632 (Raw HTML)",
+  "src": "<a href=\"\\\"\">\n",
+  "html": "<p>&lt;a href=&quot;&quot;&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 633 (Hard line breaks)",
+  "src": "foo  \nbaz\n",
+  "html": "<p>foo<br>\nbaz</p>\n"
+ },
+ {
+  "name": "commonmark 634 (Hard line breaks)",
+  "src": "foo\\\nbaz\n",
+  "html": "<p>foo<br>\nbaz</p>\n"
+ },
+ {
+  "name": "commonmark 635 (Hard line breaks)",
+  "src": "foo       \nbaz\n",
+  "html": "<p>foo<br>\nbaz</p>\n"
+ },
+ {
+  "name": "commonmark 636 (Hard line breaks)",
+  "src": "foo  \n     bar\n",
+  "html": "<p>foo<br>\nbar</p>\n"
+ },
+ {
+  "name": "commonmark 637 (Hard line breaks)",
+  "src": "foo\\\n     bar\n",
+  "html": "<p>foo<br>\nbar</p>\n"
+ },
+ {
+  "name": "commonmark 638 (Hard line breaks)",
+  "src": "*foo  \nbar*\n",
+  "html": "<p><em>foo<br>\nbar</em></p>\n"
+ },
+ {
+  "name": "commonmark 639 (Hard line breaks)",
+  "src": "*foo\\\nbar*\n",
+  "html": "<p><em>foo<br>\nbar</em></p>\n"
+ },
+ {
+  "name": "commonmark 640 (Hard line breaks)",
+  "src": "`code  \nspan`\n",
+  "html": "<p><code>code   span</code></p>\n"
+ },
+ {
+  "name": "commonmark 641 (Hard line breaks)",
+  "src": "`code\\\nspan`\n",
+  "html": "<p><code>code\\ span</code></p>\n"
+ },
+ {
+  "name": "commonmark 642 (Hard line breaks)",
+  "src": "<a href=\"foo  \nbar\">\n",
+  "html": "<p>&lt;a href=&quot;foo<br>\nbar&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 643 (Hard line breaks)",
+  "src": "<a href=\"foo\\\nbar\">\n",
+  "html": "<p>&lt;a href=&quot;foo<br>\nbar&quot;&gt;</p>\n"
+ },
+ {
+  "name": "commonmark 644 (Hard line breaks)",
+  "src": "foo\\\n",
+  "html": "<p>foo\\</p>\n"
+ },
+ {
+  "name": "commonmark 645 (Hard line breaks)",
+  "src": "foo  \n",
+  "html": "<p>foo</p>\n"
+ },
+ {
+  "name": "commonmark 646 (Hard line breaks)",
+  "src": "### foo\\\n",
+  "html": "<h3>foo\\</h3>\n"
+ },
+ {
+  "name": "commonmark 647 (Hard line breaks)",
+  "src": "### foo  \n",
+  "html": "<h3>foo</h3>\n"
+ },
+ {
+  "name": "commonmark 648 (Soft line breaks)",
+  "src": "foo\nbaz\n",
+  "html": "<p>foo\nbaz</p>\n"
+ },
+ {
+  "name": "commonmark 649 (Soft line breaks)",
+  "src": "foo \n baz\n",
+  "html": "<p>foo\nbaz</p>\n"
+ },
+ {
+  "name": "commonmark 650 (Textual content)",
+  "src": "hello $.;'there\n",
+  "html": "<p>hello $.;'there</p>\n"
+ },
+ {
+  "name": "commonmark 651 (Textual content)",
+  "src": "Foo χρῆν\n",
+  "html": "<p>Foo χρῆν</p>\n"
+ },
+ {
+  "name": "commonmark 652 (Textual content)",
+  "src": "Multiple     spaces\n",
+  "html": "<p>Multiple     spaces</p>\n"
+ },
+ {
+  "name": "gfm table",
+  "src": "| a | b |\n|---|---|\n| c | d |",
+  "html": "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>\n"
+ },
+ {
+  "name": "gfm tableAligned",
+  "src": "| a | b | c |\n|:--|:-:|--:|\n| d | e | f |",
+  "html": "<table>\n<thead>\n<tr>\n<th style=\"text-align:left\">a</th>\n<th style=\"text-align:center\">b</th>\n<th style=\"text-align:right\">c</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:left\">d</td>\n<td style=\"text-align:center\">e</td>\n<td style=\"text-align:right\">f</td>\n</tr>\n</tbody>\n</table>\n"
+ },
+ {
+  "name": "gfm tableInline",
+  "src": "| a | b |\n|---|---|\n| **c** | `d` |",
+  "html": "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>c</strong></td>\n<td><code>d</code></td>\n</tr>\n</tbody>\n</table>\n"
+ },
+ {
+  "name": "gfm tableRagged",
+  "src": "| a | b |\n|---|---|\n| c |\n| d | e | f |",
+  "html": "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c</td>\n<td></td>\n</tr>\n<tr>\n<td>d</td>\n<td>e</td>\n</tr>\n</tbody>\n</table>\n"
+ },
+ {
+  "name": "gfm tableEscapedPipe",
+  "src": "| a | b |\n|---|---|\n| c \\| d | e |",
+  "html": "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c | d</td>\n<td>e</td>\n</tr>\n</tbody>\n</table>\n"
+ },
+ {
+  "name": "gfm tableNoBody",
+  "src": "| a | b |\n|---|---|",
+  "html": "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n</table>\n"
+ },
+ {
+  "name": "gfm strike",
+  "src": "~~gone~~",
+  "html": "<p><s>gone</s></p>\n"
+ },
+ {
+  "name": "gfm strikeNested",
+  "src": "~~a **b** c~~",
+  "html": "<p><s>a <strong>b</strong> c</s></p>\n"
+ },
+ {
+  "name": "gfm strikeSingleTilde",
+  "src": "~one~",
+  "html": "<p>~one~</p>\n"
+ },
+ {
+  "name": "gfm strikeUnclosed",
+  "src": "~~open",
+  "html": "<p>~~open</p>\n"
+ },
+ {
+  "name": "gfm linkifyBare",
+  "src": "see http://x.y here",
+  "html": "<p>see <a href=\"http://x.y\">http://x.y</a> here</p>\n"
+ },
+ {
+  "name": "gfm linkifyWww",
+  "src": "see www.x.y here",
+  "html": "<p>see www.x.y here</p>\n"
+ },
+ {
+  "name": "gfm linkifyEmail",
+  "src": "mail a@b.co now",
+  "html": "<p>mail <a href=\"mailto:a@b.co\">a@b.co</a> now</p>\n"
+ },
+ {
+  "name": "gfm linkifyInCode",
+  "src": "`http://x.y`",
+  "html": "<p><code>http://x.y</code></p>\n"
+ },
+ {
+  "name": "gfm linkifyPunctuation",
+  "src": "(http://x.y).",
+  "html": "<p>(<a href=\"http://x.y\">http://x.y</a>).</p>\n"
+ },
+ {
+  "name": "legacy paragraph",
+  "src": "Just a sentence.",
+  "html": "<p>Just a sentence.</p>\n"
+ },
+ {
+  "name": "legacy headings",
+  "src": "# One\n\n## Two\n\n### Three",
+  "html": "<h1>One</h1>\n<h2>Two</h2>\n<h3>Three</h3>\n"
+ },
+ {
+  "name": "legacy emphasis",
+  "src": "**bold** and _em_ and ~~strike~~",
+  "html": "<p><strong>bold</strong> and <em>em</em> and <s>strike</s></p>\n"
+ },
+ {
+  "name": "legacy nested",
+  "src": "**a _b_ c** and ***both***",
+  "html": "<p><strong>a <em>b</em> c</strong> and <em><strong>both</strong></em></p>\n"
+ },
+ {
+  "name": "legacy inlineCode",
+  "src": "text `code` text",
+  "html": "<p>text <code>code</code> text</p>\n"
+ },
+ {
+  "name": "legacy fence",
+  "src": "```ts\nconst a = 1;\n```",
+  "html": "<pre><code class=\"language-ts\">const a = 1;\n</code></pre>\n"
+ },
+ {
+  "name": "legacy fenceNoLang",
+  "src": "```\nplain\n```",
+  "html": "<pre><code>plain\n</code></pre>\n"
+ },
+ {
+  "name": "legacy indentedCode",
+  "src": "    indented\n",
+  "html": "<pre><code>indented\n</code></pre>\n"
+ },
+ {
+  "name": "legacy tightList",
+  "src": "- one\n- two",
+  "html": "<ul>\n<li>one</li>\n<li>two</li>\n</ul>\n"
+ },
+ {
+  "name": "legacy looseList",
+  "src": "- one\n\n- two",
+  "html": "<ul>\n<li>\n<p>one</p>\n</li>\n<li>\n<p>two</p>\n</li>\n</ul>\n"
+ },
+ {
+  "name": "legacy orderedList",
+  "src": "1. one\n2. two",
+  "html": "<ol>\n<li>one</li>\n<li>two</li>\n</ol>\n"
+ },
+ {
+  "name": "legacy orderedStart",
+  "src": "3. three\n4. four",
+  "html": "<ol start=\"3\">\n<li>three</li>\n<li>four</li>\n</ol>\n"
+ },
+ {
+  "name": "legacy blockquote",
+  "src": "> quoted **bold**",
+  "html": "<blockquote>\n<p>quoted <strong>bold</strong></p>\n</blockquote>\n"
+ },
+ {
+  "name": "legacy thematicBreak",
+  "src": "before\n\n---\n\nafter",
+  "html": "<p>before</p>\n<hr>\n<p>after</p>\n"
+ },
+ {
+  "name": "legacy link",
+  "src": "[label](http://x.y)",
+  "html": "<p><a href=\"http://x.y\">label</a></p>\n"
+ },
+ {
+  "name": "legacy linkTitle",
+  "src": "[label](http://x.y \"the title\")",
+  "html": "<p><a href=\"http://x.y\" title=\"the title\">label</a></p>\n"
+ },
+ {
+  "name": "legacy refLink",
+  "src": "[label][r]\n\n[r]: http://x.y",
+  "html": "<p><a href=\"http://x.y\">label</a></p>\n"
+ },
+ {
+  "name": "legacy image",
+  "src": "![alt](img.png)",
+  "html": "<p><img src=\"img.png\" alt=\"alt\"></p>\n"
+ },
+ {
+  "name": "legacy autolink",
+  "src": "<http://a.b>",
+  "html": "<p><a href=\"http://a.b\">http://a.b</a></p>\n"
+ },
+ {
+  "name": "legacy hardBreak",
+  "src": "one  \ntwo",
+  "html": "<p>one<br>\ntwo</p>\n"
+ },
+ {
+  "name": "legacy softBreak",
+  "src": "one\ntwo",
+  "html": "<p>one\ntwo</p>\n"
+ },
+ {
+  "name": "legacy escapes",
+  "src": "\\* \\_ \\` literal",
+  "html": "<p>* _ ` literal</p>\n"
+ },
+ {
+  "name": "legacy entities",
+  "src": "&amp; &lt; &hellip; &#65;",
+  "html": "<p>&amp; &lt; … A</p>\n"
+ },
+ {
+  "name": "legacy rawHtml",
+  "src": "before <b>x</b> after",
+  "html": "<p>before &lt;b&gt;x&lt;/b&gt; after</p>\n"
+ },
+ {
+  "name": "legacy emoji",
+  "src": "Emoji 🎧 and 漢字",
+  "html": "<p>Emoji 🎧 and 漢字</p>\n"
+ },
+ {
+  "name": "note AGENT_NOTE",
+  "src": "# Product review\n\n**8 July 2026, 15:05 – 15:16** · from Earkeep\n\n## Decisions\n\n- The launch moves up a week.\n- The nice-to-haves are cut, not deferred.\n- The retry logic gets a closer look before the deploy.\n\n## Owners\n\n- Mia: design follow-up.\n- Alex: rollback plan and the runbook step.\n\n## Links\n\n- [[Launch]] · [[Product review]]\n",
+  "html": "<h1>Product review</h1>\n<p><strong>8 July 2026, 15:05 – 15:16</strong> · from Earkeep</p>\n<h2>Decisions</h2>\n<ul>\n<li>The launch moves up a week.</li>\n<li>The nice-to-haves are cut, not deferred.</li>\n<li>The retry logic gets a closer look before the deploy.</li>\n</ul>\n<h2>Owners</h2>\n<ul>\n<li>Mia: design follow-up.</li>\n<li>Alex: rollback plan and the runbook step.</li>\n</ul>\n<h2>Links</h2>\n<ul>\n<li>[[Launch]] · [[Product review]]</li>\n</ul>\n"
+ },
+ {
+  "name": "note DESIGN_NOTES",
+  "src": "# Design review\n\n## Decisions\n\n- The empty state carries the illustration, not the copy.\n- Mia owns the icon set.\n- The settings split lands after the launch.\n\n## Action items\n\n1. Mia: icon set, first pass by Thursday.\n2. Alex: rewrite the empty-state copy against the new illustration.\n3. Revisit the settings split once the launch is out.\n",
+  "html": "<h1>Design review</h1>\n<h2>Decisions</h2>\n<ul>\n<li>The empty state carries the illustration, not the copy.</li>\n<li>Mia owns the icon set.</li>\n<li>The settings split lands after the launch.</li>\n</ul>\n<h2>Action items</h2>\n<ol>\n<li>Mia: icon set, first pass by Thursday.</li>\n<li>Alex: rewrite the empty-state copy against the new illustration.</li>\n<li>Revisit the settings split once the launch is out.</li>\n</ol>\n"
+ },
+ {
+  "name": "critic insert",
+  "src": "Ship {++quiet ++}now.",
+  "html": null
+ },
+ {
+  "name": "critic del",
+  "src": "Ship {--loud --}now.",
+  "html": null
+ },
+ {
+  "name": "critic sub",
+  "src": "The {~~old~>new~~} plan.",
+  "html": null
+ },
+ {
+  "name": "critic subWithId",
+  "src": "The {~~old~>new~~}{#s1} plan.",
+  "html": null
+ },
+ {
+  "name": "critic highlight",
+  "src": "Add {==one example==} here.",
+  "html": null
+ },
+ {
+  "name": "critic comment",
+  "src": "Add {==one example==}{>>needs a source<<}{#c1} here.",
+  "html": null
+ },
+ {
+  "name": "critic bareComment",
+  "src": "A note {>>on nothing<<} here.",
+  "html": null
+ },
+ {
+  "name": "critic markerAcrossEmphasis",
+  "src": "a {++**bold** and more++} b",
+  "html": null
+ },
+ {
+  "name": "critic markerInsideEmphasis",
+  "src": "**a {++x++} b**",
+  "html": null
+ },
+ {
+  "name": "critic markerCannotNest",
+  "src": "{==a {++x++} b==}",
+  "html": null
+ },
+ {
+  "name": "critic markerInCodeIsInert",
+  "src": "`{++not a marker++}`",
+  "html": null
+ },
+ {
+  "name": "critic markerInFenceIsInert",
+  "src": "```\n{++not a marker++}\n```",
+  "html": null
+ },
+ {
+  "name": "critic markerAtLineStart",
+  "src": "{--The--} importer is here.",
+  "html": null
+ },
+ {
+  "name": "critic markerSpansSoftBreak",
+  "src": "one {++two\nthree++} four",
+  "html": null
+ },
+ {
+  "name": "critic twoMarkersAdjacent",
+  "src": "a {--x--}{++y++} b",
+  "html": null
+ },
+ {
+  "name": "critic emptyDocument",
+  "src": "",
+  "html": null
+ },
+ {
+  "name": "critic trailingNewlines",
+  "src": "a\n\n\n",
+  "html": null
+ },
+ {
+  "name": "critic crlfAlreadyNormalized",
+  "src": "a\nb\n",
+  "html": null
+ },
+ {
+  "name": "note REVIEWED_NOTE",
+  "src": "# Release note\n\nThe intro {~~is vague~>needs a tighter claim~~}{#s1}.\n\nAdd {==one concrete example==}{>>needs a source before we ship this<<}{#c1} in\nthe second paragraph.\n\nEarkeep records {--continuously--}{++always, with no start button++}{#s2}.\n\n---\ncomments:\n  c1:\n    by: Jakub\n    at: \"2026-08-03T09:40:00.000Z\"\nsuggestions:\n  s1:\n    by: Jakub\n    at: \"2026-08-03T09:41:00.000Z\"\n  s2:\n    by: AI\n    at: \"2026-08-03T09:42:00.000Z\"\n",
+  "html": null
+ },
+ {
+  "name": "note THREADED_NOTE",
+  "src": "# Rollout plan\n\nWe ship {==on Thursday==}{>>is that still true after the freeze?<<}{#c1}, behind\nthe existing flag.\n\nThe importer is {~~deprecated~>removed in this release~~}{#s1}.\n\n---\ncomments:\n  c1:\n    by: Jakub\n    at: \"2026-08-03T09:40:00.000Z\"\n  c2:\n    by: Claude Code\n    at: \"2026-08-03T09:52:00.000Z\"\n    re: c1\n    body: No — the freeze moved it to the following Tuesday. Updated above.\nsuggestions:\n  s1:\n    by: Claude Code\n    at: \"2026-08-03T09:52:00.000Z\"\n",
+  "html": null
+ }
+]

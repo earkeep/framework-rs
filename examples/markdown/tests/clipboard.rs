@@ -1,0 +1,87 @@
+//! Copying and pasting between files. After `clipboard.browser.test.ts`; what comes as HTML from
+//! other programs is not read here, only its plain text.
+
+mod desk;
+
+use desk::{Desk, edit, open};
+use markdown::editor::Mode;
+
+const FROM: &str =
+    "# From\n\n## Steps\n\n- [ ] Write the *plan*\n  - Ask **Ann**\n- Ship\n\n> Quoted `code`\n\nAfter\n";
+const INTO: &str = "# Into\n\nFirst.\n";
+
+fn copied(from: &str, to: &str, until: usize) -> String {
+    let d = edit(FROM);
+    d.select_across(from, 0, to, until);
+    d.press("cmd+c");
+    d.clipboard().unwrap()
+}
+fn paste_after(d: &Desk, phrase: &str, text: &str) {
+    d.caret_after(phrase);
+    d.paste(text);
+}
+
+#[test]
+fn blocks_are_pasted_as_they_were_written() {
+    let blocks = {
+        let d = edit(FROM);
+        let (steps, start) = d.run_with("Steps");
+        let last = *d.read(|e| markdown::editor::lines(e.doc())).get(5).unwrap();
+        let end = d.read(|e| e.place_in(last, "Quoted code".len()));
+        d.select_nodes((steps, start), (end.node, end.offset));
+        d.press("cmd+c");
+        d.clipboard().unwrap()
+    };
+    for mode in [Mode::Edit, Mode::Suggest] {
+        let d = open(INTO, mode);
+        paste_after(&d, "First.", &blocks);
+        d.settle();
+        let wanted =
+            "# Into\n\nFirst.\n\n## Steps\n\n- [ ] Write the *plan*\n  - Ask **Ann**\n- Ship\n\n> Quoted `code`\n";
+        assert_eq!(d.plain(), wanted, "{mode:?}");
+        if mode == Mode::Suggest {
+            assert!(d.last().contains("## {++Steps++}{#s1}"), "{}", d.last());
+            assert!(!d.last().contains("#s2"), "it is one suggestion");
+        }
+    }
+}
+#[test]
+fn items_go_into_a_list() {
+    let items = copied("Write the ", "Ship", 4);
+    let d = edit("# Into\n\n- One\n- Two\n");
+    paste_after(&d, "One", &items);
+    d.settle();
+    assert_eq!(d.last(), "# Into\n\n- One\n- [ ] Write the *plan*\n  - Ask **Ann**\n- Ship\n- Two\n");
+}
+#[test]
+fn words_typed_after_go_into_the_last_block() {
+    let blocks = copied("Steps", "Ship", 4);
+    let d = edit(INTO);
+    paste_after(&d, "First.", &blocks);
+    d.keys(" now");
+    d.settle();
+    assert!(d.last().contains("- Ship now\n"), "{}", d.last());
+}
+#[test]
+fn words_from_elsewhere_are_words() {
+    let d = edit(INTO);
+    paste_after(&d, "First.", "2 * 3");
+    assert!(d.text().contains("First.2 * 3"));
+    d.settle();
+    assert!(d.text().contains("First.2 * 3"), "{}", d.last());
+}
+#[test]
+fn cut_takes_the_words_out() {
+    let d = edit(INTO);
+    d.select("First");
+    d.press("cmd+x");
+    assert_eq!(d.clipboard().as_deref(), Some("First"));
+    assert_eq!(d.lines(), ["Into", "."]);
+    d.press("cmd+v");
+    d.settle();
+    assert_eq!(d.now(), INTO);
+    let d = desk::suggest(INTO);
+    d.select("First");
+    d.press("cmd+x");
+    assert_eq!(d.del(), ["First"], "which is a suggestion while suggesting");
+}

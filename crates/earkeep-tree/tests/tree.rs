@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use earkeep_lifecycle::clock;
 use earkeep_scene::{Fill, Point, Rect, Shape};
-use earkeep_style::{Color, Style};
+use earkeep_style::{Color, Style, token};
 use earkeep_tree::*;
 
 struct Page(Tree);
@@ -368,4 +368,158 @@ fn hidden_elements_and_leaks() {
     assert!(p.0.frame().scene.to_text().contains("hidden"));
     p.0.remove(a);
     assert_eq!(p.0.len(), before);
+}
+
+#[test]
+fn a_text_shows_a_caret_and_a_selection() {
+    let p = Page::new();
+    let page = p.el(p.0.root(), Tag::Box, "height: 100px; overflow-y: auto; font-size: 14px; line-height: 20px");
+    p.0.set(page, Attr::Focusable(true));
+    let text = p.el(page, Tag::Text, "white-space: pre-wrap; padding: 5px; width: 390px");
+    p.text(text, "one two\n");
+    let bold = p.el(text, Tag::Span, "font-weight: 700");
+    p.text(bold, "three");
+    let quads = |color: Color| {
+        let scene = p.0.frame().scene;
+        let quad = |s: &Shape| match s {
+            Shape::Quad { rect, fill: Fill::Solid(c), .. } if *c == color => Some(*rect),
+            _ => None,
+        };
+        scene.prims.iter().filter_map(|p| quad(&p.shape)).collect::<Vec<_>>()
+    };
+    p.0.frame();
+    // Every place can be found again from where it is drawn.
+    for i in (0..=12).filter(|i| *i != 7) {
+        let at = p.0.caret_rect(text, i).unwrap();
+        assert_eq!(p.0.offset_at(text, Point::new(at.x + 0.5, at.y + 10.0)), Some(i));
+    }
+    let y = |i: usize| p.0.caret_rect(text, i).unwrap().y;
+    assert!((y(0) - 5.0).abs() < 1.0 && (y(8) - 25.0).abs() < 1.0, "{} {}", y(0), y(8));
+    assert_eq!(p.0.offset_at(text, Point::new(390.0, 500.0)), Some(13));
+
+    let behind = p.0.theme().color(&token::accent).fade(0.3);
+    p.0.set(text, Attr::Selected(Some(4..13)));
+    let parts = quads(behind);
+    assert_eq!(parts.len(), 2);
+    assert!(parts[0].x > 20.0 && parts[1].x == 5.0 && parts[0].y < parts[1].y, "{parts:?}");
+
+    // The caret needs the focus, blinks, and starts anew when it moves.
+    let ink = p.0.theme().color(&token::ink);
+    p.0.set(text, Attr::Caret(Some(3)));
+    assert_eq!((quads(ink).len(), p.0.caret_area()), (0, None));
+    p.0.focus(Some(page));
+    let shown = quads(ink);
+    assert_eq!(shown.len(), 1);
+    assert!((shown[0].x - p.0.caret_rect(text, 3).unwrap().x).abs() < 0.1);
+    assert_eq!(p.0.caret_area(), p.0.caret_rect(text, 3));
+    assert!(matches!(p.0.frame().next, Next::At(_)));
+    clock::advance_to(clock::now() + Duration::from_millis(600));
+    assert_eq!(quads(ink).len(), 0);
+    p.0.set(text, Attr::Caret(Some(4)));
+    assert_eq!(quads(ink).len(), 1);
+
+    // One in an empty text is as high as a line, and scrolls into view.
+    p.el(page, Tag::Box, "height: 300px");
+    let empty = p.el(page, Tag::Text, "min-height: 20px");
+    p.0.set(empty, Attr::Caret(Some(0)));
+    p.0.set(text, Attr::Caret(None));
+    let caret = quads(ink)[0];
+    assert!(caret.h > 10.0 && caret.y > 50.0 && caret.bottom() <= 100.0, "{caret:?}");
+    p.0.remove(empty);
+    assert_eq!(quads(ink).len(), 0);
+}
+
+#[test]
+fn an_input_method_writes_to_what_is_no_input() {
+    let p = Page::new();
+    let page = p.el(p.0.root(), Tag::Box, "");
+    p.0.set(page, Attr::Focusable(true));
+    let (log, say) = log();
+    p.on(page, EventKind::Commit, move |e| {
+        say(&e.value());
+        e.copy("copied");
+        say(&e.paste().unwrap());
+    });
+    p.0.commit("nobody");
+    p.0.focus(Some(page));
+    p.0.commit("č");
+    assert_eq!(*log.borrow(), ["č", "copied"]);
+}
+
+#[test]
+fn an_element_hears_of_its_new_size() {
+    let p = Page::new();
+    let a = p.el(p.0.root(), Tag::Box, "height: 20px");
+    let (log, say) = log();
+    let tree = p.0.clone();
+    p.on(a, EventKind::Resize, move |_| say(&format!("{}", tree.bounds(a).unwrap().h)));
+    p.0.frame();
+    assert_eq!(*log.borrow(), ["20"], "its first size is one");
+    p.0.frame();
+    p.0.set(a, Attr::Styles(vec![Style::parse("height: 20px; margin-top: 5px").unwrap()]));
+    p.0.frame();
+    assert_eq!(log.borrow().len(), 1, "another place is no other size");
+    p.0.set(a, Attr::Styles(vec![Style::parse("height: 30px").unwrap()]));
+    p.0.frame();
+    assert_eq!(*log.borrow(), ["20", "30"]);
+}
+
+#[test]
+fn a_span_has_a_background_on_each_of_its_lines() {
+    let p = Page::new();
+    let text = p.el(p.0.root(), Tag::Text, "width: 60px; font-size: 14px; line-height: 24px");
+    p.text(text, "a ");
+    let span = p.el(text, Tag::Span, "background: #ff0000");
+    p.text(span, "word");
+    let inner = p.el(span, Tag::Span, "font-weight: 700");
+    p.text(inner, " another");
+    let red = Color::hex(0xff00_00ff);
+    let scene = p.0.frame().scene;
+    let rects = scene.prims.iter().filter_map(|p| match &p.shape {
+        Shape::Quad { rect, fill: Fill::Solid(c), .. } if *c == red => Some(*rect),
+        _ => None,
+    });
+    let rects: Vec<Rect> = rects.filter(|r| r.w > 5.0).collect();
+    assert_eq!(rects.len(), 2, "{rects:?}");
+    assert!(rects[0].x > 5.0 && rects[1].x == 0.0 && rects[1].y == rects[0].y + 24.0, "{rects:?}");
+    assert!(rects.iter().all(|r| r.h > 14.0 && r.h < 24.0));
+}
+
+#[test]
+fn a_prevented_press_keeps_the_focus_and_still_clicks() {
+    let p = Page::new();
+    let input = p.el(p.0.root(), Tag::Input, "height: 20px");
+    let button = p.el(p.0.root(), Tag::Button, "height: 20px");
+    let (log, say) = log();
+    let click = say.clone();
+    p.0.set_handlers(
+        button,
+        vec![
+            Handler { on: On::new(EventKind::PointerDown), call: Rc::new(|e: &Event| e.prevent_default()) },
+            Handler { on: On::new(EventKind::Click), call: Rc::new(move |_: &Event| click("click")) },
+        ],
+    );
+    p.0.frame();
+    p.0.focus(Some(input));
+    p.click(10.0, 30.0);
+    assert_eq!((p.0.focused(), log.borrow().len()), (Some(input), 1));
+}
+
+#[test]
+fn an_input_tells_of_its_change_when_it_is_left_or_confirmed() {
+    let p = Page::new();
+    let input = p.el(p.0.root(), Tag::Input, "height: 20px");
+    let (log, say) = log();
+    p.on(input, EventKind::Change, move |e| say(&e.value()));
+    p.0.focus(Some(input));
+    p.key("a");
+    assert!(log.borrow().is_empty());
+    p.key("Enter");
+    p.key("Enter");
+    assert_eq!(*log.borrow(), ["a"], "once for each change");
+    p.key("b");
+    p.0.focus(None);
+    p.0.focus(Some(input));
+    p.0.focus(None);
+    assert_eq!(*log.borrow(), ["a", "ab"]);
 }

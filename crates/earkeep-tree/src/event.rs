@@ -20,6 +20,8 @@ pub enum EventKind {
     KeyUp,
     /// The text of an input was edited.
     Input,
+    /// An input method finished a text, and the focused element is no input. `value` has it.
+    Commit,
     /// A checkbox was toggled, or an input was edited and then left.
     Change,
     Submit,
@@ -27,12 +29,14 @@ pub enum EventKind {
     Blur,
     /// Esc, or a click beside the content of a layer.
     Dismiss,
+    /// The element has another size than in the last frame, or has one for the first time.
+    Resize,
 }
 
 impl EventKind {
     fn bubbles(self) -> bool {
         use EventKind::*;
-        !matches!(self, PointerEnter | PointerLeave | Focus | Blur | Dismiss)
+        !matches!(self, PointerEnter | PointerLeave | Focus | Blur | Dismiss | Resize)
     }
 }
 
@@ -92,7 +96,7 @@ impl Modifiers {
         if cfg!(target_vendor = "apple") { self.meta } else { self.ctrl }
     }
     /// The key that moves by words: Alt on a Mac, Ctrl elsewhere.
-    pub(crate) fn word(self) -> bool {
+    pub fn word(self) -> bool {
         if cfg!(target_vendor = "apple") { self.alt } else { self.ctrl }
     }
 }
@@ -153,6 +157,14 @@ impl Event {
         }
     }
 
+    /// Puts a text on the clipboard.
+    pub fn copy(&self, text: &str) {
+        self.tree.host().copy(text);
+    }
+    /// The text on the clipboard.
+    pub fn paste(&self) -> Option<String> {
+        self.tree.host().paste()
+    }
     /// The text of the input this is about.
     pub fn value(&self) -> String {
         self.value.clone().or_else(|| self.tree.value_of(self.target)).unwrap_or_default()

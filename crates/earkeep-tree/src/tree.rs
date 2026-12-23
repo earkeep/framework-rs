@@ -5,6 +5,7 @@ use std::{
     time::Duration,
 };
 
+use earkeep_lifecycle::clock;
 use earkeep_scene::{Point, Rect};
 use earkeep_style::{Cursor, Decl, State, Style, Theme};
 use slotmap::SlotMap;
@@ -68,6 +69,7 @@ pub(crate) struct Inner {
     pub root: NodeId,
     pub layers: Vec<NodeId>,
     pub window_listeners: Vec<NodeId>,
+    pub resize_listeners: Vec<NodeId>,
     pub size: (f32, f32),
     pub scale: f32,
     pub theme: Theme,
@@ -86,7 +88,9 @@ pub(crate) struct Inner {
     /// What had focus before each modal layer.
     pub before_layer: Vec<(NodeId, Option<NodeId>)>,
     pub caret_since: Duration,
-    /// Scroll the focused input so that its caret shows.
+    /// The `text` that was given a caret.
+    pub caret_in: Option<NodeId>,
+    /// Scroll so that the caret shows.
     pub show_caret: bool,
     /// When embedded trees change next.
     pub embedded_next: Vec<Next>,
@@ -121,6 +125,7 @@ impl Tree {
                 root,
                 layers: vec![],
                 window_listeners: vec![],
+                resize_listeners: vec![],
                 size,
                 scale,
                 theme: Theme::light(),
@@ -143,6 +148,7 @@ impl Tree {
                 focus_next_frame: None,
                 before_layer: vec![],
                 caret_since: Duration::ZERO,
+                caret_in: None,
                 show_caret: false,
                 embedded_next: vec![],
                 value_at_focus: String::new(),
@@ -156,6 +162,13 @@ impl Tree {
         *self.0.host.borrow_mut() = host;
         self.0.requested.set(false);
         self.request_frame();
+    }
+    /// The text on the clipboard of the window that this is in.
+    pub fn clipboard(&self) -> Option<String> {
+        self.host().paste()
+    }
+    pub fn set_clipboard(&self, text: &str) {
+        self.host().copy(text);
     }
     pub(crate) fn host(&self) -> Rc<dyn Host> {
         self.0.host.borrow().clone()
@@ -293,8 +306,12 @@ impl Tree {
                 s.restyle.remove(&id);
                 s.layers.retain(|l| *l != id);
                 s.window_listeners.retain(|l| *l != id);
+                s.resize_listeners.retain(|l| *l != id);
                 if s.focused == Some(id) {
                     s.focused = None;
+                }
+                if s.caret_in == Some(id) {
+                    s.caret_in = None;
                 }
                 if let Some(i) = s.before_layer.iter().position(|(layer, _)| *layer == id) {
                     refocus = s.before_layer.remove(i).1;
@@ -345,13 +362,13 @@ impl Tree {
     pub fn set_handlers(&self, id: NodeId, handlers: Vec<Handler>) {
         // Handlers change nothing that is drawn, so this asks for no frame.
         let mut s = self.0.state.borrow_mut();
-        let window = handlers.iter().any(|h| h.on.window);
-        let listed = s.window_listeners.contains(&id);
-        if window && !listed {
-            s.window_listeners.push(id);
-        } else if !window && listed {
-            s.window_listeners.retain(|l| *l != id);
-        }
+        let keep = |list: &mut Vec<NodeId>, wanted: bool| match list.iter().position(|l| *l == id) {
+            None if wanted => list.push(id),
+            Some(i) if !wanted => drop(list.remove(i)),
+            _ => {}
+        };
+        keep(&mut s.window_listeners, handlers.iter().any(|h| h.on.window));
+        keep(&mut s.resize_listeners, handlers.iter().any(|h| h.on.kind == EventKind::Resize));
         s.nodes[id].handlers = handlers;
     }
     pub(crate) fn handlers(&self, id: NodeId, kind: EventKind, pick: &dyn Fn(&On) -> bool) -> Vec<Handler> {
@@ -421,6 +438,8 @@ impl Tree {
                 AttrKind::Path => attrs.path = "".into(),
                 AttrKind::Modal => attrs.modal = false,
                 AttrKind::Decorative => attrs.decorative = false,
+                AttrKind::Caret => s.set(id, Attr::Caret(None)),
+                AttrKind::Selected => attrs.selected = None,
             }
         });
     }
@@ -441,6 +460,18 @@ impl Tree {
     /// Scrolls whatever is around the element so that it shows.
     pub fn scroll_into_view(&self, id: NodeId) {
         self.edit(|s| s.scroll_into_view(id));
+    }
+
+    /// The offset in a `text` nearest to a point of the window.
+    pub fn offset_at(&self, id: NodeId, p: Point) -> Option<usize> {
+        self.0.state.borrow_mut().in_paragraph(id, |paragraph, at, inverse| {
+            let p = inverse.apply(p);
+            paragraph.offset_at(p.x - at.x, p.y - at.y)
+        })
+    }
+    /// Where the caret is, or would be, at an offset in a `text`. In the window.
+    pub fn caret_rect(&self, id: NodeId, offset: usize) -> Option<Rect> {
+        self.0.state.borrow_mut().text_caret(id, offset)
     }
 
     pub fn cursor(&self) -> Cursor {
@@ -600,6 +631,18 @@ impl Inner {
             Attr::Stroke(width) => node.attrs.stroke = Some(width),
             Attr::Modal(on) => node.attrs.modal = on,
             Attr::Decorative(on) => node.attrs.decorative = on,
+            Attr::Caret(at) => {
+                if std::mem::replace(&mut node.attrs.caret, at) != at {
+                    if at.is_some() {
+                        self.caret_in = Some(id);
+                        self.caret_since = clock::now();
+                        self.show_caret = true;
+                    } else if self.caret_in == Some(id) {
+                        self.caret_in = None;
+                    }
+                }
+            }
+            Attr::Selected(range) => node.attrs.selected = range,
             Attr::OnEdit(f) => node.attrs.on_edit = Some(f),
             Attr::OnCheck(f) => node.attrs.on_check = Some(f),
         }
@@ -624,7 +667,13 @@ impl Inner {
 
     pub fn scroll_into_view(&mut self, id: NodeId) {
         let Some(node) = self.nodes.get(id) else { return };
-        let mut rect = node.placed.rect;
+        self.show_rect(id, node.placed.rect);
+    }
+
+    /// Scrolls whatever is around the element so that a part of it shows, which is given in the
+    /// window, before transforms. Returns whether it scrolled.
+    pub fn show_rect(&mut self, id: NodeId, mut rect: Rect) -> bool {
+        let mut scrolled = false;
         for up in self.path(id).into_iter().skip(1) {
             let node = &mut self.nodes[up];
             let limit = node.scroll_limit();
@@ -640,7 +689,9 @@ impl Inner {
             node.scroll.y = (old.y + nudge(rect.y, rect.bottom(), view.y, view.bottom())).clamp(0.0, limit.y);
             rect.x += old.x - node.scroll.x;
             rect.y += old.y - node.scroll.y;
+            scrolled |= old != node.scroll;
         }
+        scrolled
     }
 }
 
@@ -679,5 +730,15 @@ impl ElementRef {
     pub fn bounds(&self) -> Option<Rect> {
         let (tree, id) = self.get()?;
         tree.bounds(id)
+    }
+    /// The offset in a `text` nearest to a point of the window.
+    pub fn offset_at(&self, p: Point) -> Option<usize> {
+        let (tree, id) = self.get()?;
+        tree.offset_at(id, p)
+    }
+    /// Where the caret is, or would be, at an offset in a `text`. In the window.
+    pub fn caret_rect(&self, offset: usize) -> Option<Rect> {
+        let (tree, id) = self.get()?;
+        tree.caret_rect(id, offset)
     }
 }

@@ -1,0 +1,78 @@
+//! Undo and redo.
+//!
+//! A step is the whole file. An edit has no inverse to keep: markers are folded as they are made,
+//! and get their ids later. Presses that go on where the last one left the caret are one step.
+
+use std::rc::Rc;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Step {
+    pub text: Rc<str>,
+    /// As a count of the bytes shown before it, which means the same in each version of the file.
+    pub caret: Option<usize>,
+}
+
+/// What made a step. Only one like it can continue it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Made {
+    Type,
+    Erase,
+    Note,
+    Field,
+    Break,
+}
+
+#[derive(Clone)]
+pub struct History {
+    past: Vec<Step>,
+    future: Vec<Step>,
+    present: Step,
+    last: Option<Made>,
+}
+
+impl History {
+    pub fn new(present: Step) -> Self {
+        Self { past: vec![], future: vec![], present, last: None }
+    }
+
+    /// The file changed. `before` is where the caret was, and where undo puts it.
+    pub fn record(&mut self, made: Made, before: Option<usize>, after: Step) {
+        let goes_on = self.last == Some(made) && made != Made::Note && before.is_some() && before == self.present.caret;
+        if !goes_on {
+            self.past.push(Step { text: self.present.text.clone(), caret: before.or(self.present.caret) });
+        }
+        self.present = after;
+        self.last = Some(made);
+        self.future.clear();
+    }
+
+    pub fn undo(&mut self) -> Option<Step> {
+        let step = self.past.pop()?;
+        self.future.push(std::mem::replace(&mut self.present, step.clone()));
+        self.last = None;
+        Some(step)
+    }
+    pub fn redo(&mut self) -> Option<Step> {
+        let step = self.future.pop()?;
+        self.past.push(std::mem::replace(&mut self.present, step.clone()));
+        self.last = None;
+        Some(step)
+    }
+
+    /// The same step, spelled out: a commit gave its markers their ids.
+    pub fn settle(&mut self, step: Step) {
+        self.present = step;
+        self.last = None;
+    }
+    /// Someone else wrote to the file, so every step is of another one.
+    pub fn reset(&mut self, step: Step) {
+        *self = Self::new(step);
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.past.is_empty()
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.future.is_empty()
+    }
+}

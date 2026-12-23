@@ -1,10 +1,10 @@
-use std::{borrow::Cow, cell::RefCell, sync::Arc};
+use std::{borrow::Cow, cell::RefCell, ops::Range, sync::Arc};
 
 use earkeep_scene::{Font, Glyph, GlyphRun, Rect};
 use earkeep_style::{Color, Str, TextAlign};
 use parley::{
-    Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontVariations, FontWeight, Layout, LayoutContext,
-    LineHeight, PositionedLayoutItem, StyleProperty, TextWrapMode,
+    Affinity, Alignment, AlignmentOptions, Cursor, FontContext, FontFamily, FontStyle, FontVariations, FontWeight,
+    Layout, LayoutContext, LineHeight, PositionedLayoutItem, Selection, StyleProperty, TextWrapMode,
 };
 
 /// Which span a glyph came from. Colours stay out of shaping, so changing one is only a repaint.
@@ -78,6 +78,12 @@ pub struct Paragraph {
     content_widths: Option<(f32, f32)>,
     /// The paragraph cut short to end in `…`, and the width that was for.
     short: Option<(f32, Box<Paragraph>)>,
+}
+
+pub(crate) const CARET_WIDTH: f32 = 1.5;
+
+pub(crate) fn rect(b: parley::BoundingBox) -> Rect {
+    Rect::new(b.x0 as f32, b.y0 as f32, (b.x1 - b.x0) as f32, (b.y1 - b.y0) as f32)
 }
 
 /// Rounding up keeps a line that fits exactly from wrapping because of the last bit.
@@ -184,6 +190,36 @@ impl Paragraph {
             self.short = Some((width, Box::new(cut(low))));
         }
         &mut self.short.as_mut().expect("just made").1
+    }
+
+    /// The offset nearest to a point.
+    pub fn offset_at(&self, x: f32, y: f32) -> usize {
+        Cursor::from_point(&self.layout, x, y).index().min(self.text.len())
+    }
+
+    /// The caret before the character at `offset`.
+    pub fn caret(&self, offset: usize) -> Rect {
+        let offset = self.text.floor_char_boundary(offset.min(self.text.len()));
+        rect(Cursor::from_byte_index(&self.layout, offset, Affinity::Downstream).geometry(&self.layout, CARET_WIDTH))
+    }
+
+    /// What is behind the text of a span, line by line, as high as its letters and not as the line.
+    pub fn behind(&self, span: usize) -> Vec<Rect> {
+        let Some(own) = self.spans.get(span) else { return vec![] };
+        let start = self.spans[..span].iter().map(|s| s.text.len()).sum::<usize>();
+        let height = own.style.size * 1.3;
+        let parts = self.selection(start..start + own.text.len());
+        parts.into_iter().map(|r| Rect::new(r.x, r.y + (r.h - height) / 2.0, r.w, height)).collect()
+    }
+
+    /// What is behind a selected range, line by line.
+    pub fn selection(&self, range: Range<usize>) -> Vec<Rect> {
+        let at = |i: usize| {
+            let i = self.text.floor_char_boundary(i.min(self.text.len()));
+            Cursor::from_byte_index(&self.layout, i, Affinity::Downstream)
+        };
+        let parts = Selection::new(at(range.start), at(range.end)).geometry(&self.layout);
+        parts.into_iter().map(|(b, _)| rect(b)).collect()
     }
 
     /// The runs to draw, from the paragraph's top left corner. `color` gives a span's colour.
