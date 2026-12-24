@@ -462,29 +462,62 @@ impl Inner {
         all
     }
 
+    /// Whose `@leaving` counts when this is taken away: its own, and in a layer also the outermost
+    /// ones inside, since the panel in it is what is seen. Not the rows in the panel.
+    fn leavers(&self, id: NodeId) -> Vec<NodeId> {
+        let node = &self.nodes[id];
+        let mut found: Vec<_> = node.leaves.then_some(id).into_iter().collect();
+        let mut stack = if node.tag == Tag::Layer { node.children.clone() } else { vec![] };
+        while let Some(id) = stack.pop() {
+            let node = &self.nodes[id];
+            if node.leaves {
+                found.push(id);
+            } else if node.tag != Tag::Layer {
+                stack.extend(&node.children);
+            }
+        }
+        found
+    }
+
     /// Starts what `@leaving` says, if the element says anything. Returns when it is over.
     fn leave(&mut self, id: NodeId, now: f64) -> Option<f64> {
         let node = &self.nodes[id];
-        if !node.leaves || !node.styled || !node.placed.visible || node.is_inline() || self.reduced_motion {
+        if !node.styled || !node.placed.visible || node.is_inline() || self.reduced_motion {
             return None;
         }
-        // Not yet drawn as it is now.
-        self.tick(now);
-        let all = self.inside(id);
-        for id in &all {
-            let node = &mut self.nodes[*id];
+        let leavers = self.leavers(id);
+        if leavers.is_empty() {
+            return None;
+        }
+        for id in self.inside(id) {
+            let node = &mut self.nodes[id];
             node.gone = true;
             node.handlers.clear();
             (node.attrs.on_edit, node.attrs.on_check) = (None, None);
         }
         let mut end = now;
-        for id in all {
-            if self.nodes[id].leaves {
-                self.restyle(id, now);
-                end = end.max(self.nodes[id].settles(now));
-            }
+        for id in leavers {
+            self.nodes[id].is_leaving = true;
+            self.restyle(id, now);
+            end = end.max(self.nodes[id].settles(now));
         }
         (end > now).then_some(end)
+    }
+
+    /// As [`Inner::leave`], with the layers inside. Those that do not leave go to `bare`.
+    fn leave_with_layers(&mut self, id: NodeId, now: f64, bare: &mut Vec<NodeId>) -> Option<f64> {
+        let mut end = self.leave(id, now)?;
+        for layer in self.layers_in(id) {
+            match self.leave(layer, now) {
+                Some(its) => end = end.max(its),
+                None => bare.push(layer),
+            }
+        }
+        Some(end)
+    }
+    /// The outer ones first.
+    fn layers_in(&self, id: NodeId) -> Vec<NodeId> {
+        self.inside(id).into_iter().skip(1).filter(|l| self.nodes[*l].tag == Tag::Layer).collect()
     }
 }
 
@@ -493,37 +526,31 @@ impl Tree {
     /// in one that does not is kept too, by itself.
     pub(crate) fn keep_leaving(&self, id: NodeId) -> bool {
         let now = clock::now();
-        let kept: Vec<_> = {
-            let mut s = self.0.state.borrow_mut();
-            if s.nodes[id].gone {
-                return true;
-            }
-            let layers = |s: &Inner, own: bool| {
-                let inside = s.inside(id).into_iter().skip(1);
-                inside.filter(|l| s.nodes[*l].tag == Tag::Layer && s.nodes[*l].leaves == own).collect::<Vec<_>>()
-            };
-            if let Some(end) = s.leave(id, now.as_secs_f64()) {
-                let bare = layers(&s, false);
-                drop(s);
-                bare.into_iter().for_each(|layer| self.erase(layer));
-                vec![(id, end)]
+        let (mut kept, mut bare) = (vec![], vec![]);
+        {
+            let s = &mut *self.0.state.borrow_mut();
+            let seconds = now.as_secs_f64();
+            // Where things are now, and not in the last frame.
+            s.tick(seconds);
+            if let Some(end) = s.leave_with_layers(id, seconds, &mut bare) {
+                kept.push((id, end));
             } else {
-                let root = s.root;
-                let mut kept = vec![];
-                for layer in layers(&s, true) {
-                    let Some(end) = s.nodes.contains_key(layer).then(|| s.leave(layer, now.as_secs_f64())).flatten()
-                    else {
+                for layer in s.layers_in(id) {
+                    // One in another that is kept stays there.
+                    if s.nodes[layer].gone {
                         continue;
-                    };
+                    }
+                    let Some(end) = s.leave_with_layers(layer, seconds, &mut bare) else { continue };
+                    let root = s.root;
                     if let Some(parent) = s.nodes[layer].parent.replace(root) {
                         s.nodes[parent].children.retain(|c| *c != layer);
                     }
                     s.nodes[root].children.push(layer);
                     kept.push((layer, end));
                 }
-                kept
             }
-        };
+        }
+        bare.into_iter().for_each(|layer| self.erase(layer));
         for &(id, end) in &kept {
             let tree = Rc::downgrade(&self.0);
             let left = Duration::from_secs_f64(end).saturating_sub(now);

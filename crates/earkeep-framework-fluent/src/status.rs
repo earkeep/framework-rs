@@ -121,7 +121,8 @@ impl View for ProgressRing {
         };
         let drawn = {
             let props = props.clone();
-            move || match props.value() {
+            let now = earkeep_framework_kit::parts::gliding(move || props.value());
+            move || match now() {
                 Some(value) => Draw::new(move |p| ring(p, 0.0, value)),
                 None => Draw::new(|p| {
                     let t = (p.animate() / 2.0).fract() as f32;

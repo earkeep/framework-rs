@@ -243,7 +243,7 @@ pub static TEXT_FIELD: FieldLook = FieldLook {
 pub static POPUP: PopupLook = PopupLook {
     list: css! {
         display: flex; flex-direction: column; padding: 4px; border: 1px solid $border; border-radius: $radius; background: $popover;
-        box-shadow: 0 4px 6px $shadow, 0 2px 4px $shadow; transition: opacity 100ms ease; @starting { opacity: 0; }
+        box-shadow: 0 4px 6px $shadow, 0 2px 4px $shadow; transition: opacity 100ms ease, transform 100ms ease; @starting { opacity: 0; transform: scale(0.95); } @leaving { opacity: 0; transform: scale(0.95); }
     },
     item: css! {
         flex-shrink: 0; justify-content: flex-start; gap: 8px; height: 32px; padding: 0 8px; border-radius: $radius-small; cursor: default;
@@ -278,7 +278,7 @@ pub static SELECT: SelectLook = SelectLook {
 
 pub static PROGRESS: ProgressLook = ProgressLook {
     track: css! { height: 8px; border-radius: 4px; background: $accent-soft; overflow: hidden; },
-    fill: css! { height: 8px; border-radius: 4px; background: $accent; },
+    fill: css! { height: 8px; border-radius: 4px; background: $accent; transition: width 150ms ease; },
     canvas: css! { width: 100%; height: 8px; color: $accent; },
 };
 
@@ -324,12 +324,12 @@ pub static ROW: RowLook = RowLook {
 pub static DIALOG: DialogLook = DialogLook {
     backdrop: css! {
         display: flex; align-items: center; justify-content: center; padding: 16px; background: $scrim; transition: opacity 200ms ease;
-        @starting { opacity: 0; }
+        @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     panel: css! {
         display: flex; flex-direction: column; width: 512px; max-width: 100%; padding: 24px; border: 1px solid $border;
         border-radius: $radius-panel; background: $paper; box-shadow: 0 10px 15px $shadow, 0 4px 6px $shadow;
-        transition: transform 200ms ease; @starting { transform: scale(0.95); }
+        transition: transform 200ms ease; @starting { transform: scale(0.95); } @leaving { transform: scale(0.95); }
     },
     title: css! { font-family: $sans; font-size: $text-large; line-height: 18px; font-weight: 600; color: $ink; },
     body: css! { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; font-family: $sans; font-size: $text-size; color: $text-2; },
@@ -375,7 +375,7 @@ pub static BANNER: BannerLook = BannerLook {
 pub static TOOLTIP: TooltipLook = TooltipLook {
     bubble: css! {
         max-width: 320px; padding: 6px 12px; border-radius: $radius; background: $ink; color: $paper; font-family: $sans;
-        font-size: $text-small; line-height: 16px; transition: opacity 100ms ease; @starting { opacity: 0; }
+        font-size: $text-small; line-height: 16px; transition: opacity 100ms ease; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
 };
 
@@ -449,8 +449,8 @@ pub static MENU: MenuLook = MenuLook {
     backdrop: Style::NONE,
     list: css! {
         display: flex; flex-direction: column; width: 208px; padding: 4px; border: 1px solid $border; outline: 0px solid $ring;
-        border-radius: $radius; background: $popover; box-shadow: 0 4px 6px $shadow, 0 2px 4px $shadow; transition: opacity 100ms ease;
-        @starting { opacity: 0; }
+        border-radius: $radius; background: $popover; box-shadow: 0 4px 6px $shadow, 0 2px 4px $shadow; transition: opacity 100ms ease, transform 100ms ease;
+        @starting { opacity: 0; transform: scale(0.95); } @leaving { opacity: 0; transform: scale(0.95); }
     },
     item: css! {
         flex-shrink: 0; justify-content: flex-start; gap: 8px; height: 32px; padding: 0 8px; border-radius: $radius-small; cursor: default;
@@ -519,7 +519,7 @@ pub static TIME_PICKER: TimeLook = TimeLook {
     backdrop: Style::NONE,
     flyout: css! {
         display: flex; flex-direction: column; border: 1px solid $border; border-radius: $radius; background: $popover;
-        box-shadow: 0 4px 6px $shadow, 0 2px 4px $shadow; transition: opacity 100ms ease; @starting { opacity: 0; }
+        box-shadow: 0 4px 6px $shadow, 0 2px 4px $shadow; transition: opacity 100ms ease; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     columns: css! { display: flex; padding: 4px 0; },
     wheel: WheelLook {
@@ -629,8 +629,8 @@ pub static TABLE: OutlineLook = OutlineLook {
 pub static POPOVER: PopoverLook = PopoverLook {
     bubble: css! {
         display: flex; flex-direction: column; gap: 12px; width: 288px; padding: 16px; overflow-y: auto; border: 1px solid $border;
-        border-radius: $radius; background: $popover; box-shadow: 0 4px 6px $shadow, 0 2px 4px $shadow; transition: opacity 100ms ease;
-        @starting { opacity: 0; }
+        border-radius: $radius; background: $popover; box-shadow: 0 4px 6px $shadow, 0 2px 4px $shadow; transition: opacity 100ms ease, transform 100ms ease;
+        @starting { opacity: 0; transform: scale(0.95); } @leaving { opacity: 0; transform: scale(0.95); }
     },
     arrow: None,
     width: 288.0,
@@ -662,18 +662,18 @@ const SHEET: Style = css! {
 /// `Sheet` from the sides, and `Drawer` from below.
 pub(crate) static DRAWER: std::sync::LazyLock<DrawerLook> = std::sync::LazyLock::new(|| {
     DrawerLook {
-    backdrop: css! { display: flex; background: $scrim; transition: opacity 200ms ease; @starting { opacity: 0; } },
+    backdrop: css! { display: flex; background: $scrim; transition: opacity 200ms ease; @starting { opacity: 0; } @leaving { opacity: 0; } },
     panels: [
-        SHEET.then(&css! { width: 384px; max-width: 75%; height: 100%; border-right: 1px solid $border; @starting { transform: translate(-100%, 0px); } }),
-        SHEET.then(&css! { width: 384px; max-width: 75%; height: 100%; margin-left: auto; border-left: 1px solid $border; @starting { transform: translate(100%, 0px); } }),
+        SHEET.then(&css! { width: 384px; max-width: 75%; height: 100%; border-right: 1px solid $border; @starting { transform: translate(-100%, 0px); } @leaving { transform: translate(-100%, 0px); } }),
+        SHEET.then(&css! { width: 384px; max-width: 75%; height: 100%; margin-left: auto; border-left: 1px solid $border; @starting { transform: translate(100%, 0px); } @leaving { transform: translate(100%, 0px); } }),
         SHEET.then(&css! {
             width: 100%; max-height: 80%; margin-top: auto; border-top: 1px solid $border; border-top-left-radius: $radius-panel;
-            border-top-right-radius: $radius-panel; @starting { transform: translate(0px, 100%); }
+            border-top-right-radius: $radius-panel; @starting { transform: translate(0px, 100%); } @leaving { transform: translate(0px, 100%); }
         }),
     ],
     standard: [
-        css! { display: flex; flex-direction: column; gap: 16px; flex-shrink: 0; width: 320px; padding: 16px; background: $paper; border-right: 1px solid $border; },
-        css! { display: flex; flex-direction: column; gap: 16px; flex-shrink: 0; width: 320px; padding: 16px; background: $paper; border-left: 1px solid $border; },
+        css! { display: flex; flex-direction: column; gap: 16px; flex-shrink: 0; width: 320px; padding: 16px; background: $paper; border-right: 1px solid $border; transition: margin 200ms ease; @starting { margin-left: -320px; } @leaving { margin-left: -320px; } },
+        css! { display: flex; flex-direction: column; gap: 16px; flex-shrink: 0; width: 320px; padding: 16px; background: $paper; border-left: 1px solid $border; transition: margin 200ms ease; @starting { margin-right: -320px; } @leaving { margin-right: -320px; } },
         css! { display: flex; flex-direction: column; gap: 16px; flex-shrink: 0; padding: 16px; background: $paper; border-top: 1px solid $border; },
     ],
 }
@@ -685,7 +685,7 @@ pub static TOAST: ToastLook = ToastLook {
     toast: css! {
         display: flex; align-items: center; gap: 8px; width: 356px; max-width: 100%; min-height: 54px; padding: 12px 16px; border: 1px solid $border;
         border-radius: $radius; background: $popover; box-shadow: 0 4px 12px $shadow; transition: transform 300ms ease, opacity 300ms ease;
-        @starting { opacity: 0; transform: translate(0px, 24px); }
+        @starting { opacity: 0; transform: translate(0px, 24px); } @leaving { opacity: 0; height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; margin-bottom: -14px; transition: opacity 120ms ease, height 200ms ease, min-height 200ms ease, padding 200ms ease, margin 200ms ease; }
     },
     icon: css! { width: 16px; height: 16px; flex-shrink: 0; color: $ink; },
     texts: css! { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; },

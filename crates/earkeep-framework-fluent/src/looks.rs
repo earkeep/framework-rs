@@ -94,9 +94,13 @@ pub static CHECKBOX: CheckboxLook = CheckboxLook {
     mark: css! {
         display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 20px; height: 20px;
         border: 1px solid $strong-edge; border-radius: $radius; background: $control-alt;
+        transition: background 83ms linear, border-color 83ms linear;
     },
     mark_on: css! { background: $accent; border-color: $accent; },
-    check: css! { width: 12px; height: 12px; color: $on-accent; },
+    check: css! {
+        width: 12px; height: 12px; color: $on-accent; transition: opacity 83ms linear, transform 167ms cubic-bezier(0, 0, 0, 1);
+        @starting { opacity: 0; transform: scale(0.5); } @leaving { opacity: 0; }
+    },
     text: TEXT,
 };
 
@@ -109,6 +113,7 @@ pub static RADIO: ChoiceLook = ChoiceLook {
     item_on: Style::NONE,
     mark: Some(css! {
         flex-shrink: 0; width: 20px; height: 20px; border: 1px solid $strong-edge; border-radius: 10px; background: $control-alt;
+        transition: background 167ms cubic-bezier(0, 0, 0, 1), border-color 167ms cubic-bezier(0, 0, 0, 1), border-width 167ms cubic-bezier(0, 0, 0, 1);
     }),
     mark_on: css! { border: 4px solid $accent; background: $on-accent; },
     check: None,
@@ -145,7 +150,7 @@ pub static TABS: ChoiceLook = ChoiceLook {
     item_on: Style::NONE,
     mark: Some(css! {
         position: absolute; left: 50%; bottom: 3px; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: $accent;
-        opacity: 0; transform: scale(0, 1); transition: transform 160ms cubic-bezier(0, 0, 0, 1);
+        opacity: 0; transform: scale(0, 1); transition: transform 167ms cubic-bezier(0, 0, 0, 1), opacity 83ms linear;
     }),
     mark_on: css! { opacity: 1; transform: scale(1, 1); },
     check: None,
@@ -170,7 +175,7 @@ pub static NAVIGATION: NavigationLook = NavigationLook {
     text_on: Style::NONE,
     mark: Some(css! {
         position: absolute; left: 0; top: 10px; width: 3px; height: 16px; border-radius: 2px; background: $accent; opacity: 0;
-        transform: scale(1, 0); transition: transform 160ms cubic-bezier(0, 0, 0, 1);
+        transform: scale(1, 0); transition: transform 167ms cubic-bezier(0, 0, 0, 1), opacity 83ms linear;
     }),
     mark_on: css! { opacity: 1; transform: scale(1, 1); },
 };
@@ -187,7 +192,8 @@ pub static SLIDER: SliderLook = SliderLook {
     // The dot in a ring is one box: the ring is its thick border.
     thumb: css! {
         position: absolute; top: 7px; width: 18px; height: 18px; margin-left: -9px; border: 3px solid $knob; border-radius: 9px;
-        background: $accent; box-shadow: 0 0 0 1px $control-edge-low; &:hover { border-width: 2px; } &:active { border-width: 4px; }
+        background: $accent; box-shadow: 0 0 0 1px $control-edge-low; transition: border-width 167ms cubic-bezier(0, 0, 0, 1);
+        &:hover { border-width: 2px; } &:active { border-width: 4px; }
     },
 };
 
@@ -213,7 +219,7 @@ pub static TEXT_FIELD: FieldLook = FieldLook {
 pub static POPUP: PopupLook = PopupLook {
     list: css! {
         display: flex; flex-direction: column; padding: 4px; border: 1px solid $flyout-edge; border-radius: $radius-panel;
-        background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } box-shadow: 0 8px 16px $shadow; transition: opacity 83ms linear; @starting { opacity: 0; }
+        background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } box-shadow: 0 8px 16px $shadow; transition: opacity 83ms linear; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     item: css! {
         position: relative; flex-shrink: 0; justify-content: flex-start; gap: 12px; height: 32px; padding: 0 11px; border-radius: $radius; cursor: default;
@@ -250,7 +256,7 @@ pub static SELECT: SelectLook = SelectLook {
 
 pub static PROGRESS: ProgressLook = ProgressLook {
     track: css! { height: 1px; margin: 1px 0; border-radius: 1px; background: $strong-edge; },
-    fill: css! { height: 3px; margin-top: -1px; border-radius: 2px; background: $accent; },
+    fill: css! { height: 3px; margin-top: -1px; border-radius: 2px; background: $accent; transition: width 167ms cubic-bezier(0, 0, 0, 1); },
     canvas: css! { width: 100%; height: 3px; margin-top: -1px; color: $accent; },
 };
 
@@ -296,12 +302,12 @@ pub static ROW: RowLook = RowLook {
 pub static DIALOG: DialogLook = DialogLook {
     backdrop: css! {
         display: flex; align-items: center; justify-content: center; padding: 24px; background: $smoke;
-        transition: opacity 83ms linear; @starting { opacity: 0; }
+        transition: opacity 83ms linear; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     panel: css! {
         display: flex; flex-direction: column; width: 400px; max-width: 100%; padding: 24px 24px 0; border: 1px solid $flyout-edge;
         border-radius: $radius-panel; background: $flyout; box-shadow: 0 32px 64px $shadow-strong; overflow: hidden;
-        transition: transform 167ms cubic-bezier(0, 0, 0, 1); @starting { transform: scale(1.05); }
+        transition: transform 167ms cubic-bezier(0, 0, 0, 1); @starting { transform: scale(1.05); } @leaving { transform: scale(1.05); }
     },
     title: css! { font-family: $sans; font-size: $title-size; font-weight: 600; color: $ink; },
     body: css! { margin-top: 12px; font-family: $sans; font-size: $text-size; color: $ink; },
@@ -349,7 +355,7 @@ pub static TOOLTIP: TooltipLook = TooltipLook {
     bubble: css! {
         max-width: 320px; padding: 6px 9px 8px; border: 1px solid $flyout-edge; border-radius: $radius; background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } color: $ink; font-family: $sans;
         font-size: $text-small; box-shadow: 0 4px 8px $shadow; transition: opacity 83ms linear 500ms;
-        @starting { opacity: 0; }
+        @starting { opacity: 0; } @leaving { opacity: 0; transition-delay: 0ms; }
     },
 };
 
@@ -366,7 +372,7 @@ pub(crate) const STANDARD: Style = css! {
 /// The surface of a flyout: OverlayCornerRadius, its stroke and the shadow of elevation 32.
 pub(crate) const FLYOUT: Style = css! {
     display: flex; flex-direction: column; border: 1px solid $flyout-edge; border-radius: $radius-panel;
-    background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } box-shadow: 0 8px 16px $shadow; transition: opacity 83ms linear; @starting { opacity: 0; }
+    background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } box-shadow: 0 8px 16px $shadow; transition: opacity 83ms linear; @starting { opacity: 0; } @leaving { opacity: 0; }
 };
 const LABEL: Style = css! { font-family: $sans; font-size: $text-size; font-weight: 400; color: $ink; };
 const COLUMN: Style = css! { display: flex; flex-direction: column; gap: 8px; min-width: 0; };
@@ -477,7 +483,7 @@ pub static MENU: MenuLook = MenuLook {
     list: css! {
         display: flex; flex-direction: column; width: 220px; padding: 2px 0; border: 1px solid $flyout-edge; outline: 0px solid $accent;
         border-radius: $radius-panel; background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } box-shadow: 0 8px 16px $shadow;
-        transition: opacity 83ms linear; @starting { opacity: 0; }
+        transition: opacity 83ms linear; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     item: css! {
         flex-shrink: 0; justify-content: flex-start; gap: 12px; height: 30px; margin: 2px 4px; padding: 0 11px;
@@ -706,7 +712,7 @@ pub static FLYOUT_LOOK: PopoverLook = PopoverLook {
     bubble: css! {
         display: flex; flex-direction: column; gap: 12px; width: 320px; padding: 15px 16px 17px; overflow-y: auto;
         border: 1px solid $flyout-edge; border-radius: $radius-panel; background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } box-shadow: 0 8px 16px $shadow;
-        transition: opacity 83ms linear; @starting { opacity: 0; }
+        transition: opacity 83ms linear; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     arrow: None,
     width: 320.0,
@@ -718,7 +724,7 @@ pub static FLYOUT_LOOK: PopoverLook = PopoverLook {
 pub static TEACHING_TIP: PopoverLook = PopoverLook {
     bubble: css! {
         width: 320px; padding: 12px; border: 1px solid $flyout-edge; border-radius: $radius-panel; background: $flyout;
-        box-shadow: 0 8px 16px $shadow; transition: opacity 167ms cubic-bezier(0, 0, 0, 1); @starting { opacity: 0; }
+        box-shadow: 0 8px 16px $shadow; transition: opacity 167ms cubic-bezier(0, 0, 0, 1); @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     arrow: Some(
         css! { width: 12px; height: 12px; background: $flyout; border: 1px solid $flyout-edge; transform: rotate(45deg); z-index: -1; },

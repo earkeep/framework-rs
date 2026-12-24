@@ -62,13 +62,13 @@ impl View for Alert {
 }
 const BACKDROP: Style = css! {
     display: flex; align-items: center; justify-content: center; padding: 20px; background: $scrim;
-    transition: opacity 140ms ease-out; @starting { opacity: 0; }
+    transition: opacity 140ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
 };
 const ALERT: Style = css! {
     display: flex; flex-direction: column; width: 260px; max-width: 100%; max-height: 100%; padding: 20px 16px 16px; gap: 10px;
     border-radius: $radius-panel; background: $glass-thick; backdrop-filter: blur($glass-blur) saturate(180%); glass: refraction(14px) rim(0.6); overflow-y: auto;
     box-shadow: 0 0 0 0.5px $glass-rim, 0 0 0 1px $glass-edge, 0 20px 60px $shadow-strong;
-    transition: transform 180ms ease-out; @starting { transform: scale(1.06); }
+    transition: transform 180ms ease-out; @starting { transform: scale(1.06); } @leaving { transform: scale(1.06); }
 };
 const ICON: Style = css! { align-self: flex-start; width: 56px; height: 56px; margin: 0 4px 4px; color: $accent; };
 const TITLE: Style = css! { padding: 0 4px; font-family: $sans; font-size: $text-size; font-weight: 700; color: $ink; };
@@ -322,6 +322,7 @@ const PANEL_LAYER: Style = css! { pointer-events: none; };
 const PANEL: Style = css! {
     display: flex; flex-direction: column; position: absolute; width: 220px; border-radius: 16px; background: $glass-thick; backdrop-filter: blur($glass-blur) saturate(180%); glass: refraction(14px) rim(0.6);
     pointer-events: auto; box-shadow: 0 0 0 0.5px $glass-rim, 0 0 0 1px $glass-edge, 0 12px 36px $shadow-strong;
+    transition: opacity 140ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
 };
 const HUD: Style = css! { background: $hud; };
 const HUD_INK: Style = css! { color: $on-hud; };

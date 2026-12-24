@@ -263,6 +263,8 @@ pub(crate) struct Node {
     pub leaves: bool,
     /// Was taken away, and is only still seen.
     pub gone: bool,
+    /// Changes to what its `@leaving` says.
+    pub is_leaving: bool,
 
     pub taffy: taffy::Style,
     pub cache: taffy::Cache,
@@ -313,6 +315,7 @@ impl Node {
             styled: false,
             leaves: false,
             gone: false,
+            is_leaving: false,
             taffy: taffy::Style::default(),
             cache: taffy::Cache::new(),
             layout: taffy::Layout::new(),

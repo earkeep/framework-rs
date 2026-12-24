@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 
-use earkeep_framework::{lifecycle::clock, prelude::*, reactive, style::Str};
+use earkeep_framework::{prelude::*, reactive, style::Str};
 use earkeep_framework_kit::{Entry, Place, context_menu::flyout_menu};
 
 use crate::{looks::MENU, theme::token};
@@ -107,19 +107,11 @@ impl View for NavigationView {
                 _ => props.open().get(),
             }
         };
-        // The width of the pane while it opens or closes, which css! has no transition for.
-        let gliding = Value::new(None::<f32>);
         let toggle = {
             let (props, mode, over) = (props.clone(), mode.clone(), over.clone());
-            let gliding = gliding.clone();
             move || {
                 let is_over = matches!(mode(), PaneMode::LeftCompact | PaneMode::LeftMinimal);
                 let opening = !if is_over { over.get() } else { props.open().get() };
-                if opening {
-                    glide(&gliding, 48.0, 320.0);
-                } else {
-                    glide(&gliding, 320.0, 48.0);
-                }
                 if is_over {
                     over.set(opening);
                 } else {
@@ -307,7 +299,6 @@ impl View for NavigationView {
         };
         let pane = {
             let (mode, shown) = (mode.clone(), shown.clone());
-            let gliding = gliding.clone();
             move || {
                 let (mode, shown) = (mode(), shown());
                 let width = match (mode, shown) {
@@ -318,8 +309,7 @@ impl View for NavigationView {
                     (PaneMode::LeftMinimal, false) => MINIMAL,
                     _ => OVER,
                 };
-                let width_now = gliding.get().map_or(Style::NONE, |w| css! { width: {w}px; });
-                [PANE, width, width_now]
+                [PANE, width]
             }
         };
         let list = {
@@ -393,19 +383,6 @@ impl View for NavigationView {
     }
 }
 
-/// `from` to `to` in the 200 ms of the pane, fast at first.
-fn glide(width: &Value<Option<f32>>, from: f32, to: f32) {
-    fn step(width: Value<Option<f32>>, from: f32, to: f32, start: std::time::Duration) {
-        let t = ((clock::now() - start).as_secs_f32() / 0.2).min(1.0);
-        if t >= 1.0 {
-            return width.set(None);
-        }
-        width.set(Some(from + (to - from) * (1.0 - (1.0 - t).powi(3))));
-        clock::after(std::time::Duration::from_millis(16), move || step(width.clone(), from, to, start));
-    }
-    step(width.clone(), from, to, clock::now());
-}
-
 fn toggled(all: &mut Vec<usize>, i: usize) {
     match all.iter().position(|x| *x == i) {
         Some(found) => {
@@ -422,6 +399,7 @@ const FRAME: Style =
 const COLUMN: Style = css! { flex-direction: column; };
 const PANE: Style = css! {
     display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; padding: 4px; min-height: 0; overflow: hidden;
+    transition: width 200ms cubic-bezier(0, 0, 0, 1);
 };
 /// `OpenPaneLength` and `CompactPaneLength`.
 const OPEN: Style = css! { width: 320px; };
@@ -432,7 +410,7 @@ const OVER: Style = css! {
     border-top-right-radius: $radius-panel; border-bottom-right-radius: $radius-panel; background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; }
     box-shadow: 0 8px 16px $shadow;
 };
-const TOP: Style = css! { flex-direction: row; align-items: center; height: 48px; overflow: hidden; };
+const TOP: Style = css! { flex-direction: row; align-items: center; height: 48px; overflow: hidden; transition: none; };
 const BUTTON: Style = css! {
     width: 40px; height: 36px; flex-shrink: 0; border-radius: $radius; cursor: default;
     &:hover { background: $subtle-hover; } &:active { background: $subtle-press; }
@@ -451,11 +429,13 @@ const TOP_ITEM: Style = css! {
 };
 const ITEM_ON: Style = css! { background: $subtle-hover; };
 const END: Style = css! { margin-top: auto; margin-left: 0; };
-const PILL: Style = css! { position: absolute; left: 0; top: 10px; width: 3px; height: 16px; border-radius: 2px; background: $accent; opacity: 0; };
+const PILL: Style = css! { position: absolute; left: 0; top: 10px; width: 3px; height: 16px; border-radius: 2px; background: $accent; opacity: 0;
+transform: scale(1, 0); transition: transform 167ms cubic-bezier(0, 0, 0, 1), opacity 83ms linear; };
 const TOP_PILL: Style = css! {
     position: absolute; left: 50%; bottom: 0; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: $accent; opacity: 0;
+    transform: scale(0, 1); transition: transform 167ms cubic-bezier(0, 0, 0, 1), opacity 83ms linear;
 };
-const SHOWN: Style = css! { opacity: 1; };
+const SHOWN: Style = css! { opacity: 1; transform: scale(1, 1); };
 const ICON: Style = css! { width: 16px; height: 16px; flex-shrink: 0; color: $ink; };
 const TEXT: Style =
     css! { font-family: $sans; font-size: $text-size; font-weight: 400; color: $ink; white-space: nowrap; };
@@ -991,7 +971,7 @@ impl View for SplitView {
                     (true, false) => PANE_LEFT,
                     (true, true) => PANE_RIGHT,
                 };
-                [SPLIT_PANE, side, css! { width: {width}px; }]
+                [SPLIT_PANE, side, css! { width: {width}px; }, if compact { Style::NONE } else { FROM_NOTHING }]
             }
         };
         let spacer = {
@@ -1039,7 +1019,10 @@ const SPLIT_VIEW: Style = css! { display: flex; position: relative; min-width: 0
 const REVERSED: Style = css! { flex-direction: row-reverse; };
 const SPLIT_PANE: Style = css! {
     display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; overflow: hidden; background: $mica;
+    transition: width 200ms cubic-bezier(0, 0, 0, 1);
 };
+/// A pane without a strip is not there while it is closed.
+const FROM_NOTHING: Style = css! { @starting { width: 0; } @leaving { width: 0; } };
 const PANE_LEFT: Style = css! { position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; border-right: 1px solid $flyout-edge; background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } box-shadow: 0 8px 16px $shadow; };
 const PANE_RIGHT: Style = css! { position: absolute; right: 0; top: 0; bottom: 0; z-index: 1; border-left: 1px solid $flyout-edge; background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } box-shadow: 0 8px 16px $shadow; };
 const NO_SHRINK: Style = css! { flex-shrink: 0; };

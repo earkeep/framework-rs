@@ -123,8 +123,9 @@ impl View for CircularProgress {
     fn render(&self, props: Props<earkeep_framework_kit::ProgressProps>) -> Template {
         let draw = {
             let props = props.clone();
+            let now = earkeep_framework_kit::parts::gliding(move || props.value());
             move || {
-                let at = props.value();
+                let at = now();
                 Draw::new(move |p| {
                     let (track, fill) = (p.color(&token::well), p.color(&token::accent));
                     arc(p, 0.0, 1.0, 3.0, track);

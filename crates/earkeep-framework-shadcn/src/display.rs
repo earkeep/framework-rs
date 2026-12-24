@@ -380,4 +380,5 @@ const HEAD_TEXT: Style = css! { flex: 1; text-align: left; };
 const CHEVRON: Style =
     css! { width: 16px; height: 16px; flex-shrink: 0; color: $text-2; transition: transform 200ms ease; };
 const TURNED: Style = css! { transform: rotate(180deg); };
-const BODY: Style = css! { display: flex; flex-direction: column; gap: 8px; padding-bottom: 16px; };
+// Wider than the heading by what a focus ring takes, which would be cut off.
+const BODY: Style = css! { display: flex; flex-direction: column; gap: 8px; margin: 0 -4px; padding: 0 4px 16px; flex-shrink: 0; overflow: hidden; transition: height 200ms ease-out, padding 200ms ease-out, margin 200ms ease-out, opacity 200ms ease-out; @starting { height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } @leaving { height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } };

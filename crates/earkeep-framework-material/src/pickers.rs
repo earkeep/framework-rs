@@ -106,7 +106,7 @@ const INPUT: Style = css! {
 const OPEN: Style = css! { margin-right: 8px; flex-shrink: 0; };
 const DOCK: Style = css! {
     border-radius: $radius-large; background: $surface-high; box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow;
-    transition: opacity 150ms ease; @starting { opacity: 0; }
+    transition: opacity 150ms ease; @starting { opacity: 0; } @leaving { opacity: 0; }
 };
 
 /// The text field of a date, which shows the bound date and sets it from what is typed.
@@ -237,11 +237,11 @@ pub struct DatePickerDialogProps {
 
 const BACKDROP: Style = css! {
     display: flex; align-items: center; justify-content: center; background: $scrim; transition: opacity 200ms ease-out;
-    @starting { opacity: 0; }
+    @starting { opacity: 0; } @leaving { opacity: 0; }
 };
 const PANEL: Style = css! {
     display: flex; flex-direction: column; align-items: stretch; max-height: 100%; overflow-y: auto; border-radius: $radius-panel;
-    background: $surface-high; transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: scale(0.9); }
+    background: $surface-high; transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: scale(0.9); } @leaving { transform: scale(0.9); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
 };
 const DATE_PANEL: Style = css! { width: 328px; align-items: center; };
 const HEAD: Style = css! {

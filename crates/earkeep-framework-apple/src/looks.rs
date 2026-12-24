@@ -120,10 +120,13 @@ pub static CHECKBOX: CheckboxLook = CheckboxLook {
     row: css! { gap: 6px; justify-content: flex-start; cursor: default; border-radius: $radius-small; &:disabled { opacity: 0.45; } },
     mark: css! {
         display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 16px; height: 16px;
-        border-radius: 5px; background: $card; box-shadow: 0 0 0 0.5px $text-3, 0 1px 1px $shadow;
+        border-radius: 5px; background: $card; box-shadow: 0 0 0 0.5px $text-3, 0 1px 1px $shadow; transition: background 120ms ease;
     },
     mark_on: css! { background: $accent; box-shadow: 0 0 0 0.5px $accent; },
-    check: css! { width: 13px; height: 13px; color: $on-accent; },
+    check: css! {
+        width: 13px; height: 13px; color: $on-accent; transition: opacity 120ms ease, transform 120ms ease;
+        @starting { opacity: 0; transform: scale(0.6); } @leaving { opacity: 0; transform: scale(0.6); }
+    },
     text: css! { font-family: $sans; font-size: $text-size; color: $ink; font-weight: 400; },
 };
 
@@ -210,7 +213,7 @@ pub static TAB_BAR: NavigationLook = NavigationLook {
     },
     item: css! {
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 76px;
-        height: 48px; padding: 0 10px; border-radius: 24px; cursor: default; transition: transform 140ms ease;
+        height: 48px; padding: 0 10px; border-radius: 24px; cursor: default; transition: transform 140ms ease, background 200ms ease;
         &:hover { background: $soft; } &:active { transform: scale(1.06); }
     },
     item_on: css! { background: $well; },
@@ -264,7 +267,7 @@ pub static POPUP: PopupLook = PopupLook {
     list: css! {
         display: flex; flex-direction: column; padding: 5px; border-radius: $radius-menu; background: $glass-thick; backdrop-filter: blur($glass-blur) saturate(180%); glass: refraction(14px) rim(0.6);
         box-shadow: 0 0 0 0.5px $glass-rim, 0 0 0 1px $glass-edge, 0 10px 32px $shadow-strong;
-        transition: opacity 120ms ease-out; @starting { opacity: 0; }
+        transition: opacity 120ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     item: css! {
         flex-shrink: 0; justify-content: flex-start; gap: 6px; height: 24px; padding: 0 10px 0 6px; border-radius: 8px;
@@ -301,7 +304,7 @@ pub static SELECT: SelectLook = SelectLook {
 
 pub static PROGRESS: ProgressLook = ProgressLook {
     track: css! { height: 6px; border-radius: 3px; background: $well; overflow: hidden; },
-    fill: css! { height: 100%; border-radius: 3px; background: $accent; },
+    fill: css! { height: 100%; border-radius: 3px; background: $accent; transition: width 200ms ease; },
     canvas: css! { width: 100%; height: 100%; color: $accent; },
 };
 
@@ -347,13 +350,13 @@ pub static ROW: RowLook = RowLook {
 pub static DIALOG: DialogLook = DialogLook {
     backdrop: css! {
         display: flex; align-items: center; justify-content: center; padding: 20px; background: $scrim;
-        transition: opacity 140ms ease-out; @starting { opacity: 0; }
+        transition: opacity 140ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     panel: css! {
         display: flex; flex-direction: column; width: 260px; max-width: 100%; padding: 20px 16px 16px; border-radius: $radius-panel;
         background: $glass-thick; backdrop-filter: blur($glass-blur) saturate(180%); glass: refraction(14px) rim(0.6);
         box-shadow: 0 0 0 0.5px $glass-rim, 0 0 0 1px $glass-edge, 0 20px 60px $shadow-strong;
-        transition: transform 180ms ease-out; @starting { transform: scale(1.06); }
+        transition: transform 180ms ease-out; @starting { transform: scale(1.06); } @leaving { transform: scale(1.06); }
     },
     title: css! { padding: 0 4px; font-family: $sans; font-size: $text-size; font-weight: 700; color: $ink; },
     body: css! { margin-top: 10px; padding: 0 4px; font-family: $sans; font-size: $text-size; color: $ink; },
@@ -398,20 +401,20 @@ pub static TOOLTIP: TooltipLook = TooltipLook {
     bubble: css! {
         padding: 3px 8px; border-radius: 8px; background: $glass-thick; backdrop-filter: blur($glass-blur) saturate(180%); glass: refraction(14px) rim(0.6); color: $ink; font-family: $sans;
         font-size: $text-small; white-space: nowrap; box-shadow: 0 0 0 0.5px $border, 0 3px 10px $shadow-strong;
-        transition: opacity 120ms ease 700ms; @starting { opacity: 0; }
+        transition: opacity 120ms ease 700ms; @starting { opacity: 0; } @leaving { opacity: 0; transition-delay: 0ms; }
     },
 };
 
 pub static SHEET: SheetLook = SheetLook {
     backdrop: css! {
         display: flex; align-items: center; justify-content: center; padding: 24px; background: $scrim;
-        transition: opacity 160ms ease-out; @starting { opacity: 0; }
+        transition: opacity 160ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     panel: css! {
         display: flex; flex-direction: column; gap: 14px; width: 440px; max-width: 100%; max-height: 100%; padding: 22px;
         border-radius: $radius-panel; background: $glass-thick; backdrop-filter: blur($glass-blur) saturate(180%); glass: refraction(14px) rim(0.6);
         box-shadow: 0 0 0 0.5px $glass-rim, 0 0 0 1px $glass-edge, 0 24px 64px $shadow-strong;
-        transition: transform 220ms ease-out; @starting { transform: translate(0px, -16px); }
+        transition: transform 220ms ease-out; @starting { transform: translate(0px, -16px); } @leaving { transform: translate(0px, -16px); }
     },
     title: css! { font-family: $sans; font-size: $title-size; font-weight: 700; color: $ink; },
     body: css! { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; },
@@ -423,11 +426,11 @@ pub static POPOVER: PopoverLook = PopoverLook {
         display: flex; flex-direction: column; gap: 10px; width: 260px; padding: 14px; border-radius: $radius-popover;
         background: $glass-thick; backdrop-filter: blur($glass-blur) saturate(180%); glass: refraction(14px) rim(0.6); overflow-y: auto;
         box-shadow: 0 0 0 0.5px $glass-rim, 0 0 0 1px $glass-edge, 0 10px 36px $shadow-strong;
-        transition: opacity 140ms ease-out; @starting { opacity: 0; }
+        transition: opacity 140ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     arrow: Some(css! {
         width: 12px; height: 12px; background: $glass-thick; transform: rotate(45deg); z-index: -1; @media (prefers-reduced-transparency: reduce) { background: $card; }
-        box-shadow: 0 0 0 1px $glass-edge;
+        box-shadow: 0 0 0 1px $glass-edge; transition: opacity 140ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     }),
     width: 260.0,
     room: 180.0,
@@ -493,7 +496,7 @@ pub static MENU: MenuLook = MenuLook {
     list: css! {
         display: flex; flex-direction: column; padding: 5px; border-radius: $radius-menu; background: $glass-thick; backdrop-filter: blur($glass-blur) saturate(180%); glass: refraction(14px) rim(0.6);
         box-shadow: 0 0 0 0.5px $glass-rim, 0 0 0 1px $glass-edge, 0 10px 32px $shadow-strong;
-        transition: opacity 120ms ease-out; @starting { opacity: 0; }
+        transition: opacity 120ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     item: css! {
         flex-shrink: 0; justify-content: flex-start; gap: 6px; height: 24px; padding: 0 10px 0 6px; border-radius: 8px;
@@ -635,6 +638,7 @@ pub static TIME_PICKER: TimeLook = TimeLook {
     flyout: css! {
         display: flex; flex-direction: column; border-radius: $radius-popover; background: $glass-thick; backdrop-filter: blur($glass-blur) saturate(180%); glass: refraction(14px) rim(0.6); padding: 8px;
         box-shadow: 0 0 0 0.5px $glass-rim, 0 0 0 1px $glass-edge, 0 10px 36px $shadow-strong;
+        transition: opacity 140ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     columns: css! { display: flex; gap: 4px; },
     wheel: WheelLook {

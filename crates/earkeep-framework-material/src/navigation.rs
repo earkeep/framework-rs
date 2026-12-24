@@ -456,8 +456,7 @@ const SEARCH_INPUT: Style = css! {
     &:focus { outline: 0px solid $primary; }
 };
 const SEARCH_FOCUS: Style = css! { outline: 3px solid $secondary; };
-const RESULTS: Style =
-    css! { display: flex; flex-direction: column; padding: 4px 0 8px 0; border-top: 1px solid $outline; };
+const RESULTS: Style = css! { display: flex; flex-direction: column; padding: 4px 0 8px 0; border-top: 1px solid $outline; flex-shrink: 0; overflow: hidden; transition: height 200ms cubic-bezier(0.2, 0, 0, 1), padding 200ms cubic-bezier(0.2, 0, 0, 1), margin 200ms cubic-bezier(0.2, 0, 0, 1), opacity 200ms cubic-bezier(0.2, 0, 0, 1); @starting { height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } @leaving { height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } };
 const RESULT: Style = css! { justify-content: flex-start; gap: 16px; height: 48px; flex-shrink: 0; padding: 0 16px; &:hover { background: $state-hover; } };
 const RESULT_ON: Style = css! { background: $state-press; };
 const RESULT_TEXT: Style = css! { font-family: $sans; font-size: $text-large; color: $ink; white-space: nowrap; };

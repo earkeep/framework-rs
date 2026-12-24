@@ -272,9 +272,11 @@ impl Found<'_> {
         self.clicks(2);
     }
     fn clicks(&self, count: u32) {
-        let at = self.middle();
-        // Long enough after the last one not to count as a double click.
+        // Long enough after the last one not to count as a double click. What moves is then elsewhere.
         clock::advance_to(clock::now() + Duration::from_millis(500));
+        self.ui.settle();
+        self.ui.tree.frame();
+        let at = self.middle();
         for _ in 0..count {
             self.ui.tree.pointer_pressed(at, Button::Left, Modifiers::NONE);
             self.ui.settle();

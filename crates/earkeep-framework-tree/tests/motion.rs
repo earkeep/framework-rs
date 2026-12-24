@@ -368,3 +368,24 @@ fn fonts_and_origins() {
     p.to(60);
     assert_eq!(p.at(b), [50.0, 50.0, 50.0, 50.0]);
 }
+
+#[test]
+fn the_panel_in_a_layer_leaves_but_not_what_is_in_it() {
+    let p = Page::new();
+    let layer = p.el(p.0.root(), Tag::Layer, "");
+    let panel = p.el(
+        layer,
+        Tag::Box,
+        "height: 50px; background: #ff0000; transition: opacity 100ms linear; @leaving { opacity: 0; }",
+    );
+    p.el(panel, Tag::Box, "height: 20px; transition: height 300ms; @leaving { height: 0; }");
+    let bare = p.el(panel, Tag::Layer, "");
+    p.to(0);
+    p.0.remove(layer);
+    p.to(50);
+    near(p.boxes()[0].0, 0.5);
+    assert!(!p.0.exists(bare));
+    assert_eq!(p.0.len(), 4);
+    p.to(100);
+    assert_eq!(p.0.len(), 1);
+}

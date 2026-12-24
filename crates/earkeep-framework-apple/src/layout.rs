@@ -152,7 +152,8 @@ const TRIANGLE_ROW: Style =
     css! { justify-content: flex-start; gap: 6px; height: 20px; border-radius: 4px; cursor: default; };
 const TRIANGLE: Style = css! { width: 11px; height: 11px; color: $text-2; transition: transform 140ms ease; };
 const LABEL_TEXT_INK: Style = css! { font-family: $sans; font-size: $text-size; font-weight: 400; color: $ink; };
-const DISCLOSED: Style = css! { display: flex; flex-direction: column; gap: 8px; padding-left: 17px; };
+// Wider than its place by what a focus ring takes, which would be cut off.
+const DISCLOSED: Style = css! { display: flex; flex-direction: column; gap: 8px; margin: 0 -5px -5px; padding: 0 5px 5px 22px; flex-shrink: 0; overflow: hidden; transition: height 200ms ease, padding 200ms ease, margin 200ms ease, opacity 200ms ease; @starting { height: 0; padding-top: 0; padding-bottom: 0; margin-top: -6px; margin-bottom: 0; opacity: 0; } @leaving { height: 0; padding-top: 0; padding-bottom: 0; margin-top: -6px; margin-bottom: 0; opacity: 0; } };
 
 #[derive(Props)]
 pub struct DisclosureButtonProps {

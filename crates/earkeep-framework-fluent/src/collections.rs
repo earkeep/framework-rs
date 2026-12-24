@@ -475,8 +475,10 @@ const FLIP: Style = css! {
     display: flex; position: relative; min-height: 120px; border-radius: $radius; overflow: hidden; background: $card;
     &:focus-visible { outline: 2px solid $focus-outer; outline-offset: -2px; }
 };
-const PAGE: Style =
-    css! { display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; padding: 0 32px; };
+const PAGE: Style = css! {
+    display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; padding: 0 32px;
+    @leaving { position: absolute; left: 0; right: 0; top: 0; bottom: 0; opacity: 0; transition: opacity 120ms linear; }
+};
 const FROM_RIGHT: Style =
     css! { transition: transform 250ms cubic-bezier(0, 0, 0, 1); @starting { transform: translate(120px, 0px); } };
 const FROM_LEFT: Style =

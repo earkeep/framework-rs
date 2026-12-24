@@ -91,7 +91,7 @@ const RING: Style = css! {
 const RING_ON: Style = css! { border-color: $primary; };
 const DOT: Style = css! {
     width: 10px; height: 10px; border-radius: 5px; background: $primary;
-    transition: transform 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9); @starting { transform: scale(0); }
+    transition: transform 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9); @starting { transform: scale(0); } @leaving { transform: scale(0); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
 };
 
 fn radio(props: Props<ChoiceProps>, i: usize, text: String, at: ElementRef, choose: Rc<dyn Fn(usize)>) -> Template {

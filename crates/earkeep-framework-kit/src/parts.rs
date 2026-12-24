@@ -875,6 +875,14 @@ fn filled(tone: Tone) -> Style {
     }
 }
 
+/// For a progress that is drawn: goes from one value to the next bit by bit.
+pub fn gliding(value: impl Fn() -> Option<f32> + Clone + 'static) -> impl Fn() -> Option<f32> + Clone + 'static {
+    let target = value.clone();
+    let now =
+        Animated::follow(move || target().unwrap_or(0.0).clamp(0.0, 1.0)).by(Motion::ms(300).ease(Timing::EASE_OUT));
+    move || value().map(|_| now.get())
+}
+
 pub fn progress(props: Props<ProgressProps>, look: &'static ProgressLook) -> Template {
     let range = {
         let props = props.clone();
@@ -882,13 +890,16 @@ pub fn progress(props: Props<ProgressProps>, look: &'static ProgressLook) -> Tem
     };
     view! {
         <box role="progressbar" label={props.label()} range={range()} style={[look.track.clone(), props.style()]}>
-            {match props.value() {
-                Some(value) => {
-                    let part = value.clamp(0.0, 1.0) * 100.0;
-                    view! { <box style={[look.fill.clone(), filled(props.tone()), css! { width: {part}%; }]} /> }
-                }
-                None => view! { <canvas style={look.canvas.clone()} draw={Draw::new(|p| draw_waiting(p, 1.8))} /> },
-            }}
+            // By its key the bar stays the same one when the value changes, so that it can glide.
+            {repeat([props.value().is_some()], |known| *known, |known| if known {
+                let part = {
+                    let props = props.clone();
+                    move || props.value().unwrap_or(0.0).clamp(0.0, 1.0) * 100.0
+                };
+                view! { <box style={[look.fill.clone(), filled(props.tone()), css! { width: {part()}%; }]} /> }
+            } else {
+                view! { <canvas style={look.canvas.clone()} draw={Draw::new(|p| draw_waiting(p, 1.8))} /> }
+            })}
         </box>
     }
 }

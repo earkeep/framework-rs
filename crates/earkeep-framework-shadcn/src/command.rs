@@ -189,7 +189,7 @@ impl View for CommandDialog {
 }
 const OVER: Style = css! {
     display: flex; align-items: flex-start; justify-content: center; padding: 64px 16px 16px; background: $scrim; transition: opacity 200ms ease;
-    @starting { opacity: 0; }
+    @starting { opacity: 0; } @leaving { opacity: 0; }
 };
 const RAISED: Style = css! { width: 512px; max-width: 100%; border-radius: $radius-panel; box-shadow: 0 10px 15px $shadow, 0 4px 6px $shadow; };
 

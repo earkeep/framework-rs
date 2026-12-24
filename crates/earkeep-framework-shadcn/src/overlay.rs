@@ -177,5 +177,5 @@ const HUG: Style = css! { align-self: flex-start; };
 const CARD: Style = css! {
     display: flex; flex-direction: column; gap: 8px; position: absolute; width: 256px; padding: 16px; border: 1px solid $border;
     border-radius: $radius; background: $popover; box-shadow: 0 4px 6px $shadow, 0 2px 4px $shadow; transition: opacity 100ms ease 500ms;
-    @starting { opacity: 0; }
+    @starting { opacity: 0; } @leaving { opacity: 0; transition-delay: 0ms; }
 };

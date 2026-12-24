@@ -100,8 +100,9 @@ fn range(props: &Props<ProgressProps>) -> Option<Range> {
 fn linear_progress(props: Props<ProgressProps>, amplitude: f32) -> Template {
     let draw = {
         let props = props.clone();
+        let now = parts::gliding(move || props.value());
         move || {
-            let value = props.value().map(|v| v.clamp(0.0, 1.0));
+            let value = now();
             Draw::new(move |p| linear(p, value, amplitude))
         }
     };
@@ -162,8 +163,9 @@ const CIRCULAR_WAVY: Style = css! { width: 48px; height: 48px; };
 fn circular_progress(props: Props<ProgressProps>, amplitude: f32) -> Template {
     let draw = {
         let props = props.clone();
+        let now = parts::gliding(move || props.value());
         move || {
-            let value = props.value().map(|v| v.clamp(0.0, 1.0));
+            let value = now();
             Draw::new(move |p| circle(p, value, amplitude))
         }
     };
@@ -315,7 +317,7 @@ pub struct RichTooltipProps {
 const RICH: Style = css! {
     position: absolute; left: 0; top: 100%; z-index: 20; display: flex; flex-direction: column; align-items: flex-start;
     width: 312px; margin-top: 4px; padding: 12px 16px 8px 16px; border-radius: $radius-medium; background: $surface-container;
-    box-shadow: 0 1px 2px $shadow-strong, 0 2px 6px 2px $shadow; transition: opacity 150ms ease; @starting { opacity: 0; }
+    box-shadow: 0 1px 2px $shadow-strong, 0 2px 6px 2px $shadow; transition: opacity 150ms ease; @starting { opacity: 0; } @leaving { opacity: 0; }
 };
 const RICH_TITLE: Style = css! { margin-bottom: 4px; font-family: $sans; font-size: $text-size; line-height: 20px; font-weight: 500; color: $text-2; };
 const RICH_TEXT: Style =

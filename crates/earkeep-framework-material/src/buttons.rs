@@ -1002,7 +1002,7 @@ const FAB_ITEM: Style = css! {
     flex-shrink: 0; height: 56px; padding: 0 24px; gap: 8px; border-radius: 50%; background: $primary-container;
     color: $on-primary-container; font-family: $sans; font-size: $text-large; font-weight: 500; white-space: nowrap;
     transition: transform 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9), opacity 150ms ease;
-    @starting { opacity: 0; transform: translate(0px, 24px) scale(0.8); }
+    @starting { opacity: 0; transform: translate(0px, 24px) scale(0.8); } @leaving { opacity: 0; transform: translate(0px, 24px) scale(0.8); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
     &:hover { background: color-mix(in srgb, $primary-container, $on-primary-container 8%); }
     &:focus { background: color-mix(in srgb, $primary-container, $on-primary-container 10%); }
     &:focus-visible { outline: 3px solid $secondary; outline-offset: 2px; } &:disabled { opacity: 0.38; }

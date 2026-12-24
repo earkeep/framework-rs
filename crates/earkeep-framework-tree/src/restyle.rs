@@ -433,7 +433,7 @@ impl Inner {
             decls.iter().for_each(|d| start.apply_starting(d, &asks, &around));
             self.pose(&start, node.tag, base_size)
         });
-        if node.gone {
+        if node.is_leaving {
             decls.iter().for_each(|d| sheet.apply_leaving(d, &asks, &around));
         }
         let pose = self.pose(&sheet, node.tag, base_size);

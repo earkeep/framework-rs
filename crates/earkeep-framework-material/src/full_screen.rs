@@ -5,7 +5,10 @@ use earkeep_framework_kit::Kind;
 
 use crate::{Button, IconButton, macros::component, theme::token};
 
-const WINDOW: Style = css! { display: flex; flex-direction: column; width: 100%; height: 100%; background: $surface; };
+const WINDOW: Style = css! { display: flex; flex-direction: column; width: 100%; height: 100%; background: $surface;
+    transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0), opacity 150ms ease; @starting { opacity: 0; transform: translate(0px, 56px); }
+    @leaving { opacity: 0; transform: translate(0px, 56px); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
+};
 const HEADER: Style =
     css! { display: flex; flex-shrink: 0; align-items: center; gap: 4px; height: 56px; padding: 0 12px 0 4px; };
 const TITLE: Style = css! {

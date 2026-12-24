@@ -288,11 +288,8 @@ fn section(model: Model, first: usize, section: SidebarSection) -> Template {
         let model = model.clone();
         move || {
             let model = model.clone();
-            repeat(
-                places.clone(),
-                |p| (p.0, p.1.label.clone(), p.1.count),
-                move |(n, place)| item(model.clone(), n, place),
-            )
+            let one = move |(n, place)| item(model.clone(), n, place);
+            view! { <box style={PLACES}>{repeat(places.clone(), |p| (p.0, p.1.label.clone(), p.1.count), one.clone())}</box> }
         }
     };
     view! {
@@ -300,6 +297,7 @@ fn section(model: Model, first: usize, section: SidebarSection) -> Template {
         {(!hidden()).then(&items)}
     }
 }
+const PLACES: Style = css! { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; overflow: hidden; transition: height 200ms ease, padding 200ms ease, margin 200ms ease, opacity 200ms ease; @starting { height: 0; padding-top: 0; padding-bottom: 0; margin-top: -2px; opacity: 0; } @leaving { height: 0; padding-top: 0; padding-bottom: 0; margin-top: -2px; opacity: 0; } };
 const HEADING: Style = css! {
     justify-content: space-between; height: 24px; margin-top: 6px; padding: 0 8px; border-radius: 6px; cursor: default;
 };

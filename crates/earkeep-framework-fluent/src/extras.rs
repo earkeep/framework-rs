@@ -61,4 +61,5 @@ const CHEVRON: Style =
 const TURNED: Style = css! { transform: rotate(180deg); };
 const BODY: Style = css! {
     display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 16px 52px; border-top: 1px solid $card-edge;
+    flex-shrink: 0; overflow: hidden; transition: height 167ms cubic-bezier(0, 0, 0, 1), padding 167ms cubic-bezier(0, 0, 0, 1), margin 167ms cubic-bezier(0, 0, 0, 1), opacity 167ms cubic-bezier(0, 0, 0, 1); @starting { height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } @leaving { height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; }
 };

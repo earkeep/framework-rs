@@ -560,7 +560,7 @@ fn listed_line(entry: Entry, open: &Value<Option<Point>>) -> Template {
 const FLYOUT_BAR: Style = css! {
     display: flex; flex-direction: column; align-items: stretch; min-width: 0; border: 1px solid $flyout-edge;
     border-radius: $radius-panel; background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } box-shadow: 0 8px 16px $shadow;
-    transition: opacity 83ms linear; @starting { opacity: 0; }
+    transition: opacity 83ms linear; @starting { opacity: 0; } @leaving { opacity: 0; }
 };
 const ROW: Style = css! { display: flex; gap: 4px; padding: 4px; };
 const LIST: Style = css! { display: flex; flex-direction: column; min-width: 220px; padding: 2px 4px 4px; border-top: 1px solid $divider; };

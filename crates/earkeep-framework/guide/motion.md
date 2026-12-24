@@ -54,7 +54,8 @@ const POPOVER: Style = css! {
 Nothing else is needed: `{if open.get() { .. }}` takes it off the page, and it stays in sight until its transitions and animations are over. For everything else it is gone at once: the pointer goes through it, the focus is back, tests and screen readers do not find it.
 
 - It keeps its place in the layout until then. `@leaving { height: 0; }` lets what is below move up; `@leaving { position: absolute; }` gives the place away at once.
-- Only what is itself taken away leaves in this way, and with it all that is inside and has a `@leaving`. A row in a page that is closed goes with the page. A `<layer>` always leaves by itself.
+- Only what is itself taken away leaves in this way: a row in a page that is closed goes with the page.
+- A `<layer>` leaves even when it is taken away with something around it. In it the outermost elements with a `@leaving` count as well, so the scrim fades while the panel slides.
 
 ## Keyframes
 

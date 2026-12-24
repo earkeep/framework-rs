@@ -110,7 +110,7 @@ const LIST: Style = css! {
     display: flex; flex-direction: column; min-width: 112px; padding: 4px; border-radius: $radius-large;
     background: $surface-low; box-shadow: 0 1px 2px $shadow-strong, 0 2px 6px 2px $shadow;
     transition: opacity 150ms ease, transform 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
-    @starting { opacity: 0; transform: scale(0.92); }
+    @starting { opacity: 0; transform: scale(0.92); } @leaving { opacity: 0; transform: scale(0.92); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
 };
 const ITEM: Style = css! {
     position: relative; overflow: hidden; flex-shrink: 0; justify-content: flex-start; gap: 12px; height: 44px; padding: 0 12px;
@@ -151,7 +151,7 @@ pub static VIBRANT_POPUP: PopupLook = PopupLook {
         display: flex; flex-direction: column; min-width: 112px; padding: 4px; border-radius: $radius-large;
         background: $tertiary-container; box-shadow: 0 1px 2px $shadow-strong, 0 2px 6px 2px $shadow;
         transition: opacity 150ms ease, transform 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
-        @starting { opacity: 0; transform: scale(0.92); }
+        @starting { opacity: 0; transform: scale(0.92); } @leaving { opacity: 0; transform: scale(0.92); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
     },
     item: css! {
         position: relative; overflow: hidden; justify-content: flex-start; gap: 12px; height: 44px; flex-shrink: 0; padding: 0 12px; border-radius: $radius-extra-small;
@@ -261,12 +261,12 @@ pub static ROW: RowLook = RowLook {
 pub static DIALOG: DialogLook = DialogLook {
     backdrop: css! {
         display: flex; align-items: center; justify-content: center; padding: 24px; background: $scrim;
-        transition: opacity 200ms ease-out; @starting { opacity: 0; }
+        transition: opacity 200ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     panel: css! {
         display: flex; flex-direction: column; width: 360px; min-width: 280px; max-width: 100%; padding: 24px;
         border-radius: $radius-panel; background: $surface-high; box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow;
-        transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(0px, -24px); }
+        transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(0px, -24px); } @leaving { transform: translate(0px, -24px); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
     },
     title: css! { font-family: $brand; font-size: 24px; line-height: 32px; font-weight: 400; color: $ink; },
     body: css! { margin-top: 16px; font-family: $sans; font-size: $text-size; line-height: 20px; color: $text-2; },
@@ -329,7 +329,7 @@ pub static TOOLTIP: TooltipLook = TooltipLook {
     bubble: css! {
         max-width: 320px; min-height: 24px; padding: 4px 8px; border-radius: $radius-field; background: $inverse-surface;
         color: $inverse-ink; font-family: $sans; font-size: $text-small; line-height: 16px; letter-spacing: 0.4px;
-        white-space: nowrap; transition: opacity 150ms ease 500ms; @starting { opacity: 0; }
+        white-space: nowrap; transition: opacity 150ms ease 500ms; @starting { opacity: 0; } @leaving { opacity: 0; transition-delay: 0ms; }
     },
 };
 
@@ -340,7 +340,7 @@ pub static SNACKBAR: ToastLook = ToastLook {
         display: flex; align-items: center; gap: 4px; width: 344px; max-width: 100%; min-height: 48px; padding: 0 4px 0 16px;
         border-radius: $radius-field; background: $inverse-surface; box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow;
         transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0), opacity 150ms ease;
-        @starting { opacity: 0; transform: translate(0px, 16px) scale(0.9); }
+        @starting { opacity: 0; transform: translate(0px, 16px) scale(0.9); } @leaving { opacity: 0; height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; margin-bottom: -8px; transition: opacity 100ms ease, height 200ms ease, min-height 200ms ease, padding 200ms ease, margin 200ms ease; }
     },
     icon: css! { width: 24px; height: 24px; flex-shrink: 0; margin-right: 8px; color: $inverse-ink; },
     texts: css! { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 14px 0; },
@@ -414,30 +414,30 @@ pub static CALENDAR: CalendarLook = CalendarLook {
 
 /// The navigation drawer and the side sheet: from a side, or from below.
 pub static DRAWER: DrawerLook = DrawerLook {
-    backdrop: css! { display: flex; background: $scrim; transition: opacity 200ms ease; @starting { opacity: 0; } },
+    backdrop: css! { display: flex; background: $scrim; transition: opacity 200ms ease; @starting { opacity: 0; } @leaving { opacity: 0; } },
     panels: [
         css! {
             display: flex; flex-direction: column; width: 360px; max-width: 80%; height: 100%; overflow-y: auto;
             background: $surface-low; border-top-right-radius: $radius-large; border-bottom-right-radius: $radius-large;
             box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow;
-            transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(-100%, 0px); }
+            transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(-100%, 0px); } @leaving { transform: translate(-100%, 0px); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
         },
         css! {
             display: flex; flex-direction: column; width: 400px; max-width: 80%; height: 100%; margin-left: auto; overflow-y: auto;
             background: $surface-low; border-top-left-radius: $radius-large; border-bottom-left-radius: $radius-large;
             box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow;
-            transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(100%, 0px); }
+            transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(100%, 0px); } @leaving { transform: translate(100%, 0px); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
         },
         css! {
             display: flex; flex-direction: column; width: 640px; max-width: 100%; max-height: 90%; margin: auto auto 0 auto;
             overflow-y: auto; background: $surface-low; border-top-left-radius: $radius-extra-large;
             border-top-right-radius: $radius-extra-large; box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow;
-            transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(0px, 100%); }
+            transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(0px, 100%); } @leaving { transform: translate(0px, 100%); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
         },
     ],
     standard: [
-        css! { display: flex; flex-direction: column; flex-shrink: 0; width: 360px; background: $surface; border-right: 1px solid $outline-variant; },
-        css! { display: flex; flex-direction: column; flex-shrink: 0; width: 320px; background: $surface; border-left: 1px solid $outline-variant; },
+        css! { display: flex; flex-direction: column; flex-shrink: 0; width: 360px; background: $surface; border-right: 1px solid $outline-variant; transition: margin 500ms cubic-bezier(0.2, 0, 0, 1); @starting { margin-left: -360px; } @leaving { margin-left: -360px; transition: margin 200ms cubic-bezier(0.3, 0, 0.8, 0.15); } },
+        css! { display: flex; flex-direction: column; flex-shrink: 0; width: 320px; background: $surface; border-left: 1px solid $outline-variant; transition: margin 500ms cubic-bezier(0.2, 0, 0, 1); @starting { margin-right: -320px; } @leaving { margin-right: -320px; transition: margin 200ms cubic-bezier(0.3, 0, 0.8, 0.15); } },
         css! { display: flex; flex-direction: column; flex-shrink: 0; background: $surface-low; border-top: 1px solid $outline-variant; },
     ],
 };
@@ -540,6 +540,7 @@ pub static TIME: TimeLook = TimeLook {
     flyout: css! {
         display: flex; flex-direction: column; border-radius: $radius-extra-large; background: $surface-high;
         box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow; overflow: hidden;
+        transition: opacity 150ms ease; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     columns: css! { display: flex; padding: 8px; gap: 8px; },
     wheel: WheelLook {
