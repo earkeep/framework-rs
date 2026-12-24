@@ -200,6 +200,41 @@ fn the_corners_around_an_embedded_tree_cut_it() {
     assert_eq!(red.map(|p| p.clip.radii), Some([11.0; 4]), "{}", scene.to_text());
 }
 
+#[test]
+fn what_fades_in_an_embedded_tree_stays_together() {
+    use earkeep_framework::{
+        container::Store,
+        tree::{Attr, Tag},
+    };
+    let outer = Tree::new((200.0, 200.0), 1.0);
+    let inner = Tree::default();
+    let _root = Root::new(
+        &inner,
+        &Store::root("inner", |_| ()),
+        view! {
+            <box style={css! { height: 50px; background: #ff0000; }} />
+            <box style={css! { height: 50px; background: #ff0000; opacity: 0.5; }}>
+                <box style={css! { height: 20px; background: #0000ff; }} />
+            </box>
+        },
+    );
+    let embed = outer.create(Tag::Embed);
+    outer.set(embed, Attr::Styles(vec![css! { width: 100px; height: 100px; background: #ffffff; }]));
+    outer.set(embed, Attr::Tree(Some(inner)));
+    outer.set_children(outer.root(), vec![embed]);
+    let scene = outer.frame().scene;
+    let [group] = &scene.groups[..] else { panic!("{:?}\n{}", scene.groups, scene.to_text()) };
+    let boxes: Vec<Rect> = scene.prims[group.prims.clone()]
+        .iter()
+        .map(|prim| match &prim.shape {
+            Shape::Quad { rect, .. } => prim.transform.bounds(*rect),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(boxes, [Rect::new(0.0, 50.0, 100.0, 50.0), Rect::new(0.0, 50.0, 100.0, 20.0)]);
+    assert_eq!(group.opacity, 0.5);
+}
+
 page! { Bars,
     <box style={css! { position: relative; width: 200px; height: 200px; background: #ffffff; }}>
         <box style={css! {

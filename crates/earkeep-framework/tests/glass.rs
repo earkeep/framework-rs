@@ -291,3 +291,65 @@ fn inset_shadows_are_inside_the_border() {
     assert!(red(&image, 111.0, 50.0) < 90 && red(&image, 140.0, 50.0) > 240);
     assert!((60..=200).contains(&red(&image, 114.0, 50.0)));
 }
+
+const FADED: Style = css! { position: absolute; left: 20px; top: 20px; width: 80px; height: 60px; opacity: 0.5; };
+const OVER_IT: Style = css! { position: absolute; left: 0; top: 0; width: 40px; height: 60px; };
+
+page! { Together,
+    <box style={PAGE}>
+        <box style={[FADED, css! { background: #000000; }]}><box style={[OVER_IT, css! { background: #ffffff; }]} /></box>
+    </box>
+}
+page! { Nested,
+    <box style={PAGE}>
+        <box style={[FADED, css! { background: #000000; }]}>
+            <box style={[OVER_IT, css! { background: #000000; opacity: 0.5; }]}>
+                <box style={[OVER_IT, css! { background: #ffffff; }]} />
+            </box>
+        </box>
+    </box>
+}
+page! { FadedGlass,
+    <box style={PAGE}>
+        <box style={HALF} />
+        <box style={[css! { position: absolute; left: 60px; top: 20px; width: 80px; height: 60px; opacity: 0.5; }, BLUR]}>
+            <box style={[OVER_IT, css! { width: 10px; background: #ffffff; }]} />
+        </box>
+    </box>
+}
+page! { NoGround,
+    <box style={PAGE}><box style={[PANE, css! { box-shadow: 0 0 10px #000000; }]} /></box>
+}
+
+#[test]
+fn what_fades_does_so_as_one_picture() {
+    let image = shot::<Together>("together.png");
+    // White over black is white, and half of it over white too. Nothing of the black shows through.
+    assert_eq!(red(&image, 40.0, 50.0), 255);
+    assert!((126..=129).contains(&red(&image, 80.0, 50.0)));
+    assert_eq!(red(&image, 110.0, 50.0), 255);
+    let image = shot::<Nested>("nested.png");
+    // Inside, half white over black. Outside, half of that over white.
+    assert!((190..=193).contains(&red(&image, 40.0, 50.0)), "{}", red(&image, 40.0, 50.0));
+    assert!((126..=129).contains(&red(&image, 80.0, 50.0)));
+}
+
+#[test]
+fn glass_that_fades_still_shows_what_is_behind_it() {
+    let image = shot::<FadedGlass>("faded_glass.png");
+    // Half of the white box over black.
+    assert!((126..=129).contains(&red(&image, 65.0, 50.0)), "{}", red(&image, 65.0, 50.0));
+    // Half sharp and half blurred, on both sides of the edge.
+    let (dark, light) = (red(&image, 98.0, 50.0), red(&image, 102.0, 50.0));
+    assert!((30..=65).contains(&dark), "{dark}");
+    assert!((190..=225).contains(&light), "{light}");
+    assert_eq!((red(&image, 50.0, 50.0), red(&image, 150.0, 50.0)), (0, 255));
+}
+
+#[test]
+fn a_shadow_is_not_seen_under_its_box() {
+    let image = shot::<NoGround>("no_ground.png");
+    assert_eq!(red(&image, 100.0, 50.0), 255);
+    assert_eq!(red(&image, 64.0, 50.0), 255);
+    assert!(red(&image, 58.0, 50.0) < 200);
+}

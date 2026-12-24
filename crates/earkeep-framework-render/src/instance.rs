@@ -44,6 +44,37 @@ impl Instance {
         }
     }
 
+    /// What lays down the picture of a group.
+    pub fn picture(rect: Rect, opacity: f32) -> Self {
+        Self {
+            rect: four(rect),
+            matrix: [1.0, 0.0, 0.0, 1.0],
+            place: [0.0, 0.0, opacity, PICTURE],
+            clip: four(rect),
+            ..Zeroable::zeroed()
+        }
+    }
+
+    /// Takes out the opacity that the group around it has.
+    pub fn unfade(&mut self, opacity: f32) {
+        self.place[2] = (self.place[2] / opacity).min(1.0);
+    }
+
+    pub fn is_mask(&self) -> bool {
+        self.place[3] == MASK
+    }
+    pub fn is_picture(&self) -> bool {
+        self.place[3] == PICTURE
+    }
+
+    /// [`Self::bounds`] with the soft edges and the blur around it.
+    pub fn reach(&self) -> Rect {
+        let around = if self.is_shadow() { self.more[2] * 3.0 + 1.0 } else { 1.0 };
+        let [x, y, w, h] = self.rect;
+        let rect = Rect::new(x, y, w, h).grow(around);
+        Self { rect: four(rect), ..*self }.bounds()
+    }
+
     pub fn is_shadow(&self) -> bool {
         [SHADOW, OUTER_SHADOW].contains(&self.place[3])
     }
@@ -72,10 +103,13 @@ const OUTER_SHADOW: f32 = 5.0;
 const INSET_SHADOW: f32 = 6.0;
 const BACKDROP: f32 = 7.0;
 const RIM: f32 = 8.0;
+const PICTURE: f32 = 9.0;
 
 /// A `backdrop-filter` among the instances, for [`crate::glass`].
 pub struct Backdrop {
     pub instance: usize,
+    /// The first instance that is drawn only after it is filled: itself, or the start of its group.
+    pub from: usize,
     /// The pixels of the frame that are seen through it.
     pub region: [u32; 4],
     /// The blur, in pixels of the frame.
@@ -116,13 +150,23 @@ pub fn background(scene: &Scene) -> (Color, usize) {
     found
 }
 
-/// The instances, and where among them a backdrop is. `frame` is the size of the target in pixels.
-pub fn collect(scene: &Scene, from: usize, atlas: &mut Atlas, frame: (u32, u32)) -> (Vec<Instance>, Vec<Backdrop>) {
+/// What there is to draw.
+pub struct Collected {
+    pub list: Vec<Instance>,
+    pub backdrops: Vec<Backdrop>,
+    /// At which instance each primitive starts, and where the last one ends.
+    pub marks: Vec<usize>,
+}
+
+/// `frame` is the size of the target in pixels.
+pub fn collect(scene: &Scene, from: usize, atlas: &mut Atlas, frame: (u32, u32)) -> Collected {
     let scale = scene.scale;
     let mut out = Vec::with_capacity(scene.prims.len());
     let mut backdrops = Vec::new();
     let window = Rect::new(0.0, 0.0, scene.size.0, scene.size.1);
+    let mut marks = vec![0; from];
     for prim in &scene.prims[from..] {
+        marks.push(out.len());
         if prim.clip.rect.is_empty() {
             continue;
         }
@@ -179,6 +223,7 @@ pub fn collect(scene: &Scene, from: usize, atlas: &mut Atlas, frame: (u32, u32))
                 it.more = [*refraction, *saturate, *brightness, 0.0];
                 backdrops.push(Backdrop {
                     instance: out.len(),
+                    from: out.len(),
                     region: [left, top, right - left, bottom - top],
                     sigma: blur * prim.transform.zoom() * scale,
                 });
@@ -257,7 +302,8 @@ pub fn collect(scene: &Scene, from: usize, atlas: &mut Atlas, frame: (u32, u32))
             }
         }
     }
-    (out, backdrops)
+    marks.push(out.len());
+    Collected { list: out, backdrops, marks }
 }
 
 fn part_of(place: &Place, source: &Rect) -> [f32; 4] {
@@ -339,7 +385,13 @@ mod tests {
         let window = Rect::new(0.0, 0.0, 100.0, 50.0);
         let (red, blue) = (Color::hex(0xff0000ff), Color::hex(0x0000ffff));
         let found = |prims: Vec<Prim>| {
-            background(&Scene { size: (100.0, 50.0), scale: 1.0, background: Color::hex(0x010203ff), prims })
+            background(&Scene {
+                size: (100.0, 50.0),
+                scale: 1.0,
+                background: Color::hex(0x010203ff),
+                prims,
+                ..Scene::default()
+            })
         };
         assert_eq!(found(vec![]), (Color::hex(0x010203ff), 0));
         assert_eq!(found(vec![quad(window, 0.0, red), quad(window, 0.0, blue)]), (blue, 2));

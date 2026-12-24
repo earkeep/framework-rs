@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use earkeep_framework_scene::{Affine, Clip, Fill, Picture, Point, Prim, Rect, Scene, Shape};
+use earkeep_framework_scene::{Affine, Clip, Fill, Group, Picture, Point, Prim, Rect, Scene, Shape};
 use earkeep_framework_style::{Color, ColorToken, ObjectFit, Overflow, State, TextAlign, Theme, token};
 use earkeep_framework_text::{Paragraph, Span};
 
@@ -110,8 +110,8 @@ impl Inner {
     pub fn paint(&mut self, now: f64) -> Scene {
         self.repaint = false;
         self.embedded_next.clear();
-        let mut scene =
-            Scene { prims: vec![], size: self.size, scale: self.scale, background: self.theme.color(&token::paper) };
+        let background = self.theme.color(&token::paper);
+        let mut scene = Scene { prims: vec![], groups: vec![], size: self.size, scale: self.scale, background };
         self.paint_node(self.root, &mut scene, now);
         for layer in self.painted_layers() {
             self.paint_node(layer, &mut scene, now);
@@ -120,6 +120,16 @@ impl Inner {
     }
 
     fn paint_node(&mut self, id: NodeId, scene: &mut Scene, now: f64) {
+        let start = scene.prims.len();
+        self.paint_shapes(id, scene, now);
+        let opacity = self.nodes[id].shown().opacity;
+        // A single shape can fade by itself.
+        if opacity < 1.0 && scene.prims.len() > start + 1 {
+            scene.groups.push(Group { prims: start..scene.prims.len(), opacity });
+        }
+    }
+
+    fn paint_shapes(&mut self, id: NodeId, scene: &mut Scene, now: f64) {
         let node = &self.nodes[id];
         let Placed { rect, transform, clip, opacity, visible, moving } = node.placed.clone();
         if !visible || opacity <= 0.0 {
@@ -275,15 +285,19 @@ impl Inner {
                 };
                 if is_due || inner.needs_frame() {
                     let frame = inner.frame();
-                    let (prims, background) = (frame.scene.prims, frame.scene.background);
-                    self.nodes[id].attrs.embedded = Some(Rc::new(Embedded { prims, background, next: frame.next }));
+                    let Scene { prims, groups, background, .. } = frame.scene;
+                    let shown = Embedded { prims, groups, background, next: frame.next };
+                    self.nodes[id].attrs.embedded = Some(Rc::new(shown));
                 }
                 let Some(shown) = self.nodes[id].attrs.embedded.clone() else { return };
                 self.embedded_next.push(shown.next);
                 let there = brush.transform.then_inner(&Affine::translate(content.x, content.y));
                 let outer = brush.clip.and(Clip::new(brush.transform.bounds(content)));
                 brush.rect(content, shown.background, 0.0);
+                // Where each one is here.
+                let mut places = Vec::with_capacity(shown.prims.len() + 1);
                 for prim in &shown.prims {
+                    places.push(brush.scene.prims.len());
                     let clip = outer.and(prim.clip.through(&there));
                     // Most of a story that is zoomed into is somewhere else.
                     if clip.rect.is_empty() {
@@ -296,6 +310,11 @@ impl Inner {
                         opacity: prim.opacity * brush.opacity,
                         moving: prim.moving || brush.moving,
                     });
+                }
+                places.push(brush.scene.prims.len());
+                for &Group { ref prims, opacity } in &shown.groups {
+                    let prims = places[prims.start]..places[prims.end];
+                    brush.scene.groups.push(Group { prims, opacity });
                 }
             }
             Tag::Canvas => {
@@ -420,8 +439,7 @@ impl Inner {
 fn paint_box(brush: &mut Brush, rect: Rect, borders: [f32; 4], look: &Look) {
     let radii = look.corners(rect);
     let glass = look.backdrop;
-    // Before the shadows, which are then cut to what is around the box: otherwise they would
-    // darken what shows through.
+    // Before the shadows, which would else be blurred too.
     if glass.filters() {
         brush.draw(Shape::Backdrop {
             rect,
@@ -433,16 +451,14 @@ fn paint_box(brush: &mut Brush, rect: Rect, borders: [f32; 4], look: &Look) {
         });
     }
     let rounder = |radii: [f32; 4], by: f32| radii.map(|r| if r > 0.0 { (r + by).max(0.0) } else { 0.0 });
-    // The first shadow is the one on top.
+    // The first shadow is the one on top. Each is cut to what is around the box: under one that
+    // fades, or that has no ground, it would darken what shows through.
     for ([x, y, blur, spread], color) in look.shadows.iter().rev() {
         if color.a > 0 {
             let moved = Rect::new(rect.x + x, rect.y + y, rect.w, rect.h).grow(*spread);
             let (blur, color, round) = (*blur, *color, rounder(radii, *spread));
-            brush.draw(if glass.filters() {
-                Shape::CutShadow { rect: moved, radii: round, edge: rect, edge_radii: radii, blur, color, inset: false }
-            } else {
-                Shape::Shadow { rect: moved, radii: round, blur, color }
-            });
+            let (edge, edge_radii) = (rect, radii);
+            brush.draw(Shape::CutShadow { rect: moved, radii: round, edge, edge_radii, blur, color, inset: false });
         }
     }
     let filled = match &look.background {

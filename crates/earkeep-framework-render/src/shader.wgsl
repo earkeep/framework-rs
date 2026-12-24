@@ -38,6 +38,8 @@ struct Item {
 @group(0) @binding(4) var<storage, read> items: array<Item>;
 // What is behind the backdrops, blurred.
 @group(0) @binding(5) var behind: texture_2d<f32>;
+// A group that fades, as it looks before it does.
+@group(1) @binding(0) var picture: texture_2d<f32>;
 
 struct Pixel {
     @builtin(position) position: vec4f,
@@ -235,6 +237,8 @@ fn fragment(in: Pixel) -> @location(0) vec4f {
         }
     } else if kind < 2.5 {
         out = color(it.colors.x) * textureSampleLevel(masks, smooth_sampler, place_in(it, in.local, textureDimensions(masks)), 0.0).r;
+    } else if kind > 8.5 {
+        out = textureLoad(picture, vec2i(in.position.xy), 0);
     } else if kind > 7.5 {
         out = rim(it, in.local, pixel);
     } else if kind > 6.5 {

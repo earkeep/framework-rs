@@ -1,6 +1,6 @@
 use std::{ops::Range, rc::Rc};
 
-use earkeep_framework_scene::{Affine, Clip, Picture, Point, Prim, Rect};
+use earkeep_framework_scene::{Affine, Clip, Group, Picture, Point, Prim, Rect};
 use earkeep_framework_style::{Color, Sheet, State, Str, Style};
 use earkeep_framework_text::{Editor, Paragraph};
 
@@ -146,6 +146,7 @@ impl Draw {
 }
 pub(crate) struct Embedded {
     pub prims: Vec<Prim>,
+    pub groups: Vec<Group>,
     pub background: Color,
     pub next: Next,
 }

@@ -2,9 +2,11 @@
 //!
 //! Everything is an instance of one rectangle, drawn by one pipeline in one call: boxes with
 //! round corners, borders and gradients, shadows, glyphs, icons and images. Glyphs and icons
-//! are drawn once on the CPU and kept in an atlas.
+//! are drawn once on the CPU and kept in an atlas. What fades as a whole and what is behind glass
+//! take passes of their own.
 
 mod atlas;
+mod fade;
 mod glass;
 mod gpu;
 mod instance;
@@ -13,10 +15,12 @@ pub use atlas::rasterize;
 pub use gpu::{Gpu, GpuError, Offscreen, WindowSurface, screenshot};
 pub use wgpu::SurfaceTarget;
 
+use std::ops::Range;
+
 use earkeep_framework_scene::Scene;
 
 use atlas::Atlas;
-use instance::{Instance, background, collect};
+use instance::{Collected, Instance, background, collect};
 
 /// Holds what is kept between the frames of windows that share a [`Gpu`] and a pixel format.
 pub struct Renderer {
@@ -31,6 +35,10 @@ pub struct Renderer {
     glass: Option<glass::Glass>,
     /// Bound where there are no backdrops to read.
     nothing: wgpu::TextureView,
+    pictures: fade::Pictures,
+    picture_layout: wgpu::BindGroupLayout,
+    /// Bound where there is no picture to read.
+    no_picture: wgpu::BindGroup,
 }
 
 impl Renderer {
@@ -81,9 +89,13 @@ impl Renderer {
                 texture(5),
             ],
         });
+        let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("earkeep fade"),
+            entries: &[texture(0)],
+        });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("earkeep"),
-            bind_group_layouts: &[Some(&layout)],
+            bind_group_layouts: &[Some(&layout), Some(&picture_layout)],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -139,6 +151,7 @@ impl Renderer {
             texture_binding_view_dimension: None,
         });
         let nothing = nothing.create_view(&Default::default());
+        let no_picture = fade::bind(gpu, &picture_layout, &nothing);
         Self {
             pipeline,
             layout,
@@ -149,6 +162,9 @@ impl Renderer {
             format,
             glass: None,
             nothing,
+            pictures: fade::Pictures::default(),
+            picture_layout,
+            no_picture,
         }
     }
 
@@ -157,16 +173,20 @@ impl Renderer {
         let (back, hidden) = background(scene);
         let size = target.texture().size();
         let frame = (size.width, size.height);
-        let (mut list, mut backdrops) = collect(scene, hidden, &mut self.atlas, frame);
+        let mut collected = collect(scene, hidden, &mut self.atlas, frame);
         if self.atlas.take_overflow() {
             // The atlas is full of what earlier frames needed: start it again with this one.
             self.atlas.clear();
-            (list, backdrops) = collect(scene, hidden, &mut self.atlas, frame);
+            collected = collect(scene, hidden, &mut self.atlas, frame);
             self.atlas.take_overflow();
         }
         self.atlas.upload(gpu);
+        let Collected { mut list, mut backdrops, marks } = collected;
+        let mut fades = fade::gather(&mut list, &mut backdrops, &scene.groups, &marks, scene.scale);
         let per = (frame.0 as f32 / scene.size.0, frame.1 as f32 / scene.size.1);
         let plan = glass::plan(&mut list, &backdrops, frame, per);
+        let sheets = fade::sheets(&mut fades, &plan);
+        self.pictures.prepare(gpu, &self.picture_layout, self.format, frame, sheets.len());
         if backdrops.is_empty() {
             if let Some(glass) = &mut self.glass {
                 glass.rest();
@@ -210,30 +230,43 @@ impl Renderer {
         // The bind group reads the results of the backdrops, which the passes of `glass` write
         // between the passes here, never during one.
         let mut load = wgpu::LoadOp::Clear(wgpu::Color { r: part(back.r), g: part(back.g), b: part(back.b), a: 1.0 });
-        let mut from = 0;
-        let ends = plan.batches.iter().map(Some).chain([None]);
-        for batch in ends {
-            let to = batch.map_or(list.len() as u32, |b| b.start);
-            {
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("earkeep"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: glass.map_or(target, |g| g.frame()),
-                        depth_slice: None,
-                        resolve_target: None,
-                        ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
-                    })],
-                    ..Default::default()
-                });
-                if to > from {
-                    pass.set_pipeline(&self.pipeline);
-                    pass.set_bind_group(0, &bind_group, &[]);
-                    pass.set_vertex_buffer(0, self.instances.slice(..));
-                    pass.draw(0..4, from..to);
-                }
+        let draw = |encoder: &mut wgpu::CommandEncoder, view, load, runs: Vec<(Range<u32>, Option<usize>)>| {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("earkeep"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
+                })],
+                ..Default::default()
+            });
+            if runs.is_empty() {
+                return;
             }
-            if let (Some(glass), Some(batch)) = (glass, batch) {
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &bind_group, &[]);
+            pass.set_vertex_buffer(0, self.instances.slice(..));
+            for (run, picture) in runs {
+                pass.set_bind_group(1, picture.map_or(&self.no_picture, |i| &self.pictures.all[i].1), &[]);
+                pass.draw(0..4, run);
+            }
+        };
+        let draw_sheets = |encoder: &mut wgpu::CommandEncoder, after: Option<usize>| {
+            for i in fade::due(&sheets, after) {
+                let runs = sheets[i].fades.iter().flat_map(|f| fade::runs(fades[*f].content.clone(), &fades));
+                draw(encoder, &self.pictures.all[i].0, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), runs.collect());
+            }
+        };
+        draw_sheets(&mut encoder, None);
+        let mut from = 0;
+        let ends = plan.batches.iter().enumerate().map(Some).chain([None]);
+        for batch in ends {
+            let to = batch.map_or(list.len(), |(_, b)| b.start as usize);
+            draw(&mut encoder, glass.map_or(target, |g| g.frame()), load, fade::runs(from..to, &fades));
+            if let (Some(glass), Some((i, batch))) = (glass, batch) {
                 glass.fill(gpu, &mut encoder, batch);
+                draw_sheets(&mut encoder, Some(i));
             }
             (load, from) = (wgpu::LoadOp::Load, to);
         }

@@ -47,6 +47,13 @@ pub struct Plan {
     size: (u32, u32),
 }
 
+impl Plan {
+    /// Which batch fills the backdrop with this number.
+    pub fn batch_of(&self, backdrop: usize) -> usize {
+        self.batches.iter().position(|b| b.slots.contains(&(backdrop as u32))).expect("each is in one")
+    }
+}
+
 /// Decides which backdrops are filled together and where each goes, and tells their instances.
 /// `per_logical` is pixels of the frame for each logical one.
 pub fn plan(list: &mut [Instance], backdrops: &[Backdrop], frame: (u32, u32), per_logical: (f32, f32)) -> Plan {
@@ -69,16 +76,16 @@ pub fn plan(list: &mut [Instance], backdrops: &[Backdrop], frame: (u32, u32), pe
         // What comes between two panes and is under neither of them lets them be filled at once.
         // A lens then does not see it past its edge, as panes of one group do not see each other.
         let own = list[backdrop.instance].bounds();
-        let sees = |it: &Instance| !it.is_shadow() && !it.bounds().intersect(own).is_empty();
+        let sees = |it: &Instance| !it.is_shadow() && !it.is_picture() && !it.bounds().intersect(own).is_empty();
         let joins =
-            plan.batches.last().is_some_and(|batch| !list[batch.start as usize..backdrop.instance].iter().any(sees));
+            plan.batches.last().is_some_and(|batch| !list[batch.start as usize..backdrop.from].iter().any(sees));
         if x + small_w > frame.0 {
             (x, y, height) = (0, y + height, 0);
         }
         if !joins || y + small_h > frame.1 {
             (x, y, height) = (0, 0, 0);
             let at = plan.slots.len() as u32;
-            plan.batches.push(Batch { start: backdrop.instance as u32, slots: at..at });
+            plan.batches.push(Batch { start: backdrop.from as u32, slots: at..at });
         }
         let to = [x, y, small_w, small_h].map(|v| v as f32);
         (x, height) = (x + small_w, height.max(small_h));

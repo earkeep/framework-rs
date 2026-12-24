@@ -12,13 +12,15 @@ pub use geometry::{Affine, Point, Rect};
 pub use image::{Image, ImageError};
 pub use svg::{Picture, Svg};
 
-use std::{fmt, fmt::Write, sync::Arc};
+use std::{fmt, fmt::Write, ops::Range, sync::Arc};
 
 use earkeep_framework_style::Color;
 
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
     pub prims: Vec<Prim>,
+    /// What fades as one picture, a group in another one before that.
+    pub groups: Vec<Group>,
     /// In logical pixels.
     pub size: (f32, f32),
     /// Physical pixels per logical one.
@@ -26,11 +28,20 @@ pub struct Scene {
     pub background: Color,
 }
 
+/// Primitives that are drawn as if on a sheet of their own, which then gets the opacity: none of
+/// them shows through another. From `opacity` on what holds them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Group {
+    pub prims: Range<usize>,
+    pub opacity: f32,
+}
+
 #[derive(Clone, Debug)]
 pub struct Prim {
     pub shape: Shape,
     pub transform: Affine,
     pub clip: Clip,
+    /// With that of the groups it is in.
     pub opacity: f32,
     /// Its transform changes from frame to frame: drawing it fast matters more than drawing it
     /// sharp. From `will-change: transform`.
@@ -102,8 +113,7 @@ pub enum Shape {
         blur: f32,
         color: Color,
     },
-    /// A box shadow with a part cut away: an `inset` one, or one around glass, which would
-    /// otherwise lie behind what the glass shows.
+    /// A box shadow, which is not seen under the box itself, or an `inset` one.
     CutShadow {
         /// The rectangle that is blurred.
         rect: Rect,
