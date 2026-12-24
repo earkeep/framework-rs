@@ -1008,7 +1008,15 @@ impl View for SplitView {
                 {(shown.open().get() || matches!(shown.mode(), CompactOverlay | CompactInline)).then(|| {
                     let props = shown.clone();
                     let look = look.clone();
-                    view! { <box role="group" label={props.label()} style={look()}>{props.pane()}</box> }
+                    let whole = {
+                        let props = props.clone();
+                        // The pane uncovers its content, which is not to break its lines anew all the way.
+                        move || match props.mode() {
+                            Overlay | Inline => css! { width: {props.length()}px; },
+                            CompactOverlay | CompactInline => Style::NONE,
+                        }
+                    };
+                    view! { <box role="group" label={props.label()} style={look()}><box style={[PANE_CONTENT, whole()]}>{props.pane()}</box></box> }
                 })}
                 <box style={SPLIT_CONTENT} on:pointerdown={|_| pressed()}>{props.children()}</box>
             </box>
@@ -1021,6 +1029,7 @@ const SPLIT_PANE: Style = css! {
     display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; overflow: hidden; background: $mica;
     transition: width 200ms cubic-bezier(0, 0, 0, 1);
 };
+const PANE_CONTENT: Style = css! { display: flex; flex-direction: column; flex: 1; min-height: 0; };
 /// A pane without a strip is not there while it is closed.
 const FROM_NOTHING: Style = css! { @starting { width: 0; } @leaving { width: 0; } };
 const PANE_LEFT: Style = css! { position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; border-right: 1px solid $flyout-edge; background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; } box-shadow: 0 8px 16px $shadow; };

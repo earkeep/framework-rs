@@ -290,12 +290,16 @@ fn area(props: Props<ToasterProps>, look: &'static ToastLook) -> Template {
     }
 }
 
+/// The messages are at the bottom of the window.
+const OVER: Style =
+    css! { display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; z-index: 10; };
+
 /// Over the window, or where the toaster stands.
 fn placed(props: Props<ToasterProps>, look: &'static ToastLook) -> Template {
     if props.inline() {
         area(props, look)
     } else {
-        view! { <layer style={css! { pointer-events: none; z-index: 10; }}>{area(props.clone(), look)}</layer> }
+        view! { <layer style={OVER}>{area(props.clone(), look)}</layer> }
     }
 }
 

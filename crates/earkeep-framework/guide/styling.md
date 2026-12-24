@@ -16,7 +16,7 @@ const CARD: Style = css! {
 
 An element takes several: `style={[CARD, SELECTED]}`; later ones win.
 
-How things move has [a chapter of its own](super::motion).
+How things move has [a chapter of its own](crate::guide::motion).
 
 Rust reads the text before the macro does and refuses numbers followed by `e`. Quote those: `font-size: "1.5em"`, `color: "#0ea5e9"`.
 
