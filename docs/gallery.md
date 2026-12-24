@@ -45,7 +45,7 @@ Press `c` or the Comment button, then click any element of a story and write wha
 
 Each comment is a file in `.gallery/annotations` that names the story, the view, and the file and line of the element, for whoever makes the change: a person or a coding agent ("resolve the comments in `.gallery/annotations`"). Deleting the file resolves the comment, and its pin goes. The folder is not in git; `GALLERY_COMMENTS` moves it.
 
-An agent with [`earkeep-framework-mcp`](../crates/earkeep-framework-mcp) gets each comment as an event as soon as you save it, if its client can subscribe to events. The gallery needs nothing for it.
+An agent with [`earkeep-framework-mcp`](../crates/earkeep-framework-mcp) gets each comment as an event as soon as you save it, if its client can subscribe to events. The gallery needs nothing for it. It can also record a video of a story while it uses it.
 
 ## UI kits
 

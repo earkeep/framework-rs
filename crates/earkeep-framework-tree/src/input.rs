@@ -92,6 +92,14 @@ impl Tree {
         }
     }
 
+    /// Where the pointer is, if it is over the window, and whether it holds something down.
+    pub fn pointer(&self) -> Option<(Point, bool)> {
+        self.read(|s| {
+            let p = &s.pointer;
+            Some((p.position?, p.pressed.is_some() || p.captured.is_some() || p.scrollbar.is_some()))
+        })
+    }
+
     /// The pointer is outside of the window.
     pub fn pointer_left(&self) {
         self.0.state.borrow_mut().pointer.position = None;

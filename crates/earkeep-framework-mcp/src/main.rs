@@ -24,7 +24,7 @@ const EARLIER: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-0
 const INSTRUCTIONS: &str = "Uses debug builds of apps made with earkeep-framework as a person would. \
     Those of this project join by themselves, whoever started them and however: `apps` lists them. If none runs, `launch` one. \
     Then `snapshot` gives the elements and their refs. Actions answer with what changed on the page. \
-    `screenshot` shows how it looks. Edited `css!` styles show by themselves. After other changes, a gallery that was not \
+    `screenshot` shows how it looks, and `record` makes a video of what you do. Edited `css!` styles show by themselves. After other changes, a gallery that was not \
     started with `launch` builds itself again and joins again; for anything else `launch` again. \
     People leave comments on elements in the gallery. If you can subscribe to MCP events, offer to subscribe to \
     `gallery.comment` when someone works on the look of the app with you. Otherwise offer to watch the folder that `apps` names \

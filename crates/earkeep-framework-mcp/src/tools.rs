@@ -72,6 +72,21 @@ const TOOLS: &[(&str, &str, &[Param], &[&str])] = &[
         &[],
     ),
     (
+        "record",
+        "Starts a video of the page, or of one element: then use the app with the other tools, and end with \
+        `stop_recording`. The pointer is in it, and glides to where you click. Pauses between what you do are cut. \
+        For a story in a gallery, find it, double-click it so that it can be used, and give the ref of its group. \
+        Needs ffmpeg.",
+        &[
+            ("file", "string", "Where to save it: a new `.mp4`. Otherwise in the folder for temporary files."),
+            ("ref", "string", "Only this element, with a little around it, also when it moves."),
+            ("sharp", "boolean", "Two pixels per point, for a large screen."),
+            ("pauses", "boolean", "Keep the time in which nothing moves, which otherwise is cut to a second."),
+        ],
+        &[],
+    ),
+    ("stop_recording", "Ends the video, and says where it is and how long.", &[], &[]),
+    (
         "click",
         "Clicks with the pointer. Refuses an element that is disabled or covered by another.",
         &[
@@ -170,13 +185,15 @@ pub struct Tools {
     launched: Option<(u64, Log)>,
     /// The number of the app that was used last.
     current: Option<u64>,
+    /// The number of the launched app while it is being recorded.
+    recorded: Option<u64>,
     /// How long to wait for an app that has just started, or that is putting its new build in its place.
     patience: Duration,
 }
 
 impl Tools {
     pub fn new(apps: Arc<Apps>, running: Arc<Mutex<Running>>) -> Self {
-        Self { apps, running, launched: None, current: None, patience: Duration::from_secs(5) }
+        Self { apps, running, launched: None, current: None, recorded: None, patience: Duration::from_secs(5) }
     }
 
     fn is_launched(&self, pid: u64) -> bool {
@@ -185,6 +202,12 @@ impl Tools {
 
     fn close(&mut self) -> bool {
         let Some((pid, _)) = self.launched.take() else { return false };
+        // The app is about to be killed, and its video would lack the end.
+        if self.recorded.take() == Some(pid)
+            && let Some(app) = self.apps.all().into_iter().find(|a| a.pid == pid)
+        {
+            drop(app.ask(&json!({ "do": "stop_recording" })));
+        }
         self.current.take_if(|c| *c == pid);
         // It ends with its line, also where cargo does not take it along.
         self.apps.forget(pid);
@@ -338,7 +361,16 @@ impl Tools {
         }
         let mut body = if input.is_object() { input.clone() } else { json!({}) };
         body["do"] = name.into();
+        if name == "record" {
+            // The app may have been started in another folder.
+            body["file"] = video(input["file"].as_str(), &app.name)?.to_string_lossy().into();
+        }
         let answer = self.ask(&app, &body)?;
+        match name {
+            "record" if self.is_launched(app.pid) => self.recorded = Some(app.pid),
+            "stop_recording" => _ = self.recorded.take_if(|r| *r == app.pid),
+            _ => {}
+        }
         Ok(match answer["png"].as_str() {
             Some(data) => json!({ "type": "image", "data": data, "mimeType": "image/png" }),
             None => text(answer.as_str().unwrap_or_default()),
@@ -352,6 +384,17 @@ fn text(text: impl Into<String>) -> Value {
 
 fn seconds(input: &Value, usual: f64, most: f64) -> Duration {
     Duration::from_secs_f64(input["timeout_seconds"].as_f64().unwrap_or(usual).clamp(0.0, most))
+}
+
+fn video(wanted: Option<&str>, app: &str) -> Result<PathBuf, String> {
+    let file = match wanted {
+        Some(file) => PathBuf::from(file),
+        None => {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+            std::env::temp_dir().join("earkeep-recordings").join(format!("{app}-{}.mp4", now.as_millis()))
+        }
+    };
+    std::path::absolute(&file).map_err(|e| format!("{}: {e}", file.display()))
 }
 
 fn cargo(input: &Value) -> Result<Command, String> {

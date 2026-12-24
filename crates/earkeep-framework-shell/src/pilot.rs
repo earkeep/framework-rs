@@ -23,7 +23,7 @@ fn name(id: NodeId) -> String {
         (index, version) => format!("e{index}v{version}"),
     }
 }
-fn find(tree: &Tree, name: &str) -> Result<NodeId, String> {
+pub fn find(tree: &Tree, name: &str) -> Result<NodeId, String> {
     let bare = name.trim_start_matches(['@', '[']).trim_end_matches(']');
     let parts = bare.strip_prefix('e').map(|rest| rest.split_once('v').unwrap_or((rest, "1")));
     let number = parts.and_then(|(index, version)| Some((index.parse::<u32>().ok()?, version.parse::<u32>().ok()?)));
@@ -175,7 +175,15 @@ pub fn act(tree: &Tree, body: &Value, turn: &mut dyn FnMut()) -> Result<(), Stri
         }
         "scroll" => {
             let by = Point::new(number(body, "dx").unwrap_or(0.0), number(body, "dy").unwrap_or(0.0));
-            tree.wheel(place(tree, body, turn)?, by, none);
+            let at = place(tree, body, turn)?;
+            // In a video one wants to see where it goes.
+            let steps = if body["is_filmed"] == true { 12 } else { 1 };
+            for step in 0..steps {
+                if step > 0 {
+                    turn();
+                }
+                tree.wheel(at, Point::new(by.x / steps as f32, by.y / steps as f32), none);
+            }
         }
         "fill" => {
             let (wanted, id) = (text(body, "ref")?, find(tree, text(body, "ref")?)?);

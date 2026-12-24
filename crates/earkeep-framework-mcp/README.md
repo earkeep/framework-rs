@@ -17,6 +17,7 @@ Nor does it have to be started in a special way. A debug build joins the agents 
 | `launch` | `cargo run`, and the page once the window is open. Closes the app that was launched before. Compile errors come back as text. |
 | `snapshot` | The page as a screen reader finds it, with a ref for each element. With `source`, the line of code that made it. |
 | `screenshot` | The page or one element, also when other windows cover it. |
+| `record`, `stop_recording` | A video of the page or one element while the agent uses it. |
 | `click`, `hover`, `drag`, `scroll` | With the pointer, by ref or by place. |
 | `fill`, `type`, `press` | Text and keys. |
 | `wait_for` | A text that comes or goes. |
@@ -34,6 +35,19 @@ new  - status "1 so far" [e9]
 ```
 
 An element that is disabled or lies under another is not clicked, and the answer says why.
+
+## Videos
+
+`record` starts an `.mp4` and `stop_recording` ends it; what the agent does in between is in it, and what you do in the window too. It needs [ffmpeg](https://ffmpeg.org) in the `PATH` of the app.
+
+- With `ref`, only that element is recorded, also when it moves. For a story in the gallery, that is the group with its name, after a double click on it so that it can be used.
+- The pointer is drawn, glides to where the agent clicks, and shows when it is pressed.
+- While nothing moves for more than a second, such as when the agent thinks, the rest is cut. `pauses` keeps it. A blinking caret does not count as moving; a spinner does.
+- `sharp` has two pixels per point.
+- The size stays that of the start. A window or element that grows is made smaller to fit.
+- Without `file`, videos are in `earkeep-recordings` in the folder for temporary files. A file that exists is not overwritten. After ten minutes a video ends by itself.
+
+There is no sound, and other windows and system dialogs are not in it.
 
 ## Comments as events
 

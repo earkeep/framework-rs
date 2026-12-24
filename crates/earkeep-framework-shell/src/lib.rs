@@ -2,6 +2,7 @@
 
 mod access;
 mod app;
+mod film;
 mod icon;
 mod keys;
 #[doc(hidden)]

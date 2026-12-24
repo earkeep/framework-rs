@@ -9,9 +9,9 @@ use earkeep_framework_container::{Boundary, MountIn, Store};
 use earkeep_framework_lifecycle::{clock, executor};
 use earkeep_framework_reactive as reactive;
 use earkeep_framework_render::{Gpu, WindowSurface};
-use earkeep_framework_scene::{Point, Svg};
+use earkeep_framework_scene::{Point, Rect, Scene, Svg};
 use earkeep_framework_style::{AnyToken, Cursor, Theme, token};
-use earkeep_framework_tree::{Button, Host, Modifiers, Next, Tree};
+use earkeep_framework_tree::{Button, Host, Modifiers, Next, NodeId, Tag, Tree};
 use earkeep_framework_view::{Root, Template, View, component};
 use winit::{
     application::ApplicationHandler,
@@ -22,7 +22,9 @@ use winit::{
 };
 
 use crate::{
-    access, keys, line,
+    access,
+    film::{Recorder, Shot},
+    keys, line,
     live::LiveStyles,
     pilot, restart,
     titlebar::{self, Control, Shown, Titlebar},
@@ -205,6 +207,17 @@ struct Open {
     last_drag: Option<(Duration, Point)>,
     /// The edge under the pointer.
     edge: Option<ResizeDirection>,
+    recording: Option<Recording>,
+}
+
+/// A video for an agent.
+struct Recording {
+    recorder: Recorder,
+    /// Only this element, and where it was last.
+    of: Option<NodeId>,
+    part: Rect,
+    /// An agent does something right now.
+    is_led: bool,
 }
 
 struct System {
@@ -246,6 +259,21 @@ fn work() {
             break;
         }
     }
+}
+
+/// What of the window is in a video: all of it, or an element with a little around it. Not around a story of the
+/// gallery, where the gallery marks it.
+fn part_of(tree: &Tree, element: Option<NodeId>) -> Option<Rect> {
+    let (width, height) = tree.size();
+    let window = Rect::new(0.0, 0.0, width, height);
+    let part = match element {
+        Some(id) => {
+            let around = if tree.tag(id) == Tag::Embed { 0.0 } else { 8.0 };
+            tree.bounds(id)?.grow(around).intersect(window)
+        }
+        None => window,
+    };
+    (!part.is_empty()).then_some(part)
 }
 
 /// The system's setting. Only macOS is asked.
@@ -327,6 +355,7 @@ impl Running {
             shown,
             last_drag: None,
             edge: None,
+            recording: None,
         };
         // The first picture is there when the window appears.
         open.draw(self.gpu.as_ref().expect("made with the surface"));
@@ -339,14 +368,26 @@ impl Running {
     }
 
     fn asked(&mut self, request: pilot::Request) {
-        let pilot::Request { body, reply } = request;
+        let pilot::Request { mut body, reply } = request;
         let (Some(open), Some(gpu)) = (&mut self.open, &self.gpu) else { return };
         let tree = open.tree.clone();
+        work();
+        open.draw(gpu);
+        match body["do"].as_str() {
+            Some("record") => return drop(reply.send(open.record(gpu, &body))),
+            Some("stop_recording") => {
+                return match open.recording.take() {
+                    Some(recording) => recording.recorder.end(clock::now(), reply),
+                    None => drop(reply.send(Err("nothing is being recorded".into()))),
+                };
+            }
+            _ => {}
+        }
+        body["is_filmed"] = open.recording.is_some().into();
         let mut turn = || {
             work();
             open.draw(gpu);
         };
-        turn();
         let before = pilot::outline(&tree, false, false);
         let done = match body["do"].as_str() {
             Some("snapshot") => {
@@ -371,7 +412,19 @@ impl Running {
                     None => Err("`width` and `height` go from 100 to 10000".into()),
                 }
             }
-            _ => pilot::act(&tree, &body, &mut turn),
+            _ => {
+                open.lead(true);
+                let mut turn = || {
+                    work();
+                    open.draw(gpu);
+                };
+                let done = pilot::act(&tree, &body, &mut turn);
+                if open.recording.is_some() {
+                    open.draw(gpu);
+                }
+                open.lead(false);
+                done
+            }
         };
         match done {
             Ok(()) => self.asked = Some(Asked { reply, before, deadline: clock::now() + Duration::from_secs(2) }),
@@ -393,6 +446,37 @@ impl Running {
 }
 
 impl Open {
+    fn record(&mut self, gpu: &Gpu, body: &serde_json::Value) -> pilot::Answer {
+        if let Some(recording) = &self.recording {
+            return Err(format!("{} is being recorded: `stop_recording` ends it", recording.recorder.path.display()));
+        }
+        let of = body["ref"].as_str().map(|name| pilot::find(&self.tree, name)).transpose()?;
+        if let Some(id) = of {
+            self.tree.scroll_into_view(id);
+            work();
+            self.draw(gpu);
+        }
+        let path = std::path::Path::new(body["file"].as_str().ok_or("`file` is missing")?);
+        let part = part_of(&self.tree, of).ok_or("it is outside of the window")?;
+        let scale = if body["sharp"] == true { 2.0 } else { 1.0 };
+        let recorder = Recorder::start(path, part, scale, body["pauses"] == true)?;
+        self.recording = Some(Recording { recorder, of, part, is_led: false });
+        self.draw(gpu);
+        Ok(format!("Recording to {}", path.display()).into())
+    }
+    fn lead(&mut self, is_led: bool) {
+        if let Some(recording) = &mut self.recording {
+            recording.is_led = is_led;
+        }
+    }
+    fn film(&mut self, scene: Scene) {
+        let Some(recording) = &mut self.recording else { return };
+        // What is gone or scrolled away leaves its place.
+        recording.part = part_of(&self.tree, recording.of).unwrap_or(recording.part);
+        let (part, is_led) = (recording.part, recording.is_led);
+        recording.recorder.take(Shot { at: clock::now(), scene, part, pointer: self.tree.pointer(), is_led });
+    }
+
     fn draw(&mut self, gpu: &Gpu) {
         let frame = self.tree.frame();
         self.next = frame.next;
@@ -401,8 +485,10 @@ impl Open {
         self.surface.resize(gpu, (physical(width), physical(height)));
         if !self.surface.draw(gpu, &frame.scene) {
             // Covered by other windows, or busy: look again in a while.
-            self.next = Next::At(clock::now() + Duration::from_millis(200));
+            let soon = if self.recording.is_some() && self.next == Next::Now { 16 } else { 200 };
+            self.next = Next::At(clock::now() + Duration::from_millis(soon));
         }
+        self.film(frame.scene);
         let tree = &self.tree;
         self.access.update_if_active(|| access::describe(tree));
         self.update_ime();
@@ -492,6 +578,9 @@ impl Open {
 
 impl Running {
     fn close(&mut self, events: &ActiveEventLoop) {
+        if let Some(recording) = self.open.as_mut().and_then(|o| o.recording.take()) {
+            recording.recorder.finish(clock::now());
+        }
         // Views first, then services: each may still use what is below it.
         self.open = None;
         self.store.end();
@@ -535,6 +624,15 @@ impl ApplicationHandler<Wake> for Running {
         let (Some(open), Some(gpu)) = (&mut self.open, &self.gpu) else { return };
         open.access.process_event(&open.window, &event);
         let (tree, modifiers) = (open.tree.clone(), open.modifiers);
+        if open.recording.is_some()
+            && matches!(
+                event,
+                WindowEvent::CursorMoved { .. } | WindowEvent::CursorLeft { .. } | WindowEvent::MouseInput { .. }
+            )
+        {
+            // The pointer is in the video, also where the page does not follow it.
+            open.window.request_redraw();
+        }
         match event {
             WindowEvent::CloseRequested => self.close(events),
             WindowEvent::RedrawRequested => {
