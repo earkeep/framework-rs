@@ -221,9 +221,14 @@ fn draw(tree: &resvg::usvg::Tree, (width, height): (u32, u32)) -> Option<Bitmap>
 
 /// An SVG as a square picture, with `margin` pixels around it.
 pub fn rasterize(svg: &Svg, size: u32, margin: u32) -> Option<Image> {
+    rasterize_in(svg, size, margin, Color::BLACK)
+}
+
+/// [`rasterize`], with `currentColor` being `color`.
+pub fn rasterize_in(svg: &Svg, size: u32, margin: u32, color: Color) -> Option<Image> {
     let inside = size.checked_sub(2 * margin).filter(|s| *s > 0)? as f32;
     let mut pixels = resvg::tiny_skia::Pixmap::new(size, size)?;
-    svg.with_tree(Color::BLACK, |tree| {
+    svg.with_tree(color, |tree| {
         let (width, height) = (tree.size().width(), tree.size().height());
         let by = inside / width.max(height);
         let (x, y) = ((size as f32 - width * by) / 2.0, (size as f32 - height * by) / 2.0);

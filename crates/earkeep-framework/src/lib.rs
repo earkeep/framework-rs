@@ -114,7 +114,7 @@
 //! const ROW: Style = css! { colr: "#ff0000"; };
 //! ```
 
-/// How to write an app, in six short chapters.
+/// How to write an app, in seven short chapters.
 pub mod guide {
     #[doc = include_str!("../guide/start.md")]
     pub mod start {}
@@ -126,6 +126,8 @@ pub mod guide {
     pub mod styling {}
     #[doc = include_str!("../guide/motion.md")]
     pub mod motion {}
+    #[doc = include_str!("../guide/desktop.md")]
+    pub mod desktop {}
     #[doc = include_str!("../guide/testing.md")]
     pub mod testing {}
 }
@@ -187,7 +189,7 @@ pub mod prelude {
     };
     pub use earkeep_framework_reactive::{Dict, List, Selector, Snapshot, Value};
     pub use earkeep_framework_scene::{Image, Picture, Svg};
-    pub use earkeep_framework_shell::{App, Window};
+    pub use earkeep_framework_shell::{App, Hotkey, MainMenu, MenuEntry, Tray, Window};
     pub use earkeep_framework_stories::Story;
     pub use earkeep_framework_style::{Style, Theme, Timing, token};
     pub use earkeep_framework_testing::Ui;

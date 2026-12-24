@@ -19,5 +19,6 @@ The first version.
 - UI kits: `earkeep-framework-apple`, `earkeep-framework-material`, `earkeep-framework-fluent`, `earkeep-framework-shadcn`, and `earkeep-framework-kit` to make others.
 - `earkeep-framework-native`: the components of the kits under one name, with the look of the platform, and `floating()` for a sidebar or toolbar of glass on macOS. The example apps use it.
 - Windows without a title bar: `env(titlebar-…)`, `app-region: drag`, buttons drawn on Windows and Linux.
+- `App::tray`, `hotkeys`, `main_menu` and `dock`: an icon in the tray with a menu, keys that work in other apps, the menus at the top of the screen on macOS, and whether the app is in its Dock. All follow the values they read. The icon can be another one on macOS. A window can hide when closed and start hidden.
 - `earkeep-framework-mcp`, an MCP server with which an agent uses the debug builds that run, however they were started, records videos of what it does in them, and gets comments in the gallery as events.
-- Examples: todos, a markdown editor, a disk map, and a browser of the kits: each component on a page with what it is for, its states, its variants and their code.
+- Examples: todos, a timer in the tray, a markdown editor, a disk map, and a browser of the kits: each component on a page with what it is for, its states, its variants and their code.

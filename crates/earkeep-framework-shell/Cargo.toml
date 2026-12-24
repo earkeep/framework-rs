@@ -24,15 +24,17 @@ winit.workspace = true
 accesskit.workspace = true
 accesskit_winit.workspace = true
 arboard.workspace = true
+tray-icon.workspace = true
+global-hotkey.workspace = true
 slotmap.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
-objc2-foundation = { workspace = true, features = ["NSData", "NSGeometry"] }
+objc2-foundation = { workspace = true, features = ["NSData", "NSGeometry", "NSProcessInfo", "NSString"] }
 objc2-app-kit = { workspace = true, features = [
-    "NSAccessibility", "NSApplication", "NSButton", "NSControl", "NSImage", "NSResponder", "NSView", "NSWindow",
-    "NSWorkspace",
+    "NSAccessibility", "NSApplication", "NSButton", "NSControl", "NSImage", "NSResponder", "NSRunningApplication",
+    "NSView", "NSWindow", "NSWorkspace",
 ] }
 
 [lints]

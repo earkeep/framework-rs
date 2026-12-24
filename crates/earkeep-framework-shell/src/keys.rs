@@ -1,5 +1,6 @@
 use earkeep_framework_style::Cursor;
 use earkeep_framework_tree::{KeyPress, Modifiers};
+use global_hotkey::hotkey::{Code, HotKey, Modifiers as HotkeyModifiers};
 use winit::{
     event::KeyEvent,
     keyboard::{Key, NamedKey},
@@ -29,6 +30,19 @@ fn plain(event: &KeyEvent, modifiers: Modifiers) -> Option<Key> {
 #[cfg(not(target_os = "macos"))]
 fn plain(_: &KeyEvent, _: Modifiers) -> Option<Key> {
     None
+}
+
+/// For what the system listens to itself: where the key is, and what is held with it.
+pub fn code(press: &KeyPress) -> Result<(HotkeyModifiers, Code), String> {
+    let name = if &*press.key == " " { "Space" } else { &press.key };
+    let key: HotKey = name.parse().map_err(|_| format!("there is no key `{name}`"))?;
+    let Modifiers { shift, ctrl, alt, meta } = press.modifiers;
+    let mut held = HotkeyModifiers::empty();
+    held.set(HotkeyModifiers::SHIFT, shift);
+    held.set(HotkeyModifiers::CONTROL, ctrl);
+    held.set(HotkeyModifiers::ALT, alt);
+    held.set(HotkeyModifiers::META, meta);
+    Ok((held, key.key))
 }
 
 pub fn cursor(cursor: Cursor) -> CursorIcon {

@@ -57,6 +57,7 @@ cargo run -p kits --bin kits-gallery  # every component; switch kits with k
 cargo run -p todos                 # a small app: start reading at examples/todos/src/app.rs
 cargo run -p todos --bin todos-gallery   # its stories
 cargo run -p markdown              # a markdown editor with suggestions
+cargo run -p tray                  # a timer in the tray, with a hotkey and the menus of macOS
 cargo run --release -p disks       # what fills this computer's disk
 ```
 
@@ -65,7 +66,7 @@ The todos are saved to `~/.earkeep-todos.json`; set `TODOS_FILE` for another fil
 ## Learn it
 
 The guide is part of the crate's documentation (`cargo doc --open -p earkeep-framework`, module `guide`), and its examples are compiled as tests:
-[getting started](crates/earkeep-framework/guide/start.md), [views](crates/earkeep-framework/guide/views.md), [ViewModels and services](crates/earkeep-framework/guide/services.md), [styling and tokens](crates/earkeep-framework/guide/styling.md), [stories and tests](crates/earkeep-framework/guide/testing.md). There is a page on [the gallery](docs/gallery.md), and the reasons behind the design are in `design/index.html`.
+[getting started](crates/earkeep-framework/guide/start.md), [views](crates/earkeep-framework/guide/views.md), [ViewModels and services](crates/earkeep-framework/guide/services.md), [styling and tokens](crates/earkeep-framework/guide/styling.md), [the tray, shortcuts and menus of the system](crates/earkeep-framework/guide/desktop.md), [stories and tests](crates/earkeep-framework/guide/testing.md). There is a page on [the gallery](docs/gallery.md), and the reasons behind the design are in `design/index.html`.
 
 ## For agents
 
@@ -141,7 +142,7 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` 
 | `earkeep-framework-render` | A scene to a window or a PNG, with wgpu |
 | `earkeep-framework-stories` | Stories and stubs |
 | `earkeep-framework-testing` | Mounts views with no window, finds, clicks, types, snapshots, checks stories |
-| `earkeep-framework-shell` | The window, keyboard, clipboard, screen readers, live styles |
+| `earkeep-framework-shell` | The window, tray, hotkeys, menus of macOS, keyboard, clipboard, screen readers, live styles |
 | `earkeep-framework` | All of it under one name, with a prelude |
 | `earkeep-framework-gallery` | Shows every story of an app |
 | `earkeep-framework-kit` | What UI kits share: props, keyboard, structure |
@@ -158,7 +159,7 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` 
 
 - iOS and Android. Windows and Linux are supported by the libraries underneath, but nobody has tried them.
 - On Windows, the layouts that appear over the maximise button, in windows without a title bar.
-- More than one window, native menus, selecting text outside inputs, lists that make only the rows in sight, rows that glide to their new place when a list is sorted.
+- More than one window, native context menus, selecting text outside inputs, lists that make only the rows in sight, rows that glide to their new place when a list is sorted.
 - `calc()`, `rem`, dashed borders, filters other than `blur()`, `saturate()` and `brightness()` behind an element. Opacity is applied to each element and not to the group.
 - Live editing of markup and code in an app; there only `css!` blocks without `{…}` holes are live. The gallery builds itself again and reopens, except on Windows.
 - The `cargo earkeep` command and the CSS conformance suite from the design.

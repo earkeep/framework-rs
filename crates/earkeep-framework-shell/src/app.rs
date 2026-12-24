@@ -23,11 +23,16 @@ use winit::{
 
 use crate::{
     access,
+    desktop::{self, Ask, Desktop, Wanted},
     film::{Recorder, Shot},
+    hotkeys::Hotkey,
     keys, line,
     live::LiveStyles,
+    main_menu::MainMenu,
+    menus::Act,
     pilot, restart,
     titlebar::{self, Control, Shown, Titlebar},
+    tray::Tray,
 };
 
 /// The first window of an app.
@@ -38,10 +43,20 @@ pub struct Window {
     min_size: Option<(f32, f32)>,
     titlebar: Titlebar,
     icon: Option<Svg>,
+    hides_when_closed: bool,
+    starts_hidden: bool,
 }
 impl Window {
     pub fn titled(title: &str) -> Self {
-        Self { title: title.into(), size: (800.0, 600.0), min_size: None, titlebar: Titlebar::System, icon: None }
+        Self {
+            title: title.into(),
+            size: (800.0, 600.0),
+            min_size: None,
+            titlebar: Titlebar::System,
+            icon: None,
+            hides_when_closed: false,
+            starts_hidden: false,
+        }
     }
     pub fn size(mut self, width: f32, height: f32) -> Self {
         self.size = (width, height);
@@ -54,6 +69,17 @@ impl Window {
     /// For the Dock and the taskbar, while the app is not in a bundle that brings its own.
     pub fn icon(mut self, icon: Svg) -> Self {
         self.icon = Some(icon);
+        self
+    }
+    /// Closing the window only hides it, and the app goes on until [`quit`](crate::quit). Something has to bring the
+    /// window back: a [`Tray`], a [`Hotkey`], or on macOS the Dock.
+    pub fn hides_when_closed(mut self) -> Self {
+        self.hides_when_closed = true;
+        self
+    }
+    /// The window is not there until [`show_window`](crate::show_window).
+    pub fn starts_hidden(mut self) -> Self {
+        self.starts_hidden = true;
         self
     }
     /// Gives the page the whole window, up to its top edge. The buttons to close it and so on lie
@@ -82,12 +108,13 @@ pub struct App<B> {
     window: Window,
     themes: Themes,
     tokens: fn(&str) -> Option<AnyToken>,
+    desktop: Wanted,
 }
 
 impl<B: Boundary> App<B> {
     pub fn new(boundary: B) -> Self {
         let themes = Rc::new(|dark| if dark { Theme::dark() } else { Theme::light() });
-        Self { boundary, window: Window::titled("App"), themes, tokens: token::find }
+        Self { boundary, window: Window::titled("App"), themes, tokens: token::find, desktop: Wanted::default() }
     }
     pub fn window(mut self, window: Window) -> Self {
         self.window = window;
@@ -105,6 +132,30 @@ impl<B: Boundary> App<B> {
         self
     }
 
+    /// An icon beside the clock, or `None` for none now. As the other three below, it is asked again when a
+    /// [`Value`](earkeep_framework_reactive::Value) that it read has changed.
+    pub fn tray<T: Into<Option<Tray>>>(mut self, tray: impl Fn() -> T + 'static) -> Self {
+        self.desktop.tray = Some(Box::new(move || tray().into()));
+        self
+    }
+    /// Keys that work while another app is in front. On Linux only with X11.
+    pub fn hotkeys<T: IntoIterator<Item = Hotkey>>(mut self, hotkeys: impl Fn() -> T + 'static) -> Self {
+        self.desktop.hotkeys = Some(Box::new(move || hotkeys().into_iter().collect()));
+        self
+    }
+    /// The menus at the top of the screen on macOS. Elsewhere there is no such place, and a menu bar is part of the
+    /// page.
+    pub fn main_menu(mut self, menus: impl Fn() -> MainMenu + 'static) -> Self {
+        self.desktop.main_menu = Some(Box::new(menus));
+        self
+    }
+    /// Whether the app is in the Dock and in the switcher of macOS. One that is not has no menus at the top of the screen
+    /// either. Elsewhere this does nothing.
+    pub fn dock(mut self, is_in_dock: impl Fn() -> bool + 'static) -> Self {
+        self.desktop.dock = Some(Box::new(is_in_dock));
+        self
+    }
+
     /// Opens the window with the view `V`, and returns when it is closed.
     pub fn run<V: View<Props = ()> + MountIn<B>>(self) {
         self.run_template(|| component::<V>(()));
@@ -119,6 +170,21 @@ impl<B: Boundary> App<B> {
             // An app that an agent starts stays behind what the user is doing.
             winit::platform::macos::EventLoopBuilderExtMacOS::with_activate_ignoring_other_apps(&mut events, false);
         }
+        #[cfg(target_os = "macos")]
+        if self.window.starts_hidden {
+            winit::platform::macos::EventLoopBuilderExtMacOS::with_activate_ignoring_other_apps(&mut events, false);
+        }
+        #[cfg(target_os = "macos")]
+        if self.desktop.main_menu.is_some() {
+            winit::platform::macos::EventLoopBuilderExtMacOS::with_default_menu(&mut events, false);
+        }
+        let desktop = Desktop::new(self.desktop);
+        #[cfg(target_os = "macos")]
+        if let Some(is_in_dock) = desktop.first_dock() {
+            use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+            let policy = if is_in_dock { ActivationPolicy::Regular } else { ActivationPolicy::Accessory };
+            events.with_activation_policy(policy);
+        }
         let events = events.build().expect("this system can show windows");
         let proxy = events.create_proxy();
         {
@@ -130,7 +196,9 @@ impl<B: Boundary> App<B> {
                 }
             });
         }
+        listen(&proxy);
         let mut running = Running {
+            desktop,
             store: self.boundary.into_store(),
             window: self.window,
             themes: self.themes,
@@ -157,6 +225,11 @@ pub enum Wake {
     Access(accesskit_winit::Event),
     /// The app's own close button.
     Close,
+    Quit,
+    /// An entry of a menu that the system draws.
+    Menu(String),
+    Tray,
+    Hotkey(u32),
     Pilot(pilot::Request),
 }
 impl From<accesskit_winit::Event> for Wake {
@@ -165,7 +238,35 @@ impl From<accesskit_winit::Event> for Wake {
     }
 }
 
+/// The system calls these from wherever it likes, so they only wake the loop.
+fn listen(proxy: &EventLoopProxy<Wake>) {
+    use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
+    use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent, menu::MenuEvent};
+
+    let sender = || {
+        let proxy = std::sync::Mutex::new(proxy.clone());
+        move |wake| {
+            if let Ok(proxy) = proxy.lock() {
+                drop(proxy.send_event(wake));
+            }
+        }
+    };
+    let (menu, tray, hotkey) = (sender(), sender(), sender());
+    MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| menu(Wake::Menu(event.id.0)))));
+    TrayIconEvent::set_event_handler(Some(move |event| {
+        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+            tray(Wake::Tray);
+        }
+    }));
+    GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+        if event.state == HotKeyState::Pressed {
+            hotkey(Wake::Hotkey(event.id));
+        }
+    }));
+}
+
 struct Running {
+    desktop: Desktop,
     store: Rc<Store>,
     window: Window,
     themes: Themes,
@@ -207,6 +308,7 @@ struct Open {
     last_drag: Option<(Duration, Point)>,
     /// The edge under the pointer.
     edge: Option<ResizeDirection>,
+    is_hidden: bool,
     recording: Option<Recording>,
 }
 
@@ -365,15 +467,24 @@ impl Running {
             shown,
             last_drag: None,
             edge: None,
+            is_hidden: self.window.starts_hidden,
             recording: None,
         };
         // The first picture is there when the window appears.
         open.draw(self.gpu.as_ref().expect("made with the surface"));
-        open.window.set_visible(true);
+        #[cfg(target_os = "macos")]
+        if open.is_hidden {
+            // The app is hidden and not the window, so that a click in the Dock shows it.
+            desktop::hide_app();
+            open.is_hidden = false;
+        }
+        if !open.is_hidden {
+            open.window.set_visible(true);
+        }
         // Both only fail when the event loop has ended.
         let (ask, end) = (self.proxy.clone(), self.proxy.clone());
         let ask = move |request| ask.send_event(Wake::Pilot(request)).is_ok();
-        line::start(ask, move || drop(end.send_event(Wake::Close)));
+        line::start(ask, move || drop(end.send_event(Wake::Quit)));
         Ok(open)
     }
 
@@ -456,6 +567,36 @@ impl Running {
 }
 
 impl Open {
+    fn is_hidden(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if desktop::is_app_hidden() {
+            return true;
+        }
+        self.is_hidden
+    }
+    fn show(&mut self, gpu: &Gpu) {
+        self.is_hidden = false;
+        // What changed meanwhile is there when the window appears.
+        self.draw(gpu);
+        #[cfg(target_os = "macos")]
+        desktop::show_app();
+        if self.window.is_minimized() == Some(true) {
+            self.window.set_minimized(false);
+        }
+        self.window.set_visible(true);
+        self.window.focus_window();
+        self.window.request_redraw();
+    }
+    fn hide(&mut self) {
+        #[cfg(target_os = "macos")]
+        desktop::hide_app();
+        #[cfg(not(target_os = "macos"))]
+        {
+            self.is_hidden = true;
+            self.window.set_visible(false);
+        }
+    }
+
     fn record(&mut self, gpu: &Gpu, body: &serde_json::Value) -> pilot::Answer {
         if let Some(recording) = &self.recording {
             return Err(format!("{} is being recorded: `stop_recording` ends it", recording.recorder.path.display()));
@@ -587,12 +728,48 @@ impl Open {
 }
 
 impl Running {
+    /// What the button to close the window does.
+    fn leave(&mut self, events: &ActiveEventLoop) {
+        match &mut self.open {
+            Some(open) if self.window.hides_when_closed => open.hide(),
+            _ => self.close(events),
+        }
+    }
+    /// Returns whether the app goes on.
+    fn obey(&mut self, events: &ActiveEventLoop) -> bool {
+        for ask in desktop::asked() {
+            let (Some(open), Some(gpu)) = (&mut self.open, &self.gpu) else { return false };
+            match ask {
+                Ask::Show => open.show(gpu),
+                Ask::Hide => open.hide(),
+                Ask::Toggle if open.window.has_focus() && !open.is_hidden() => open.hide(),
+                Ask::Toggle => open.show(gpu),
+                Ask::Quit => {
+                    self.close(events);
+                    return false;
+                }
+            }
+        }
+        true
+    }
+    /// Lets the tray and the rest follow the values they read, and what they call change values again.
+    fn follow(&mut self) {
+        let is_dark = self.open.as_ref().is_some_and(|o| o.window.theme() == Some(winit::window::Theme::Dark));
+        for _ in 0..10 {
+            if !self.desktop.follow(is_dark) {
+                break;
+            }
+            work();
+        }
+    }
+
     fn close(&mut self, events: &ActiveEventLoop) {
         if let Some(recording) = self.open.as_mut().and_then(|o| o.recording.take()) {
             recording.recorder.finish(clock::now());
         }
         // Views first, then services: each may still use what is below it.
         self.open = None;
+        self.desktop = Desktop::new(Wanted::default());
         self.store.end();
         events.exit();
     }
@@ -612,12 +789,24 @@ impl ApplicationHandler<Wake> for Running {
     }
 
     fn user_event(&mut self, events: &ActiveEventLoop, wake: Wake) {
-        if matches!(wake, Wake::Close) {
-            return self.close(events);
-        }
-        if let Wake::Pilot(request) = wake {
-            return self.asked(request);
-        }
+        let wake = match wake {
+            Wake::Close => return self.leave(events),
+            Wake::Quit => return self.close(events),
+            Wake::Pilot(request) => return self.asked(request),
+            Wake::Tray => return self.desktop.clicked().into_iter().for_each(|act| act()),
+            Wake::Hotkey(id) => return self.desktop.pressed(id).into_iter().for_each(|act| act()),
+            Wake::Menu(id) => {
+                return match (self.desktop.chosen(&id), &self.open) {
+                    (Some(Act::Run(act)), _) => act(),
+                    (Some(Act::Press(keys)), Some(open)) => {
+                        open.tree.key_pressed(keys.clone());
+                        open.tree.key_released(keys);
+                    }
+                    _ => {}
+                };
+            }
+            other => other,
+        };
         if let (Wake::Access(event), Some(open)) = (wake, &mut self.open) {
             match event.window_event {
                 accesskit_winit::WindowEvent::InitialTreeRequested => {
@@ -644,7 +833,7 @@ impl ApplicationHandler<Wake> for Running {
             open.window.request_redraw();
         }
         match event {
-            WindowEvent::CloseRequested => self.close(events),
+            WindowEvent::CloseRequested => self.leave(events),
             WindowEvent::RedrawRequested => {
                 clock::run_frame();
                 work();
@@ -655,6 +844,8 @@ impl ApplicationHandler<Wake> for Running {
                 open.dark.set(theme == winit::window::Theme::Dark);
                 open.arrange();
             }
+            // Shown again, also by the system: what waited for that goes on.
+            WindowEvent::Occluded(false) => open.window.request_redraw(),
             WindowEvent::Focused(_) => {
                 // Who changes the setting comes back to the window.
                 open.tree.set_reduced_transparency(reduced_transparency());
@@ -721,6 +912,10 @@ impl ApplicationHandler<Wake> for Running {
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         work();
+        self.follow();
+        if !self.obey(events) {
+            return;
+        }
         self.answer();
         if let (Some(program), Some(open)) = (restart::asked(), &self.open) {
             self.next = Some((program, restart::Place::of(&open.window)));
@@ -735,6 +930,8 @@ impl ApplicationHandler<Wake> for Running {
             open.next = Next::Now;
         }
         let due = match open.next {
+            // Nobody sees it, and there is nothing to draw on.
+            _ if open.is_hidden() => None,
             Next::Now => {
                 open.next = Next::Idle;
                 open.window.request_redraw();
