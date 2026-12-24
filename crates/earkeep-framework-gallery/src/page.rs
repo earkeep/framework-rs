@@ -75,21 +75,37 @@ impl Gallery {
         stage.seen(Sight { width: view.w, height: view.h, top });
     }
 
+    /// Leaves what is innermost, if there is something to leave.
+    fn escape(&self, vm: &dyn GalleryViewModel, stage: &dyn StageViewModel) -> bool {
+        if vm.escape() {
+            return true;
+        }
+        if stage.entered().is_some() {
+            stage.leave();
+        } else if self.help.get() {
+            self.help.set(false);
+        } else if stage.selected().is_some() {
+            stage.select(None);
+        } else {
+            return false;
+        }
+        true
+    }
+
     /// Returns whether the key did something.
     fn key(&self, e: &Event, vm: &dyn GalleryViewModel, stage: &dyn StageViewModel) -> bool {
         let m = e.modifiers;
-        if &*e.key.key == "Escape" {
-            if vm.escape() {
-                return true;
+        match &*e.key.key {
+            "Escape" => return self.escape(vm, stage),
+            "BrowserBack" => {
+                let is_inside = vm.canvas().is_some();
+                let has_left = self.escape(vm, stage);
+                if !has_left {
+                    vm.go(None);
+                }
+                return has_left || is_inside;
             }
-            if stage.entered().is_some() {
-                stage.leave();
-            } else if self.help.get() {
-                self.help.set(false);
-            } else {
-                stage.select(None);
-            }
-            return true;
+            _ => {}
         }
         if stage.entered().is_some() || m.ctrl || m.alt || m.meta || e.is_typing() {
             return false;
@@ -145,8 +161,8 @@ impl Gallery {
         let by = e.position - pan.from;
         stage.move_to(pan.camera.x + by.x, pan.camera.y + by.y);
     }
-    fn release(&self, stage: &dyn StageViewModel) {
-        if let Some(pan) = self.pan.take().filter(|p| !p.moved && p.button == Button::Left) {
+    fn release(&self, e: &Event, stage: &dyn StageViewModel) {
+        if let Some(pan) = self.pan.take().filter(|p| !e.is_cancelled && !p.moved && p.button == Button::Left) {
             stage.select(pan.on);
         }
     }
@@ -176,7 +192,7 @@ impl Gallery {
                 on:resize={|_| this.look_at(&*stage)}
                 on:pointerdown={|e| this.press(e, &*stage)}
                 on:pointermove={|e| this.drag(e, &*stage)}
-                on:pointerup={|_| this.release(&*stage)}
+                on:pointerup={|e| this.release(e, &*stage)}
                 on:wheel={|e| this.wheel(e, &*stage)}
                 on:dblclick={|e| if let Some(story) = stage.story_at(e.position).filter(|_| !vm.commenting()) { stage.enter(story) }}
             >
@@ -214,16 +230,16 @@ impl Gallery {
         view! {
             <box style={BAR_AT}><box style={BAR} ref={this.bar} role="group" label="Gallery" on:resize={|_| this.look_at(&*stage)}>
                 <button style={LOGO} label="All canvases" on:click={|_| vm.go(None)}><icon src={icons::mark()} style={MARK} /></button>
-                <Select
+                <box style={KEPT}><Select
                     label="Canvas" choices={canvases.clone()} value={vm.title()} width={if vm.kits().is_empty() { 240.0_f32 } else { 180.0_f32 }}
                     on:pick={|title: String| vm.go(Some(title.clone()).filter(|t| !t.is_empty()))}
-                />
+                /></box>
                 {vm.canvas().map(|_| view! {
-                    <Select
+                    <box style={KEPT}><Select
                         label="Story" choices={stage.choices()} width={if vm.kits().is_empty() { 320.0_f32 } else { 220.0_f32 }}
                         value={stage.selected().map(|s| s.0.name.to_owned()).unwrap_or_default()}
                         on:pick={|name: String| stage.pick(&name)}
-                    />
+                    /></box>
                 })}
                 {(!vm.kits().is_empty()).then(|| view! {
                     <box style={PILLS} role="group" label="UI kit">
@@ -519,14 +535,20 @@ const SET_NAME: Style = css! {
 const BAR_AT: Style = css! {
     position: absolute; top: 8px; left: max(16px, env(titlebar-inset-left)); right: 144px; z-index: 10; display: flex;
     padding-right: env(titlebar-inset-right); pointer-events: none;
+    // On a phone it is one line, all across, and the tools are below.
+    @media (max-width: 560px) { right: 16px; }
 };
 const BAR: Style = css! {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px; background: $paper; border: 1px solid $border; border-radius: 12px;
     app-region: drag;
+    @media (max-width: 560px) { flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
 };
-const LOGO: Style = css! { padding: 0 4px; border-radius: 8px; };
+/// Wide enough to be read, also in a line that scrolls.
+const KEPT: Style = css! { flex-shrink: 0; };
+const LOGO: Style = css! { flex-shrink: 0; padding: 0 4px; border-radius: 8px; };
 const MARK: Style = css! { width: 32px; height: 32px; };
 const PILLS: Style = css! {
+    flex-shrink: 0;
     display: flex; height: 32px; gap: 2px; padding: 2px; border: 1px solid $border-input; border-radius: 8px;
     background: $card-alt;
 };
@@ -543,6 +565,7 @@ const TOOLS: Style = css! {
     position: absolute; top: 8px; right: max(16px, env(titlebar-inset-right)); z-index: 10; display: flex; flex-direction: column;
     align-items: flex-end;
     gap: 8px;
+    @media (max-width: 560px) { top: 58px; }
 };
 const TOOLS_ROW: Style = css! { display: flex; align-items: center; gap: 8px; };
 const MODES: Style = css! {
@@ -603,6 +626,7 @@ const SEARCH: Style = css! {
 const INDEX: Style = css! {
     position: absolute; inset: 0; display: flex; flex-direction: column; gap: 40px; padding: 80px 40px 40px;
     overflow-y: auto; app-region: drag;
+    @media (max-width: 560px) { padding: 72px 16px 24px; }
 };
 const INDEX_GROUP: Style = css! {
     margin-bottom: 16px; font-size: 12px; font-weight: 700; letter-spacing: 0.7px; color: $text-3;

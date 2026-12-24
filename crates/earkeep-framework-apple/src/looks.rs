@@ -338,7 +338,8 @@ pub static CARD: Style = css! {
 
 pub static ROWS: Style = css! {
     display: flex; flex-direction: column; border-radius: $radius-card; background: $card; box-shadow: 0 0 0 0.5px $border;
-    overflow: hidden;
+    // It is cut off at its corners, not at the end of what scrolls it.
+    overflow: hidden; flex-shrink: 0;
 };
 pub static ROW: RowLook = RowLook {
     row: css! {

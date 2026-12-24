@@ -41,6 +41,28 @@ fn adds_checks_filters_and_clears() {
 }
 
 #[test]
+fn a_long_list_scrolls_in_every_kit() {
+    use earkeep_framework::{scene::Point, tree::Modifiers};
+    use earkeep_framework_native::{Kit, set_kit};
+    for kit in Kit::ALL {
+        set_kit(kit);
+        let (ui, _) = open();
+        ui.set_theme(kit.theme(false));
+        ui.resize(400.0, 700.0);
+        for i in 0..20 {
+            ui.by_role(Role::TextBox, "New todo").fill(&format!("Todo {i}"));
+            ui.press("Enter");
+        }
+        let place = |name: &str| ui.by_text(name).semantics().bounds;
+        let (first, last) = (place("Buy milk"), place("Todo 19"));
+        assert!(ui.tree().scrolls_by_touch(first.center()), "{kit:?}");
+        ui.tree().wheel(first.center(), Point::new(0.0, 5000.0), Modifiers::NONE);
+        ui.settle();
+        assert!(place("Todo 19").y < last.y && place("Todo 19").y < 700.0, "{kit:?}: {:?}", place("Todo 19"));
+    }
+}
+
+#[test]
 fn edits_in_a_dialog() {
     let (ui, storage) = open();
     ui.by_text("Buy milk").double_click();

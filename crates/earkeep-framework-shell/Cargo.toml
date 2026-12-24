@@ -23,11 +23,17 @@ earkeep-framework-render.workspace = true
 winit.workspace = true
 accesskit.workspace = true
 accesskit_winit.workspace = true
-arboard.workspace = true
-tray-icon.workspace = true
 global-hotkey.workspace = true
 slotmap.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+arboard.workspace = true
+tray-icon.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { workspace = true, features = ["android-native-activity"] }
+jni.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true

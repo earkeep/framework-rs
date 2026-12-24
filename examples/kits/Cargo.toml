@@ -17,5 +17,15 @@ earkeep-framework-material.workspace = true
 earkeep-framework-fluent.workspace = true
 earkeep-framework-shadcn.workspace = true
 
+# On Android a program is a library: `scripts/android.sh run -p kits`.
+[[example]]
+name = "kits-android"
+path = "android/kits.rs"
+crate-type = ["cdylib"]
+[[example]]
+name = "kits-gallery-android"
+path = "android/kits-gallery.rs"
+crate-type = ["cdylib"]
+
 [lints]
 workspace = true

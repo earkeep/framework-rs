@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use earkeep_framework_reactive::Value;
 use earkeep_framework_tree::KeyPress;
+#[cfg(not(target_os = "android"))]
 use tray_icon::menu::{
     CheckMenuItem, IsMenuItem, Menu, MenuId, MenuItem, PredefinedMenuItem as Predefined, Submenu,
     accelerator::Accelerator,
@@ -140,12 +141,14 @@ pub fn lines(entries: Vec<MenuEntry>) -> Vec<(Line, Act)> {
     all
 }
 
+#[cfg(not(target_os = "android"))]
 enum Item {
     Plain(MenuItem),
     Check(CheckMenuItem),
     Sub(Submenu),
     Fixed(Predefined),
 }
+#[cfg(not(target_os = "android"))]
 impl Item {
     fn new(line: &Line, id: String) -> Self {
         let (id, label) = (MenuId::new(id), escaped(&line.label));
@@ -204,11 +207,13 @@ impl Item {
 }
 
 /// A single `&` marks the letter to press on Windows.
+#[cfg(not(target_os = "android"))]
 fn escaped(label: &str) -> String {
     label.replace('&', "&&")
 }
 
 /// A menu of the system that follows its entries. While it is open, lines change in place.
+#[cfg(not(target_os = "android"))]
 pub struct Native {
     /// Tells its entries from those of other menus.
     name: &'static str,
@@ -219,6 +224,7 @@ pub struct Native {
     lines: Vec<Line>,
     acts: Vec<Act>,
 }
+#[cfg(not(target_os = "android"))]
 impl Native {
     pub fn new(name: &'static str) -> Self {
         Self { name, generation: 0, menu: Menu::new(), items: Vec::new(), lines: Vec::new(), acts: Vec::new() }

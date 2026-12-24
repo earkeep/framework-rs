@@ -6,7 +6,7 @@ struct Outside {
     settings: Rc<Settings>,
 }
 
-fn main() {
+pub fn main() {
     let settings = Rc::new(Settings::default());
     // The window's own switch says whether it is dark, not the system.
     let theme = {

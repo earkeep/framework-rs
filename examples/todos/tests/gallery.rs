@@ -4,7 +4,7 @@ use earkeep_framework::{
     prelude::*,
     scene::{Point, Rect},
     testing::mount,
-    tree::{Button, Modifiers},
+    tree::{Button, KeyPress, Modifiers},
 };
 use earkeep_framework_gallery::{
     Gallery, Themes,
@@ -329,6 +329,46 @@ fn it_opens_where_it_was_left() {
     assert_eq!((picks.canvas.as_deref(), picks.cameras["Screens/Todos"].scale), (Some("Screens/Todos"), 1.0));
     assert_eq!(picks.cameras["Components/All"].x, 100.0);
     ui.close();
+}
+
+/// As on a phone.
+#[test]
+fn a_narrow_window_has_room_for_the_page_and_back_goes_back() {
+    let ui = index();
+    ui.resize(412.0, 840.0);
+    settle(&ui);
+    let at = |role: Role, name: &str| ui.by_role(role, name).semantics().bounds;
+    let (bar, help) = (at(Role::Group, "Gallery"), at(Role::Button, "Shortcuts (?)"));
+    assert!(bar.h < 50.0 && bar.right() <= 412.0, "one line: {bar:?}");
+    assert!(help.y >= bar.bottom() && help.right() <= 412.0, "{help:?}");
+    assert!(ui.tree().scrolls_by_touch(Point::new(200.0, bar.center().y)), "the rest of the line can be reached");
+    let canvas = at(Role::Button, "Canvas: All canvases");
+    assert!(canvas.w > 150.0, "it can be read: {canvas:?}");
+    let card = ui.all_by_role(Role::Button).iter().find(|b| b.name() == "Todos").unwrap().semantics().bounds;
+    assert!(card.y >= help.bottom(), "nothing lies over the first card: {card:?} {help:?}");
+    shot(&ui, "narrow-index.png");
+
+    let back = || ui.tree().go_back();
+    ui.by_role(Role::Button, "All").click();
+    settle(&ui);
+    // The first of two fingers is put down on a story, and then it is a pinch.
+    let on = frame(&ui, "With items").center();
+    ui.tree().pointer_pressed(on, Button::Left, Modifiers::NONE);
+    ui.tree().pointer_cancelled();
+    ui.settle();
+    assert!(ui.has_role(Role::Button, "Story: Whole canvas"), "a pinch chooses no story");
+    shot(&ui, "narrow-canvas.png");
+    assert!(ui.has_role(Role::Group, "With items"));
+    ui.by_role(Role::Button, "Shortcuts (?)").click();
+    assert!(back(), "it closes the help");
+    ui.settle();
+    assert!(ui.has_role(Role::Group, "With items"));
+    assert!(back(), "it leaves the canvas");
+    settle(&ui);
+    assert!(!ui.has_role(Role::Group, "With items"));
+    assert!(!back(), "there is nothing before the index");
+    let escape = KeyPress { key: "Escape".into(), ..KeyPress::default() };
+    assert!(!ui.tree().key_pressed(escape));
 }
 
 /// The canvas goes up to the top edge of the window, and the window is moved by it there.

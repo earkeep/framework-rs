@@ -28,6 +28,22 @@ pub struct Scene {
     pub background: Color,
 }
 
+impl Scene {
+    /// The same picture with room around it, in a window of this size: for a page that does not reach the edges, because
+    /// the system has something there.
+    pub fn set_in(mut self, left: f32, top: f32, size: (f32, f32)) -> Self {
+        let by = Affine::translate(left, top);
+        if (left, top) != (0.0, 0.0) {
+            for prim in &mut self.prims {
+                prim.transform = by.then_inner(&prim.transform);
+                prim.clip = prim.clip.through(&by);
+            }
+        }
+        self.size = size;
+        self
+    }
+}
+
 /// Primitives that are drawn as if on a sheet of their own, which then gets the opacity: none of
 /// them shows through another. From `opacity` on what holds them.
 #[derive(Clone, Debug, PartialEq)]

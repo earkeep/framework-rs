@@ -215,6 +215,50 @@ impl Tree {
         self.refresh_hover();
     }
 
+    /// The system took the pointer away: what was pressed is let go, and nothing is clicked.
+    pub fn pointer_cancelled(&self) {
+        let (held, p) = self.edit(|s| {
+            for id in s.nodes.keys().collect::<Vec<_>>() {
+                s.set_state(id, State::Active, false);
+            }
+            s.pointer.scrollbar = None;
+            let (captured, pressed) = (s.pointer.captured.take(), s.pointer.pressed.take());
+            (captured.or(pressed), s.pointer.position.unwrap_or_default())
+        });
+        let Some(held) = held.filter(|id| self.exists(*id)) else { return };
+        if let Some((inner, _)) = self.embedded(held, p) {
+            inner.pointer_cancelled();
+        }
+        let up = self.pointer_event(EventKind::PointerUp, held, p, Button::Left, Modifiers::NONE);
+        dispatch(self, &Event { is_cancelled: true, ..up });
+        self.pointer_left();
+    }
+
+    /// Whether a finger that moves from here scrolls something. It does not on what follows the pointer itself, such as
+    /// a slider or a map.
+    pub fn scrolls_by_touch(&self, p: Point) -> bool {
+        use earkeep_framework_style::Overflow::{Auto, Scroll};
+        let Some(hit) = self.hit_test(p) else { return false };
+        if self.embedded(hit, p).is_some_and(|(inner, p)| inner.scrolls_by_touch(p)) {
+            return true;
+        }
+        self.read(|s| {
+            for node in s.path(hit).into_iter().map(|id| &s.nodes[id]) {
+                let hears = |kind| node.handlers.iter().any(|h| !h.on.window && h.on.kind == kind);
+                if hears(EventKind::PointerDown) && hears(EventKind::PointerMove) {
+                    return false;
+                }
+                let limit = node.scroll_limit();
+                let across = limit.x > 0.0 && matches!(node.sheet.overflow_x, Auto | Scroll);
+                let down = matches!(node.sheet.overflow_y, Auto | Scroll) || node.tag == Tag::TextArea;
+                if across || (limit.y > 0.0 && down) {
+                    return true;
+                }
+            }
+            false
+        })
+    }
+
     pub fn wheel(&self, p: Point, delta: Point, modifiers: Modifiers) {
         self.0.state.borrow_mut().pointer.position = Some(p);
         let Some(target) = self.hit_test(p) else { return };
@@ -416,6 +460,16 @@ impl Tree {
             }
         }
         true
+    }
+
+    /// The Back of a phone, and whether there was something to go back from. What lies over the page closes first; then
+    /// the page is asked, with the key `BrowserBack`; then it is as Escape.
+    pub fn go_back(&self) -> bool {
+        let press = |key: &str| self.key_pressed(KeyPress { key: key.into(), ..KeyPress::default() });
+        let went = (self.top_layer().is_some() && press("Escape")) || press("BrowserBack") || press("Escape");
+        // Who goes back with a thumb needs no ring to see where the focus is.
+        self.edit(|s| s.by_keyboard = false);
+        went
     }
 
     pub fn key_released(&self, press: KeyPress) {

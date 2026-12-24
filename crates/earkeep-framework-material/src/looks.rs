@@ -240,8 +240,7 @@ pub static ELEVATED_CARD: Style = css! {
 };
 
 /// Lists as Material 3 Expressive draws them: each line a surface of its own, two pixels apart.
-pub static ROWS: Style =
-    css! { display: flex; flex-direction: column; gap: 2px; border-radius: $radius-large; overflow: hidden; };
+pub static ROWS: Style = css! { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; border-radius: $radius-large; overflow: hidden; };
 pub static ROW: RowLook = RowLook {
     row: css! {
         display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 56px;

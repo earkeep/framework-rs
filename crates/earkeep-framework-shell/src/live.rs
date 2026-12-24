@@ -29,6 +29,8 @@ struct Watched {
 }
 
 const INTERVAL: Duration = Duration::from_millis(250);
+/// The source is not on the phone.
+const CAN: bool = cfg!(debug_assertions) && !cfg!(target_os = "android");
 
 impl LiveStyles {
     pub fn new(find: fn(&str) -> Option<AnyToken>) -> Self {
@@ -36,12 +38,12 @@ impl LiveStyles {
     }
 
     pub fn interval(&self) -> Option<Duration> {
-        cfg!(debug_assertions).then_some(INTERVAL)
+        CAN.then_some(INTERVAL)
     }
 
     /// Looks for edits. Returns whether a style is another one now.
     pub fn poll(&mut self) -> bool {
-        if !cfg!(debug_assertions) || self.last.elapsed() < INTERVAL {
+        if !CAN || self.last.elapsed() < INTERVAL {
             return false;
         }
         self.last = Instant::now();

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- `scripts/android.sh` fills in @ID@, @TITLE@ and @LIBRARY@. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="@ID@">
+    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x400003" android:required="false" />
+    <!-- Without enableOnBackInvokedCallback="false" the system leaves the app on Back, and does not ask it. -->
+    <application
+        android:enableOnBackInvokedCallback="false"
+        android:label="@TITLE@"
+        android:theme="@style/App"
+        android:allowBackup="true"
+        android:extractNativeLibs="false">
+        <!-- The app follows each of these changes itself: a new activity would lose what is on the page. -->
+        <activity
+            android:name="com.earkeep.framework.EarkeepActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation|locale|layoutDirection|fontScale|colorMode|touchscreen">
+            <meta-data android:name="android.app.lib_name" android:value="@LIBRARY@" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -238,6 +238,55 @@ fn a_dialog_keeps_focus_and_gives_it_back() {
 }
 
 #[test]
+fn a_finger_scrolls_what_scrolls_and_not_what_follows_it() {
+    let p = Page::new();
+    let list = p.el(p.0.root(), Tag::Box, "height: 100px; overflow-y: auto");
+    let button = p.el(list, Tag::Button, "height: 50px");
+    let slider = p.el(list, Tag::Box, "height: 50px");
+    p.el(list, Tag::Box, "height: 200px");
+    p.el(p.0.root(), Tag::Box, "height: 50px; overflow-y: auto");
+    let (heard, say) = log();
+    let hears = |kind| Handler { on: On::new(kind), call: Rc::new(|_: &Event| {}) };
+    p.0.set_handlers(slider, vec![hears(EventKind::PointerDown), hears(EventKind::PointerMove)]);
+    p.on(button, EventKind::Click, move |_| say("click"));
+    p.0.frame();
+    let scrolls = |y: f32| p.0.scrolls_by_touch(Point::new(10.0, y));
+    assert_eq!([scrolls(25.0), scrolls(75.0), scrolls(125.0)], [true, false, false], "the last has no more to show");
+
+    let at = Point::new(10.0, 25.0);
+    p.0.pointer_pressed(at, Button::Left, Modifiers::NONE);
+    p.0.pointer_cancelled();
+    p.0.pointer_released(at, Button::Left, Modifiers::NONE);
+    assert!(heard.borrow().is_empty(), "a press that the system took is no click");
+    p.click(10.0, 25.0);
+    assert_eq!(heard.take(), ["click"]);
+}
+
+#[test]
+fn back_closes_what_lies_over_the_page_before_the_page_hears_of_it() {
+    let p = Page::new();
+    let (heard, say) = log();
+    let of_layer = say.clone();
+    p.on(p.0.root(), EventKind::KeyDown, move |e| {
+        say(&e.key.key);
+        if &*e.key.key == "BrowserBack" {
+            e.prevent_default();
+        }
+    });
+    let layer = p.el(p.0.root(), Tag::Layer, "");
+    p.on(layer, EventKind::Dismiss, move |_| of_layer("dismiss"));
+    p.0.frame();
+    assert!(p.0.go_back());
+    assert_eq!(heard.take(), ["Escape", "dismiss"]);
+    p.0.remove(layer);
+    p.0.frame();
+    assert!(p.0.go_back());
+    assert_eq!(heard.take(), ["BrowserBack"]);
+    p.0.set_handlers(p.0.root(), vec![]);
+    assert!(!p.0.go_back(), "the app is left");
+}
+
+#[test]
 fn scrolling() {
     let p = Page::new();
     let list = p.el(p.0.root(), Tag::Box, "height: 100px; overflow-y: auto");

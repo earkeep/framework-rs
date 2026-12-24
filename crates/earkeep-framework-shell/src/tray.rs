@@ -2,12 +2,17 @@
 
 use std::rc::Rc;
 
+#[cfg(not(target_os = "android"))]
 use earkeep_framework_render::rasterize_in;
 use earkeep_framework_scene::Svg;
+#[cfg(not(target_os = "android"))]
 use earkeep_framework_style::Color;
+#[cfg(not(target_os = "android"))]
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
-use crate::menus::{MenuEntry, Native, lines};
+use crate::menus::MenuEntry;
+#[cfg(not(target_os = "android"))]
+use crate::menus::{Native, lines};
 
 /// An icon beside the clock, for [`App::tray`](crate::App::tray).
 #[derive(Clone)]
@@ -69,6 +74,7 @@ struct Face {
     icon: Svg,
     is_template: bool,
 }
+#[cfg(not(target_os = "android"))]
 impl Face {
     fn draw(&self, is_dark: bool) -> Option<Icon> {
         // In points it is 18 on macOS, as the system's own, for displays with two pixels each.
@@ -80,6 +86,7 @@ impl Face {
 }
 
 /// The icon that is there, and what it shows.
+#[cfg(not(target_os = "android"))]
 pub struct Shown {
     native: TrayIcon,
     menu: Native,
@@ -88,6 +95,7 @@ pub struct Shown {
     tooltip: Option<String>,
     click: Option<Rc<dyn Fn()>>,
 }
+#[cfg(not(target_os = "android"))]
 impl Shown {
     pub fn new(tray: Tray, is_dark: bool) -> Result<Self, tray_icon::Error> {
         let face = tray.face(cfg!(target_os = "macos"));
@@ -147,7 +155,7 @@ impl Shown {
 fn with_icon(builder: TrayIconBuilder, icon: Icon, is_template: bool) -> TrayIconBuilder {
     if is_template { builder.with_icon_templated(icon) } else { builder.with_icon(icon) }
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
 fn with_icon(builder: TrayIconBuilder, icon: Icon, _: bool) -> TrayIconBuilder {
     builder.with_icon(icon)
 }
@@ -156,7 +164,7 @@ fn with_icon(builder: TrayIconBuilder, icon: Icon, _: bool) -> TrayIconBuilder {
 fn set_icon(tray: &TrayIcon, icon: Option<Icon>, is_template: bool) -> Result<(), tray_icon::Error> {
     if is_template { tray.set_icon_templated(icon) } else { tray.set_icon(icon) }
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
 fn set_icon(tray: &TrayIcon, icon: Option<Icon>, _: bool) -> Result<(), tray_icon::Error> {
     tray.set_icon(icon)
 }

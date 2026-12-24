@@ -8,7 +8,7 @@ use todos::{
     theme::token,
 };
 
-fn main() {
+pub fn main() {
     let appearance = Rc::new(Appearance::default());
     let (light, dark) = (appearance.clone(), appearance.clone());
     let storage = Rc::new(FileStorage::in_home());

@@ -1,5 +1,6 @@
+#[cfg(not(target_os = "android"))]
+use std::cell::RefCell;
 use std::{
-    cell::RefCell,
     rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
@@ -16,7 +17,7 @@ use earkeep_framework_view::{Root, Template, View, component};
 use winit::{
     application::ApplicationHandler,
     dpi::{LogicalPosition, LogicalSize},
-    event::{ElementState, Ime, MouseButton, MouseScrollDelta, WindowEvent},
+    event::{ElementState, Ime, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     window::{ResizeDirection, WindowId},
 };
@@ -29,9 +30,9 @@ use crate::{
     keys, line,
     live::LiveStyles,
     main_menu::MainMenu,
-    menus::Act,
-    pilot, restart,
+    menus, pilot, restart,
     titlebar::{self, Control, Shown, Titlebar},
+    touch::{Act, Touch},
     tray::Tray,
 };
 
@@ -165,6 +166,8 @@ impl<B: Boundary> App<B> {
     pub fn run_template(self, template: impl FnOnce() -> Template + 'static) {
         let left = restart::Place::left();
         let mut events = EventLoop::<Wake>::with_user_event();
+        #[cfg(target_os = "android")]
+        winit::platform::android::EventLoopBuilderExtAndroid::with_android_app(&mut events, crate::android::app());
         #[cfg(target_os = "macos")]
         if line::is_launched() || left.is_some_and(|l| !l.has_focus) {
             // An app that an agent starts stays behind what the user is doing.
@@ -219,6 +222,7 @@ impl<B: Boundary> App<B> {
 }
 
 #[derive(Debug)]
+#[cfg_attr(target_os = "android", allow(dead_code))]
 pub enum Wake {
     /// A background task has finished, or something else needs a turn.
     Work,
@@ -231,6 +235,8 @@ pub enum Wake {
     Tray,
     Hotkey(u32),
     Pilot(pilot::Request),
+    #[cfg(target_os = "android")]
+    Android(crate::android::Said),
 }
 impl From<accesskit_winit::Event> for Wake {
     fn from(event: accesskit_winit::Event) -> Self {
@@ -240,9 +246,6 @@ impl From<accesskit_winit::Event> for Wake {
 
 /// The system calls these from wherever it likes, so they only wake the loop.
 fn listen(proxy: &EventLoopProxy<Wake>) {
-    use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
-    use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent, menu::MenuEvent};
-
     let sender = || {
         let proxy = std::sync::Mutex::new(proxy.clone());
         move |wake| {
@@ -251,18 +254,29 @@ fn listen(proxy: &EventLoopProxy<Wake>) {
             }
         }
     };
-    let (menu, tray, hotkey) = (sender(), sender(), sender());
-    MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| menu(Wake::Menu(event.id.0)))));
-    TrayIconEvent::set_event_handler(Some(move |event| {
-        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-            tray(Wake::Tray);
-        }
-    }));
-    GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
-        if event.state == HotKeyState::Pressed {
-            hotkey(Wake::Hotkey(event.id));
-        }
-    }));
+    #[cfg(target_os = "android")]
+    {
+        let android = sender();
+        crate::android::listen(move |said| android(Wake::Android(said)));
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
+        use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent, menu::MenuEvent};
+
+        let (menu, tray, hotkey) = (sender(), sender(), sender());
+        MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| menu(Wake::Menu(event.id.0)))));
+        TrayIconEvent::set_event_handler(Some(move |event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                tray(Wake::Tray);
+            }
+        }));
+        GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+            if event.state == HotKeyState::Pressed {
+                hotkey(Wake::Hotkey(event.id));
+            }
+        }));
+    }
 }
 
 struct Running {
@@ -291,7 +305,8 @@ struct Asked {
 
 struct Open {
     window: Arc<winit::window::Window>,
-    surface: WindowSurface,
+    /// Android takes it away while the app is not seen.
+    surface: Option<WindowSurface>,
     access: accesskit_winit::Adapter,
     tree: Tree,
     dark: reactive::Value<bool>,
@@ -310,6 +325,10 @@ struct Open {
     edge: Option<ResizeDirection>,
     is_hidden: bool,
     recording: Option<Recording>,
+    touch: Touch,
+    /// Whether the page was light when the system's bars were last told.
+    #[cfg(target_os = "android")]
+    is_light: Option<bool>,
 }
 
 /// A video for an agent.
@@ -324,8 +343,10 @@ struct Recording {
 
 struct System {
     window: Arc<winit::window::Window>,
+    #[cfg(not(target_os = "android"))]
     clipboard: RefCell<Option<arboard::Clipboard>>,
 }
+#[cfg(not(target_os = "android"))]
 impl System {
     fn clipboard<R>(&self, f: impl FnOnce(&mut arboard::Clipboard) -> Result<R, arboard::Error>) -> Option<R> {
         let mut slot = self.clipboard.borrow_mut();
@@ -340,9 +361,15 @@ impl Host for System {
         self.window.request_redraw();
     }
     fn copy(&self, text: &str) {
+        #[cfg(target_os = "android")]
+        crate::android::copy(text);
+        #[cfg(not(target_os = "android"))]
         self.clipboard(|c| c.set_text(text));
     }
     fn paste(&self) -> Option<String> {
+        #[cfg(target_os = "android")]
+        return crate::android::paste();
+        #[cfg(not(target_os = "android"))]
         self.clipboard(|c| c.get_text())
     }
 }
@@ -361,6 +388,11 @@ fn work() {
             break;
         }
     }
+}
+
+/// A pinch as the wheel with Ctrl, as browsers have it.
+fn zooming(by: f32) -> Point {
+    Point::new(0.0, -100.0 * by.max(0.1).ln())
 }
 
 /// What of the window is in a video: all of it, or an element with a little around it. Not around a story of the
@@ -386,12 +418,34 @@ fn reduced_transparency() -> bool {
     false
 }
 
-/// The system's setting. Only macOS is asked.
+/// The system's setting. Only macOS and Android are asked.
 fn reduced_motion() -> bool {
     #[cfg(target_os = "macos")]
     return objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "android")]
+    return crate::android::is_still();
+    #[cfg(not(any(target_os = "macos", target_os = "android")))]
     false
+}
+
+/// winit does not know it on Android.
+fn is_dark(window: &winit::window::Window) -> bool {
+    #[cfg(target_os = "android")]
+    let is_dark = crate::android::is_dark();
+    #[cfg(not(target_os = "android"))]
+    let is_dark = false;
+    is_dark || window.theme() == Some(winit::window::Theme::Dark)
+}
+
+/// Where the page is in the window, in logical pixels: all of it, but for what the bars and the keyboard of Android
+/// cover.
+fn page_of(window: &winit::window::Window) -> Rect {
+    let (size, scale) = (window.inner_size(), window.scale_factor() as f32);
+    let all = Rect::new(0.0, 0.0, size.width as f32 / scale, size.height as f32 / scale);
+    #[cfg(target_os = "android")]
+    return all.inset(crate::android::covered().map(|side| side as f32 / scale));
+    #[cfg(not(target_os = "android"))]
+    all
 }
 
 impl Running {
@@ -423,13 +477,18 @@ impl Running {
         let surface = WindowSurface::new(&mut self.gpu, window.clone(), (physical.width, physical.height))?;
 
         let scale = window.scale_factor() as f32;
-        let tree = Tree::new((physical.width as f32 / scale, physical.height as f32 / scale), scale);
-        let dark = reactive::Value::new(window.theme() == Some(winit::window::Theme::Dark));
+        let page = page_of(&window);
+        let tree = Tree::new((page.w, page.h), scale);
+        let dark = reactive::Value::new(is_dark(&window));
         let theme = {
             let (tree, dark, themes) = (tree.clone(), dark.clone(), self.themes.clone());
             reactive::effect(move || tree.set_theme(themes(dark.get())))
         };
-        let system = System { window: window.clone(), clipboard: RefCell::new(None) };
+        let system = System {
+            window: window.clone(),
+            #[cfg(not(target_os = "android"))]
+            clipboard: RefCell::new(None),
+        };
         tree.set_host(Rc::new(system));
         let template = self.template.take().ok_or("the window was closed")?;
         let (area, now) = titlebar.arrange(&window);
@@ -452,7 +511,7 @@ impl Running {
         work();
         let mut open = Open {
             window,
-            surface,
+            surface: Some(surface),
             access,
             tree,
             dark,
@@ -467,8 +526,12 @@ impl Running {
             shown,
             last_drag: None,
             edge: None,
-            is_hidden: self.window.starts_hidden,
+            // A phone has nothing else to show it from.
+            is_hidden: self.window.starts_hidden && !cfg!(target_os = "android"),
             recording: None,
+            touch: Touch::default(),
+            #[cfg(target_os = "android")]
+            is_light: None,
         };
         // The first picture is there when the window appears.
         open.draw(self.gpu.as_ref().expect("made with the surface"));
@@ -629,15 +692,35 @@ impl Open {
     }
 
     fn draw(&mut self, gpu: &Gpu) {
-        let frame = self.tree.frame();
+        let Some(surface) = &mut self.surface else {
+            // It is drawn when there is a window again.
+            self.next = Next::Idle;
+            return;
+        };
+        let mut frame = self.tree.frame();
         self.next = if clock::wants_frames() { Next::Now } else { frame.next };
         let (width, height) = frame.scene.size;
         let physical = |v: f32| (v * frame.scene.scale).round() as u32;
-        self.surface.resize(gpu, (physical(width), physical(height)));
-        if !self.surface.draw(gpu, &frame.scene) {
+        let (mut width, mut height) = (physical(width), physical(height));
+        if cfg!(target_os = "android") {
+            let (all, scale) = (self.window.inner_size(), frame.scene.scale);
+            (width, height) = (all.width, all.height);
+            let at = page_of(&self.window);
+            frame.scene = frame.scene.set_in(at.x, at.y, (width as f32 / scale, height as f32 / scale));
+        }
+        surface.resize(gpu, (width, height));
+        if !surface.draw(gpu, &frame.scene) {
             // Covered by other windows, or busy: look again in a while.
             let soon = if self.recording.is_some() && self.next == Next::Now { 16 } else { 200 };
             self.next = Next::At(clock::now() + Duration::from_millis(soon));
+        }
+        #[cfg(target_os = "android")]
+        {
+            let paper = frame.scene.background;
+            let is_light = paper.r as u32 + paper.g as u32 + paper.b as u32 > 3 * 128;
+            if self.is_light.replace(is_light) != Some(is_light) {
+                crate::android::set_light(is_light);
+            }
         }
         self.film(frame.scene);
         let tree = &self.tree;
@@ -650,6 +733,9 @@ impl Open {
         let area = self.tree.caret_area();
         if area.is_some() != self.editing {
             self.editing = area.is_some();
+            #[cfg(target_os = "android")]
+            self.show_keyboard();
+            #[cfg(not(target_os = "android"))]
             self.window.set_ime_allowed(self.editing);
         }
         if let Some(area) = area {
@@ -667,11 +753,60 @@ impl Open {
     }
 
     fn resized(&mut self) {
-        let (size, scale) = (self.window.inner_size(), self.window.scale_factor() as f32);
-        if size.width > 0 && size.height > 0 {
-            self.tree.resize((size.width as f32 / scale, size.height as f32 / scale), scale);
+        let (page, scale) = (page_of(&self.window), self.window.scale_factor() as f32);
+        if page.w > 0.0 && page.h > 0.0 {
+            self.tree.resize((page.w, page.h), scale);
         }
         self.arrange();
+    }
+
+    /// Does what fingers do.
+    fn act(&mut self, acts: Vec<Act>) {
+        let (tree, none) = (self.tree.clone(), Modifiers::NONE);
+        for act in acts {
+            match act {
+                Act::Press(at) => tree.pointer_pressed(at, Button::Left, none),
+                Act::Move(at) => tree.pointer_moved(at, none),
+                Act::Release(at) => {
+                    tree.pointer_released(at, Button::Left, none);
+                    // No finger stays above the page, so nothing stays as if it was pointed at.
+                    tree.pointer_left();
+                    #[cfg(target_os = "android")]
+                    if self.editing && tree.caret_area().is_some() {
+                        // The person may have closed the keyboard, and the field has kept the focus.
+                        self.show_keyboard();
+                    }
+                }
+                Act::Cancel => tree.pointer_cancelled(),
+                Act::Scroll { at, by } => {
+                    let has_scrolled = tree.wheel_scrolls(at, by, none);
+                    if !has_scrolled && self.touch.is_flung() {
+                        self.touch.stop();
+                    }
+                    tree.pointer_left();
+                }
+                Act::Zoom { at, by } => {
+                    tree.wheel(at, zooming(by), Modifiers { ctrl: true, ..none });
+                    tree.pointer_left();
+                }
+                Act::Menu(at) => {
+                    tree.pointer_pressed(at, Button::Right, none);
+                    tree.pointer_released(at, Button::Right, none);
+                    tree.pointer_left();
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn show_keyboard(&self) {
+        let (mut is_secret, mut is_multiline) = (false, false);
+        self.tree.semantics().walk(&mut |s| {
+            if s.focused {
+                (is_secret, is_multiline) = (s.masked, s.multiline);
+            }
+        });
+        crate::android::type_text(self.editing, is_secret, is_multiline);
     }
 
     /// The system puts its buttons back when it lays the window out.
@@ -754,12 +889,46 @@ impl Running {
     }
     /// Lets the tray and the rest follow the values they read, and what they call change values again.
     fn follow(&mut self) {
-        let is_dark = self.open.as_ref().is_some_and(|o| o.window.theme() == Some(winit::window::Theme::Dark));
+        let is_dark = self.open.as_ref().is_some_and(|o| is_dark(&o.window));
         for _ in 0..10 {
             if !self.desktop.follow(is_dark) {
                 break;
             }
             work();
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn hear(&mut self, events: &ActiveEventLoop, said: crate::android::Said) {
+        use crate::android::Said;
+        let Some(open) = &mut self.open else {
+            if said == Said::End {
+                self.close(events);
+            }
+            return;
+        };
+        let press = |key: &str| {
+            open.tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), ..Default::default() });
+        };
+        match said {
+            Said::Commit(text) => open.tree.commit(&text),
+            Said::Compose(text) => {
+                let end = text.len();
+                open.tree.compose(&text, Some((end, end)));
+            }
+            Said::Erase(before, after) => {
+                (0..before).for_each(|_| press("Backspace"));
+                (0..after).for_each(|_| press("Delete"));
+            }
+            Said::Cover => {
+                open.resized();
+                // The keyboard may have come up over the field.
+                if let Some(id) = open.tree.focused().filter(|_| open.editing) {
+                    open.tree.update();
+                    open.tree.scroll_into_view(id);
+                }
+            }
+            Said::End => self.close(events),
         }
     }
 
@@ -777,6 +946,18 @@ impl Running {
 
 impl ApplicationHandler<Wake> for Running {
     fn resumed(&mut self, events: &ActiveEventLoop) {
+        if let Some(open) = self.open.as_mut().filter(|o| o.surface.is_none()) {
+            let size = open.window.inner_size();
+            match WindowSurface::new(&mut self.gpu, open.window.clone(), (size.width, size.height)) {
+                Ok(surface) => open.surface = Some(surface),
+                Err(error) => {
+                    eprintln!("the window cannot be opened again: {error}");
+                    return self.close(events);
+                }
+            }
+            open.resized();
+            open.window.request_redraw();
+        }
         if self.open.is_none() {
             match self.open(events) {
                 Ok(open) => self.open = Some(open),
@@ -788,8 +969,19 @@ impl ApplicationHandler<Wake> for Running {
         }
     }
 
+    /// Only Android does this: the window is gone, and the app and its page stay.
+    fn suspended(&mut self, _: &ActiveEventLoop) {
+        if let Some(open) = &mut self.open {
+            let acts = open.touch.cancelled();
+            open.act(acts);
+            open.surface = None;
+        }
+    }
+
     fn user_event(&mut self, events: &ActiveEventLoop, wake: Wake) {
         let wake = match wake {
+            #[cfg(target_os = "android")]
+            Wake::Android(said) => return self.hear(events, said),
             Wake::Close => return self.leave(events),
             Wake::Quit => return self.close(events),
             Wake::Pilot(request) => return self.asked(request),
@@ -797,8 +989,8 @@ impl ApplicationHandler<Wake> for Running {
             Wake::Hotkey(id) => return self.desktop.pressed(id).into_iter().for_each(|act| act()),
             Wake::Menu(id) => {
                 return match (self.desktop.chosen(&id), &self.open) {
-                    (Some(Act::Run(act)), _) => act(),
-                    (Some(Act::Press(keys)), Some(open)) => {
+                    (Some(menus::Act::Run(act)), _) => act(),
+                    (Some(menus::Act::Press(keys)), Some(open)) => {
                         open.tree.key_pressed(keys.clone());
                         open.tree.key_released(keys);
                     }
@@ -836,6 +1028,10 @@ impl ApplicationHandler<Wake> for Running {
             WindowEvent::CloseRequested => self.leave(events),
             WindowEvent::RedrawRequested => {
                 clock::run_frame();
+                if open.touch.is_flung() {
+                    let acts = open.touch.pass(clock::now());
+                    open.act(acts);
+                }
                 work();
                 open.draw(gpu);
             }
@@ -861,6 +1057,12 @@ impl ApplicationHandler<Wake> for Running {
                     alt: state.alt_key(),
                     meta: state.super_key(),
                 };
+            }
+            #[cfg(target_os = "android")]
+            WindowEvent::KeyboardInput { event, .. } if keys::is_back(&event) => {
+                if event.state == ElementState::Pressed && !tree.go_back() {
+                    self.close(events);
+                }
             }
             WindowEvent::KeyboardInput { event, is_synthetic: false, .. } => {
                 let press = keys::press(&event, modifiers);
@@ -893,8 +1095,19 @@ impl ApplicationHandler<Wake> for Running {
                 }
             }
             WindowEvent::PinchGesture { delta, .. } => {
-                let by = Point::new(0.0, -100.0 * (1.0 + delta as f32).max(0.1).ln());
-                tree.wheel(open.pointer, by, Modifiers { ctrl: true, ..modifiers });
+                tree.wheel(open.pointer, zooming(1.0 + delta as f32), Modifiers { ctrl: true, ..modifiers });
+            }
+            WindowEvent::Touch(touch) => {
+                let at = touch.location.to_logical::<f32>(open.window.scale_factor());
+                let page = page_of(&open.window);
+                let (at, now) = (Point::new(at.x - page.x, at.y - page.y), clock::now());
+                let acts = match touch.phase {
+                    TouchPhase::Started => open.touch.down(touch.id, at, now, || tree.scrolls_by_touch(at)),
+                    TouchPhase::Moved => open.touch.moved(touch.id, at, now),
+                    TouchPhase::Ended => open.touch.up(touch.id, at, now),
+                    TouchPhase::Cancelled => open.touch.cancelled(),
+                };
+                open.act(acts);
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let delta = match delta {
@@ -925,8 +1138,14 @@ impl ApplicationHandler<Wake> for Running {
         if self.live.poll() {
             open.tree.restyle_all();
         }
+        #[cfg(target_os = "android")]
+        open.dark.set(is_dark(&open.window));
         let now = clock::now();
-        if open.next == Next::Idle && clock::wants_frames() {
+        if open.touch.next().is_some_and(|at| at <= now) {
+            let acts = open.touch.pass(now);
+            open.act(acts);
+        }
+        if open.next == Next::Idle && (clock::wants_frames() || open.touch.is_flung()) {
             open.next = Next::Now;
         }
         let due = match open.next {
@@ -947,7 +1166,7 @@ impl ApplicationHandler<Wake> for Running {
         };
         let live = self.live.interval().map(|i| now + i);
         let asked = self.asked.as_ref().map(|a| a.deadline);
-        let wake = [due, clock::next_deadline(), live, asked].into_iter().flatten().min();
+        let wake = [due, clock::next_deadline(), live, asked, open.touch.next()].into_iter().flatten().min();
         events.set_control_flow(match wake {
             Some(time) => ControlFlow::WaitUntil(Instant::now() + time.saturating_sub(now)),
             None => ControlFlow::Wait,

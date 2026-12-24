@@ -38,6 +38,20 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libfontconfig1-dev mesa-vulkan-drivers
       - run: cargo test --workspace --no-fail-fast
 
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal --component clippy --target aarch64-linux-android && rustup default stable
+      # The image has the SDK, an NDK and JDKs.
+      - run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}" JAVA_HOME="$JAVA_HOME_21_X64"
+          scripts/android.sh build -p todos
+          scripts/android.sh build -p todos --bin todos-gallery
+          scripts/android.sh build -p kits --bin kits-gallery
+      # Thread locals are made in another way there, and the lint asks for `const` where there can be none.
+      - run: cargo clippy -p earkeep-framework-shell --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
+
   oldest-rust:
     runs-on: ubuntu-latest
     steps:

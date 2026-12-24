@@ -15,5 +15,15 @@ earkeep-framework-native.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+# On Android a program is a library: `scripts/android.sh run -p todos`.
+[[example]]
+name = "todos-android"
+path = "android/todos.rs"
+crate-type = ["cdylib"]
+[[example]]
+name = "todos-gallery-android"
+path = "android/todos-gallery.rs"
+crate-type = ["cdylib"]
+
 [lints]
 workspace = true

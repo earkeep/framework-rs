@@ -164,6 +164,30 @@ macro_rules! svg {
     }};
 }
 
+/// Starts a program on Android, where it is a library. Beside the program, `android/my-app.rs` holds:
+///
+/// ```ignore
+/// #[path = "../src/main.rs"]
+/// mod program;
+///
+/// earkeep_framework::android_main!(program::main);
+/// ```
+///
+/// and `Cargo.toml` names it: `[[example]]` with `name = "my-app-android"`, that `path`, and `crate-type = ["cdylib"]`.
+/// `scripts/android.sh` in the repository makes an app of it. On other systems the library does nothing.
+#[macro_export]
+macro_rules! android_main {
+    ($main:path) => {
+        #[cfg(target_os = "android")]
+        #[unsafe(no_mangle)]
+        fn android_main(app: $crate::shell::android::AndroidApp) {
+            $crate::shell::android::start(app, $main);
+        }
+        #[cfg(not(target_os = "android"))]
+        const _: fn() = $main;
+    };
+}
+
 /// What the macros refer to. Not for use by hand.
 #[doc(hidden)]
 pub mod __rt {

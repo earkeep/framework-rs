@@ -146,6 +146,8 @@ pub struct Event {
     pub delta: Point,
     pub key: KeyPress,
     pub modifiers: Modifiers,
+    /// For `pointerup`: the system took the pointer away, such as for a pinch, and it was no press.
+    pub is_cancelled: bool,
     pub target: NodeId,
     pub(crate) value: Option<String>,
     pub(crate) checked: bool,
@@ -171,6 +173,7 @@ impl Event {
             delta: Point::default(),
             key: KeyPress::default(),
             modifiers: Modifiers::default(),
+            is_cancelled: false,
             target,
             value: None,
             checked: false,

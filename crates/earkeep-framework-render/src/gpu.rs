@@ -27,7 +27,7 @@ fn fail(e: impl fmt::Display) -> GpuError {
 impl Gpu {
     /// A GPU without a window, for screenshots.
     pub fn headless() -> Result<Self, GpuError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance = wgpu::Instance::new(asked());
         pollster::block_on(Self::open(instance, None))
     }
 
@@ -59,6 +59,15 @@ impl Gpu {
     }
 }
 
+fn asked() -> wgpu::InstanceDescriptor {
+    let mut asked = wgpu::InstanceDescriptor::new_without_display_handle();
+    if cfg!(target_os = "android") {
+        // The Vulkan of the emulator crashes when things are given names, which wgpu does in debug builds.
+        asked.flags |= wgpu::InstanceFlags::DISCARD_HAL_LABELS;
+    }
+    asked
+}
+
 /// What a window shows.
 pub struct WindowSurface {
     surface: wgpu::Surface<'static>,
@@ -77,7 +86,7 @@ impl WindowSurface {
         let surface = match gpu {
             Some(gpu) => gpu.instance.create_surface(window).map_err(fail)?,
             None => {
-                let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+                let instance = wgpu::Instance::new(asked());
                 let surface = instance.create_surface(window).map_err(fail)?;
                 *gpu = Some(pollster::block_on(Gpu::open(instance, Some(&surface)))?);
                 surface
