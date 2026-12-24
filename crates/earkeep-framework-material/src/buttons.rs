@@ -25,7 +25,7 @@ fn step(size: Option<ControlSize>) -> usize {
 
 const BASE: Style = css! {
     position: relative; overflow: hidden; flex-shrink: 0; white-space: nowrap;
-    transition: background 200ms cubic-bezier(0.34, 0.8, 0.34, 1), box-shadow 200ms cubic-bezier(0.34, 0.8, 0.34, 1),
+    transition: color 200ms cubic-bezier(0.34, 0.8, 0.34, 1), background 200ms cubic-bezier(0.34, 0.8, 0.34, 1), box-shadow 200ms cubic-bezier(0.34, 0.8, 0.34, 1),
         border-radius 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
     &:focus-visible { outline: 3px solid $secondary; outline-offset: 2px; }
 };

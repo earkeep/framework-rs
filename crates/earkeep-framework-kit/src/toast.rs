@@ -276,15 +276,22 @@ fn one(toasts: Toasts, id: u64, toast: Toast, look: &'static ToastLook) -> Templ
     }
 }
 
+const NOTHING: Style = css! { padding: 0; transition: padding 200ms ease; };
+
 fn area(props: Props<ToasterProps>, look: &'static ToastLook) -> Template {
     let all = {
         let props = props.clone();
         move || props.toasts().visible()
     };
+    // One in the page stays when the last message goes, which would have no time to leave otherwise.
+    let nothing = {
+        let props = props.clone();
+        move || props.inline() && props.toasts().is_empty()
+    };
     let toasts = props.toasts();
     let row = move |(id, toast): (u64, Toast)| one(toasts.clone(), id, toast, look);
     view! {
-        <box role="group" label={props.label()} style={[look.area.clone(), props.style()]}>
+        <box role="group" label={props.label()} style={[look.area.clone(), props.style(), if nothing() { NOTHING } else { Style::NONE }]}>
             {repeat(all(), |t| t.0, row.clone())}
         </box>
     }
@@ -305,5 +312,5 @@ fn placed(props: Props<ToasterProps>, look: &'static ToastLook) -> Template {
 
 /// Shows the messages of `toasts`.
 pub fn toaster(props: Props<ToasterProps>, look: &'static ToastLook) -> Template {
-    view! { {(!props.toasts().is_empty()).then(|| placed(props.clone(), look))} }
+    view! { {(props.inline() || !props.toasts().is_empty()).then(|| placed(props.clone(), look))} }
 }

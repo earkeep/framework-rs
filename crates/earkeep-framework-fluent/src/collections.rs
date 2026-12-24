@@ -608,9 +608,9 @@ impl View for SwipeControl {
             }
         };
         let side = {
-            let (props, shift) = (props.clone(), shift.clone());
+            let (props, shift, room) = (props.clone(), shift.clone(), room.clone());
             move |is_left: bool| {
-                let (props, shift) = (props.clone(), shift.clone());
+                let (props, shift, room) = (props.clone(), shift.clone(), room.clone());
                 let shown = {
                     let shift = shift.clone();
                     move || if is_left { shift.get() > 0.0 } else { shift.get() < 0.0 }
@@ -624,9 +624,14 @@ impl View for SwipeControl {
                 };
                 view! {
                     {shown().then(|| {
-                        let (items, shift) = (items.clone(), shift.clone());
+                        let (items, shift, room, at) = (items.clone(), shift.clone(), room.clone(), shift.clone());
+                        // Beside the row, which pushes them in and out.
+                        let beside = move || {
+                            let x = if is_left { at.get() - room().0 } else { at.get() + room().1 };
+                            css! { transform: translate({x}px, 0px); }
+                        };
                         view! {
-                            <box style={[ACTIONS, if is_left { AT_LEFT } else { AT_RIGHT }]}>
+                            <box style={[ACTIONS, if is_left { AT_LEFT } else { AT_RIGHT }, beside()]}>
                                 {repeat(items(), |i| (i.0, i.1.label.clone()), move |(_, item)| swipe_action(item, &shift))}
                             </box>
                         }
@@ -678,9 +683,14 @@ const CONTENT: Style = css! {
     border-radius: $radius; background: $card; transition: transform 167ms cubic-bezier(0, 0, 0, 1);
     &:focus-visible { outline: 2px solid $focus-outer; outline-offset: -2px; }
 };
-const ACTIONS: Style = css! { display: flex; position: absolute; top: 0; bottom: 0; background: $neutral-back; };
-const AT_LEFT: Style = css! { left: 0; };
-const AT_RIGHT: Style = css! { right: 0; };
+const ACTIONS: Style = css! {
+    display: flex; position: absolute; top: 0; bottom: 0; background: $neutral-back;
+    transition: transform 167ms cubic-bezier(0, 0, 0, 1);
+};
+const AT_LEFT: Style =
+    css! { left: 0; @starting { transform: translate(-100%, 0px); } @leaving { transform: translate(-100%, 0px); } };
+const AT_RIGHT: Style =
+    css! { right: 0; @starting { transform: translate(100%, 0px); } @leaving { transform: translate(100%, 0px); } };
 const SWIPE_ACTION: Style = css! {
     flex-direction: column; justify-content: center; gap: 4px; width: 68px; cursor: default;
     &:hover { background: $subtle-hover; }
@@ -737,18 +747,17 @@ impl View for SemanticZoom {
         };
         let body = {
             let props = props.clone();
-            move || {
-                if props.zoomed_out().get() {
-                    props.overview().into_template()
-                } else {
-                    props.zoomed_in().into_template()
-                }
+            // The overview comes from afar, and the items from nearby.
+            move |is_out: bool| {
+                let (inside, from) =
+                    if is_out { (props.overview(), FROM_AFAR) } else { (props.zoomed_in(), FROM_NEARBY) };
+                view! { <box style={[LEVEL, from]}>{inside}</box> }
             }
         };
-        let (toggle, shown, named) = (out.clone(), out.clone(), out);
+        let (toggle, shown, named, level) = (out.clone(), out.clone(), out, props.clone());
         view! {
             <box role="group" label={props.label()} style={[ZOOM, props.style()]} on:keydown={|e| keys(e)} on:wheel={|e| wheel(e)}>
-                {body()}
+                {repeat([level.zoomed_out().get()], |out| *out, body.clone())}
                 <button
                     label={if named.get() { "Zoom in" } else { "Zoom out" }} style={ZOOM_BUTTON}
                     on:click={|_| toggle.update(|on| *on = !*on)}
@@ -761,6 +770,13 @@ impl View for SemanticZoom {
 }
 const ZOOM: Style =
     css! { display: flex; flex-direction: column; position: relative; min-height: 0; overflow: hidden; };
+const LEVEL: Style = css! {
+    display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
+    transition: opacity 167ms linear, transform 250ms cubic-bezier(0, 0, 0, 1);
+    @leaving { position: absolute; left: 0; right: 0; top: 0; opacity: 0; transition: opacity 83ms linear; }
+};
+const FROM_AFAR: Style = css! { @starting { opacity: 0; transform: scale(1.15); } };
+const FROM_NEARBY: Style = css! { @starting { opacity: 0; transform: scale(0.85); } };
 const ZOOM_BUTTON: Style = css! {
     position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: $radius; background: $control-solid;
     border: 1px solid $control-edge; cursor: default;

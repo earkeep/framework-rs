@@ -412,10 +412,19 @@ fn a_carousel_is_dragged_and_turned() {
         ui.tree().pointer_pressed(middle, Button::Left, Modifiers::NONE);
         ui.tree().pointer_moved(Point::new(middle.x + by, middle.y), Modifiers::NONE);
         ui.tree().pointer_released(Point::new(middle.x + by, middle.y), Button::Left, Modifiers::NONE);
+        // The frame in which the items start to move.
+        ui.settle();
         later(&ui);
     };
     drag(-100.0);
     assert_eq!(at.get(), 1);
+    drag(100.0);
+    assert_eq!(at.get(), 0);
+    let width = |name| ui.by_role(Role::Button, name).semantics().bounds.w;
+    assert_eq!((width("Two"), width("Three")), (120.0, 56.0));
+    // From one place to another on the same wide item is no press on it.
+    ui.resize(1000.0, 400.0);
+    drag(-100.0);
     drag(100.0);
     assert_eq!(at.get(), 0);
     ui.tree().wheel(middle, Point::new(0.0, 50.0), Modifiers::NONE);

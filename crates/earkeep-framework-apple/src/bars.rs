@@ -466,7 +466,8 @@ impl View for PageControl {
 }
 const DOTS: Style = css! { display: flex; justify-content: center; };
 const DOT_HIT: Style = css! { width: 16px; height: 16px; border-radius: 8px; cursor: default; };
-const DOT: Style = css! { width: 7px; height: 7px; border-radius: 4px; background: $text-3; };
+const DOT: Style =
+    css! { width: 7px; height: 7px; border-radius: 4px; background: $text-3; transition: background 180ms ease; };
 
 /// The places of the app in a capsule of glass, with a badge on those that have a count.
 #[derive(Default)]

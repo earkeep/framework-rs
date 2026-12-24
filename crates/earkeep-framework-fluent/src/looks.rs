@@ -81,7 +81,7 @@ pub static SWITCH: SwitchLook = SwitchLook {
     track_on: css! { background: $accent; border-color: $accent; &:hover { background: $accent-hover; } },
     thumb: css! {
         position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 6px; background: $text-2;
-        transition: transform 160ms cubic-bezier(0, 0, 0, 1);
+        transition: transform 160ms cubic-bezier(0, 0, 0, 1), background 83ms linear;
     },
     thumb_on: css! { background: $on-accent; transform: translate(20px, 0px); },
 };

@@ -1,9 +1,9 @@
 //! Where to go: the NavigationView and its display modes, the trail of a BreadcrumbBar, the tabs of
 //! documents and of a page, the title bar, and the SplitView.
 
-use std::cell::RefCell;
+use std::{cell::RefCell, time::Duration};
 
-use earkeep_framework::{prelude::*, reactive, style::Str};
+use earkeep_framework::{lifecycle::clock, prelude::*, reactive, style::Str};
 use earkeep_framework_kit::{Entry, Place, context_menu::flyout_menu};
 
 use crate::{looks::MENU, theme::token};
@@ -107,22 +107,53 @@ impl View for NavigationView {
                 _ => props.open().get(),
             }
         };
-        let toggle = {
-            let (props, mode, over) = (props.clone(), mode.clone(), over.clone());
-            move || {
-                let is_over = matches!(mode(), PaneMode::LeftCompact | PaneMode::LeftMinimal);
-                let opening = !if is_over { over.get() } else { props.open().get() };
-                if is_over {
-                    over.set(opening);
+        // While the pane narrows: until then it keeps its names and, over the content, its ground.
+        let closes = Value::new(false);
+        let turn = Rc::new(std::cell::Cell::new(0u32));
+        let show = {
+            let (props, mode, shown, over, closes) =
+                (props.clone(), mode.clone(), shown.clone(), over.clone(), closes.clone());
+            move |open: bool| {
+                if shown() == open {
+                    return;
+                }
+                closes.set(!open);
+                if matches!(mode(), PaneMode::LeftCompact | PaneMode::LeftMinimal) {
+                    over.set(open);
                 } else {
-                    props.open().set(opening);
+                    props.open().set(open);
+                }
+                let now = turn.get() + 1;
+                turn.set(now);
+                let (closes, turn) = (closes.clone(), turn.clone());
+                clock::after(PANE_CLOSES, move || {
+                    if turn.get() == now {
+                        closes.set(false);
+                    }
+                });
+            }
+        };
+        let toggle = {
+            let (shown, show) = (shown.clone(), show.clone());
+            move || show(!shown())
+        };
+        // A click on a place closes only a pane that is over the content.
+        let put_away = {
+            let (over, show) = (over.clone(), show);
+            move || {
+                if over.get() {
+                    show(false);
                 }
             }
+        };
+        let named = {
+            let (shown, closes) = (shown.clone(), closes.clone());
+            move || shown() || closes.get()
         };
         let refs: Rc<Refs> = Rc::default();
         // The places on show, in the order of the screen: what `bind` says for each and how deep it is.
         let rows = {
-            let (props, mode, shown) = (props.clone(), mode.clone(), shown.clone());
+            let (props, mode, shown) = (props.clone(), mode.clone(), named.clone());
             move || {
                 let places = props.places();
                 let (count, nested) = (places.len(), props.nested());
@@ -147,6 +178,7 @@ impl View for NavigationView {
         let focused = Value::new(reactive::untracked(|| props.bind().get()));
         let keys = {
             let (props, refs, mode, over) = (props.clone(), refs.clone(), mode.clone(), over.clone());
+            let put_away = put_away.clone();
             let focused = focused.clone();
             let rows = rows.clone();
             move |event: &Event| {
@@ -172,7 +204,7 @@ impl View for NavigationView {
                     "End" => count.saturating_sub(1),
                     "Escape" if over.get() => {
                         event.prevent_default();
-                        return over.set(false);
+                        return put_away();
                     }
                     _ => return,
                 };
@@ -185,14 +217,14 @@ impl View for NavigationView {
         };
         let item = {
             let (props, refs, mode, shown, over) =
-                (props.clone(), refs.clone(), mode.clone(), shown.clone(), over.clone());
-            let focused = focused.clone();
+                (props.clone(), refs.clone(), mode.clone(), named.clone(), over.clone());
+            let (focused, put_away) = (focused.clone(), put_away.clone());
             let menu = menu.clone();
             move |(i, depth, is_parent, place): (usize, usize, bool, Place)| {
                 let anchor = refs.get(i);
                 let (opened, chevroned) = (props.expanded(), props.expanded());
                 let (clicked_focus, clicked_anchor) = (focused.clone(), anchor.clone());
-                let menu = menu.clone();
+                let (menu, put_away) = (menu.clone(), put_away.clone());
                 let (tabbed, focus) = (focused.clone(), focused.clone());
                 let is_on = {
                     let props = props.clone();
@@ -230,7 +262,7 @@ impl View for NavigationView {
                                     _ => opened.update(|all| toggled(all, i)),
                                 }
                             } else {
-                                over.set(false);
+                                put_away();
                             }
                         }}
                     >
@@ -277,16 +309,16 @@ impl View for NavigationView {
             }
         };
         let settings = {
-            let (props, mode, shown, over) = (props.clone(), mode.clone(), shown.clone(), over.clone());
+            let (props, mode, shown) = (props.clone(), mode.clone(), named.clone());
             move || {
-                let (props, mode, shown, over) = (props.clone(), mode.clone(), shown.clone(), over.clone());
+                let (props, mode, shown, put_away) = (props.clone(), mode.clone(), shown.clone(), put_away.clone());
                 view! {
                     {(props.on_settings().is_set() && !(mode() == PaneMode::LeftMinimal && !shown())).then(|| {
-                        let (props, mode, shown, over) = (props.clone(), mode.clone(), shown.clone(), over.clone());
+                        let (props, mode, shown, put_away) = (props.clone(), mode.clone(), shown.clone(), put_away.clone());
                         let top = mode.clone();
                         view! {
                             <button label="Settings" style={[if top() == PaneMode::Top { TOP_ITEM } else { ITEM }, END]} on:click={|_| {
-                                over.set(false);
+                                put_away();
                                 props.on_settings().call(());
                             }}>
                                 <icon path={GEAR} stroke={1.4} style={ICON} />
@@ -298,22 +330,27 @@ impl View for NavigationView {
             }
         };
         let pane = {
-            let (mode, shown) = (mode.clone(), shown.clone());
+            let (mode, shown, named) = (mode.clone(), shown.clone(), named.clone());
             move || {
                 let (mode, shown) = (mode(), shown());
                 let width = match (mode, shown) {
                     (PaneMode::Top, _) => TOP,
                     (PaneMode::Left, true) => OPEN,
                     (PaneMode::Left, false) => STRIP,
-                    (PaneMode::LeftCompact, false) => STRIP,
-                    (PaneMode::LeftMinimal, false) => MINIMAL,
-                    _ => OVER,
+                    (_, true) => OPEN,
+                    (_, false) => STRIP,
                 };
-                [PANE, width]
+                let is_over = matches!(mode, PaneMode::LeftCompact | PaneMode::LeftMinimal);
+                [
+                    PANE,
+                    width,
+                    if is_over { APART } else { Style::NONE },
+                    if is_over && named() { OVER } else { Style::NONE },
+                ]
             }
         };
         let list = {
-            let (mode, shown, rows, item) = (mode.clone(), shown.clone(), rows.clone(), item.clone());
+            let (mode, shown, rows, item) = (mode.clone(), named.clone(), rows.clone(), item.clone());
             move || {
                 let visible = !(mode() == PaneMode::LeftMinimal && !shown());
                 visible.then(|| {
@@ -352,9 +389,11 @@ impl View for NavigationView {
         let (resized, frame) = (width.clone(), ElementRef::default());
         let measured = frame.clone();
         let kept = {
-            let (mode, shown) = (mode.clone(), shown.clone());
-            // Where the strip was, while the pane is over the content.
-            move || (mode() == PaneMode::LeftCompact && shown()).then(|| view! { <box style={STRIP} /> })
+            let mode = mode.clone();
+            // The room of the strip: a pane that comes over the content does not move it.
+            move || {
+                matches!(mode(), PaneMode::LeftCompact | PaneMode::LeftMinimal).then(|| view! { <box style={STRIP} /> })
+            }
         };
         let framed = {
             let mode = mode.clone();
@@ -404,9 +443,10 @@ const PANE: Style = css! {
 /// `OpenPaneLength` and `CompactPaneLength`.
 const OPEN: Style = css! { width: 320px; };
 const STRIP: Style = css! { width: 48px; flex-shrink: 0; };
-const MINIMAL: Style = css! { width: 48px; };
+const PANE_CLOSES: Duration = Duration::from_millis(200);
+const APART: Style = css! { position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; };
 const OVER: Style = css! {
-    position: absolute; left: 0; top: 0; bottom: 0; width: 320px; z-index: 1; border-right: 1px solid $flyout-edge;
+    border-right: 1px solid $flyout-edge;
     border-top-right-radius: $radius-panel; border-bottom-right-radius: $radius-panel; background: $acrylic; backdrop-filter: blur(30px) saturate(125%); @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; }
     box-shadow: 0 8px 16px $shadow;
 };

@@ -137,7 +137,10 @@ const FIELD: Style = css! {
     &:focus-visible { outline: 2px solid $focus-outer; outline-offset: 1px; box-shadow: 0 0 0 1px $focus-inner; }
 };
 const GLYPH: Style = css! { width: 14px; height: 14px; color: $text-2; };
-const SHADOWED: Style = css! { border-radius: $radius-panel; background: $flyout; box-shadow: 0 8px 16px $shadow; };
+const SHADOWED: Style = css! {
+    border-radius: $radius-panel; background: $flyout; box-shadow: 0 8px 16px $shadow;
+    transition: opacity 83ms linear; @starting { opacity: 0; } @leaving { opacity: 0; }
+};
 
 /// DatePicker: month, day and year, each a column to scroll through.
 #[derive(Default)]
@@ -596,6 +599,7 @@ const HUGGED: Style = css! { align-self: flex-start; gap: 8px; justify-content: 
 const CHIP: Style = css! { width: 16px; height: 16px; border: 1px solid $card-edge; border-radius: $radius; };
 const FLYOUT_PICKER: Style = css! {
     padding: 16px; border: 1px solid $flyout-edge; border-radius: $radius-panel; box-shadow: 0 8px 16px $shadow;
+    transition: opacity 83ms linear; @starting { opacity: 0; } @leaving { opacity: 0; }
     background: $acrylic; backdrop-filter: blur(30px) saturate(125%);
     @media (prefers-reduced-transparency: reduce) { backdrop-filter: none; background: $flyout; }
 };

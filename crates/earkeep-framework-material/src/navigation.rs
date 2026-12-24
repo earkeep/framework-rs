@@ -609,6 +609,22 @@ fn slide_width(layout: CarouselLayout, place: usize) -> Style {
         CarouselLayout::FullScreen => WHOLE,
     }
 }
+/// Items grow from nothing and shrink to it, together with the gap beside them.
+fn slide_moves(layout: CarouselLayout) -> Style {
+    if layout == CarouselLayout::FullScreen {
+        css! {
+            transition: height 400ms cubic-bezier(0.2, 0, 0, 1), margin-bottom 400ms cubic-bezier(0.2, 0, 0, 1);
+            @leaving { flex: none; height: 0; margin-bottom: -8px; padding: 0; }
+        }
+    } else {
+        css! {
+            transition: width 400ms cubic-bezier(0.2, 0, 0, 1), margin-right 400ms cubic-bezier(0.2, 0, 0, 1),
+                padding 400ms cubic-bezier(0.2, 0, 0, 1);
+            @starting { width: 0; margin-right: -8px; padding: 0; }
+            @leaving { flex: none; width: 0; margin-right: -8px; padding: 0; }
+        }
+    }
+}
 fn slides_shown(layout: CarouselLayout) -> usize {
     match layout {
         CarouselLayout::MultiBrowse => 3,
@@ -711,7 +727,7 @@ component! {
             move || {
                 let first = props.at().get();
                 let count = slides_shown(props.layout());
-                props.items().into_iter().enumerate().skip(first).take(count).map(|(i, item)| (i, i - first, item)).collect::<Vec<_>>()
+                props.items().into_iter().enumerate().skip(first).take(count).collect::<Vec<_>>()
             }
         };
         let layout = props.layout();
@@ -720,15 +736,21 @@ component! {
             Rc::new(move |by| { go(props.at().get() as isize + by); })
         });
         let slide = {
-            let go = go.clone();
-            move |(i, place, (name, fill)): (usize, usize, (String, Style))| {
+            let (go, props) = (go.clone(), props.clone());
+            move |(i, (name, fill)): (usize, (String, Style))| {
                 let (go, at) = (go.clone(), at(i));
+                // An item stays the same one as it moves, so that its width can follow.
+                let place = {
+                    let props = props.clone();
+                    move || i.saturating_sub(props.at().get())
+                };
+                let (checked, tabbed, sized, titled) = (place.clone(), place.clone(), place.clone(), place);
                 view! {
                     <button
-                        ref={at} label={name.clone()} checked={place == 0} focusable={place == 0}
-                        style={[SLIDE, fill.clone(), slide_width(layout, place)]} on:click={|_| { go(i as isize); }}
+                        ref={at} label={name.clone()} checked={checked() == 0} focusable={tabbed() == 0}
+                        style={[SLIDE, fill.clone(), slide_width(layout, sized()), slide_moves(layout)]} on:click={|_| { go(i as isize); }}
                     >
-                        {(place == 0).then(|| view! { <text style={SLIDE_TEXT}>{name.clone()}</text> })}
+                        {(titled() == 0).then(|| view! { <text style={SLIDE_TEXT}>{name.clone()}</text> })}
                     </button>
                 }
             }
@@ -737,7 +759,7 @@ component! {
             <box role="group" label={props.label()} on:keydown={|e| keys(e)}
                 style={[CAROUSEL, when(layout == CarouselLayout::FullScreen, &FULL), props.style()]}
                 on:pointerdown={start.clone()} on:pointermove={moved.clone()} on:pointerup={dropped.clone()} on:wheel={wheel.clone()}>
-                {repeat(shown(), |s| (s.0, s.1), slide.clone())}
+                {repeat(shown(), |s| s.0, slide.clone())}
             </box>
         }
     };

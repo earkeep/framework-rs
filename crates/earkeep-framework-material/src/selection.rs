@@ -528,7 +528,8 @@ const CHIP: Style = css! {
     position: relative; overflow: hidden; flex-shrink: 0; height: 32px; gap: 8px; padding: 0 16px;
     border: 1px solid $outline-variant; border-radius: $radius; font-family: $sans; font-size: $text-size; font-weight: 500;
     letter-spacing: 0.1px; white-space: nowrap; color: $text-2;
-    transition: background 150ms ease, border-radius 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
+    transition: color 150ms ease, background 150ms ease, padding-left 150ms ease,
+        border-radius 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
     &:hover { background: color-mix(in srgb, transparent, $text-2 8%); }
     &:focus-visible { outline: 3px solid $secondary; outline-offset: 2px; } &:disabled { opacity: 0.38; }
 };
@@ -543,6 +544,11 @@ const CHIP_ELEVATED: Style = css! {
 };
 const CHIP_ICON: Style = css! { width: 18px; height: 18px; flex-shrink: 0; color: $primary; };
 const CHIP_ICON_ON: Style = css! { color: $on-secondary-container; };
+/// The check makes its own room. Going, it takes the gap beside it along.
+const CHIP_CHECK: Style = css! {
+    transition: width 150ms ease, margin-right 150ms ease, opacity 150ms ease;
+    @starting { width: 0; opacity: 0; } @leaving { width: 0; margin-right: -8px; opacity: 0; }
+};
 const CHIP_INK: Style = css! { color: $text-2; };
 const CHIP_INK_ON: Style = css! { color: $on-secondary-container; };
 
@@ -584,7 +590,7 @@ component! {
             let (props, is_on) = (props.clone(), is_on.clone());
             move || {
                 if is_on() {
-                    Some(view! { <icon path={paths::CHECK} stroke={2.5} style={[CHIP_ICON, CHIP_ICON_ON]} /> })
+                    Some(view! { <icon path={paths::CHECK} stroke={2.5} style={[CHIP_ICON, CHIP_ICON_ON, when(props.icon().is_none(), &CHIP_CHECK)]} /> })
                 } else {
                     props.icon().map(|picture| view! { <icon src={picture.clone()} style={CHIP_ICON} /> })
                 }

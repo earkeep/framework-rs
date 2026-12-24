@@ -110,8 +110,14 @@ fn a_minimal_pane_opens_over_the_content() {
     let ui = story("Windows/Navigation", "Left minimal");
     assert!(!ui.has_role(Role::Button, "Messages"));
     ui.by_role(Role::Button, "Open navigation").click();
+    let content = || ui.by_role(Role::Main, "").semantics().bounds;
+    let open = content();
     ui.by_role(Role::Button, "Messages").click();
+    ui.advance(Duration::from_millis(100));
+    assert_eq!(content(), open, "the pane goes from over the content, which stays where it is");
+    ui.advance(Duration::from_millis(200));
     assert!(!ui.has_role(Role::Button, "Messages"), "it closes once a place is chosen");
+    assert_eq!(content(), open);
 }
 
 #[test]
@@ -340,4 +346,30 @@ fn a_compact_number_box_steps_from_its_flyout() {
     ui.by_role(Role::TextBox, "Narrow").click();
     ui.by_role(Role::Button, "Increase Narrow").click();
     assert_eq!(ui.by_role(Role::TextBox, "Narrow").value(), "9");
+}
+
+#[test]
+fn rows_of_a_tree_fold_away() {
+    let ui = story("Windows/Collections", "Tree view");
+    // Where the row below those that fold is.
+    let below = || {
+        let rows = ui.all_by_role(Role::Row);
+        rows.iter().find(|r| r.name().starts_with("Home")).unwrap().semantics().bounds.y
+    };
+    let press = |name: &str| {
+        let button = ui.all_by_role(Role::Button).into_iter().find(|b| b.name() == name).unwrap();
+        button.click();
+        ui.advance(Duration::from_millis(60));
+        let part = below();
+        ui.advance(Duration::from_millis(200));
+        part
+    };
+    let open = below();
+    let part = press("Collapse");
+    let closed = below();
+    assert!(closed < part && part < open, "{closed} < {part} < {open}");
+    // And once more, by the same button, which now says the other thing.
+    let part = press("Expand");
+    assert!(closed < part && part < open, "{closed} < {part} < {open}");
+    assert_eq!(below(), open);
 }

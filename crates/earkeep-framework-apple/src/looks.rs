@@ -136,7 +136,7 @@ pub static RADIO: ChoiceLook = ChoiceLook {
     item_on: Style::NONE,
     mark: Some(css! {
         flex-shrink: 0; width: 16px; height: 16px; border: 0px solid $accent; border-radius: 8px; background: $card;
-        box-shadow: 0 0 0 0.5px $text-3, 0 1px 1px $shadow;
+        box-shadow: 0 0 0 0.5px $text-3, 0 1px 1px $shadow; transition: border-width 120ms ease, background 120ms ease;
     }),
     mark_on: css! { border-width: 5px; background: $on-accent; box-shadow: 0 0 0 0px $accent; },
     check: None,
@@ -166,16 +166,22 @@ pub static SEGMENTED: SegmentedLook = SegmentedLook {
         background: $glass-clear; backdrop-filter: blur(1px) saturate(160%); glass: refraction(7px) rim(0.9);
         box-shadow: 0 0 0 0.5px $glass-rim, 0 0 0 1px $glass-edge, 0 4px 12px $shadow-strong;
     },
-    text: css! { font-family: $sans; font-size: $text-size; font-weight: 400; color: $ink; white-space: nowrap; },
-    text_on: css! { color: $on-accent; },
+    text: css! {
+        font-family: $sans; font-size: $text-size; font-weight: 400; color: $ink; white-space: nowrap;
+    },
+    // Gets light as the pill comes under it. Dark again it is at once: glass over it is light.
+    text_on: css! { color: $on-accent; transition: color 150ms linear; },
     icon: css! { width: 15px; height: 15px; color: $ink; },
-    icon_on: css! { color: $on-accent; },
+    icon_on: css! { color: $on-accent; transition: color 150ms linear; },
 };
 
 /// The switch between the panes of a tab view: a capsule in the middle of the top edge.
 pub static TABS: ChoiceLook = ChoiceLook {
     group: css! { display: flex; align-self: center; padding: 3px; border-radius: 16px; background: $well; },
-    item: css! { height: 24px; padding: 0 16px; border-radius: 12px; cursor: default; &:disabled { opacity: 0.45; } },
+    item: css! {
+        height: 24px; padding: 0 16px; border-radius: 12px; cursor: default; transition: background 180ms ease, box-shadow 180ms ease;
+        &:disabled { opacity: 0.45; }
+    },
     item_on: css! { background: $thumb; box-shadow: 0 0 0 0.5px $glass-edge, 0 1px 3px $shadow; },
     mark: None,
     mark_on: Style::NONE,

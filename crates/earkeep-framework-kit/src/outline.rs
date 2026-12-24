@@ -9,9 +9,13 @@
 //! parent, Enter opens what is selected, and a letter goes to the next row that starts with it.
 //! Column headings are buttons, and the edge of a column moves with left and right.
 
-use std::{cell::RefCell, collections::HashMap};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    time::Duration,
+};
 
-use earkeep_framework::{prelude::*, style::Str, tree::Range};
+use earkeep_framework::{lifecycle::clock, prelude::*, reactive, style::Str, tree::Range};
 
 const CHEVRON: &str = "M9 6l6 6-6 6";
 const UP: &str = "M6 15l6-6 6 6";
@@ -219,9 +223,34 @@ struct Table {
     anchor: Value<Option<String>>,
     cursor: Value<Option<String>>,
     widths: Value<Vec<f32>>,
+    /// While rows unfold or fold. Those that come with other data or another order just change.
+    unfolds: Value<bool>,
+    turn: Rc<Cell<u32>>,
 }
 
+const UNFOLD: Duration = Duration::from_millis(160);
+const UNFOLDS: Style = css! {
+    overflow: hidden; transition: height 150ms ease, opacity 150ms ease;
+    @starting { height: 0; opacity: 0; } @leaving { height: 0; opacity: 0; }
+};
+
 impl Table {
+    /// Shows or hides what is in a row.
+    fn unfold(&self, key: &str, is_open: bool) {
+        self.unfolds.set(true);
+        // The rows that go have to know how before they do.
+        reactive::flush();
+        set_open(&self.props.expanded(), key, is_open);
+        let turn = self.turn.get() + 1;
+        self.turn.set(turn);
+        let (unfolds, now) = (self.unfolds.clone(), self.turn.clone());
+        clock::after(UNFOLD, move || {
+            if now.get() == turn {
+                unfolds.set(false);
+            }
+        });
+    }
+
     fn lines(&self) -> Vec<Line> {
         lines(&self.props.rows(), &self.props.expanded().get(), self.props.sort().get())
     }
@@ -261,15 +290,15 @@ impl Table {
 
     fn open(&self, line: &Line) {
         if let Some(is_open) = line.is_open {
-            set_open(&self.props.expanded(), &line.key, !is_open);
+            self.unfold(&line.key, !is_open);
         }
         self.props.on_open().call(line.key.clone());
     }
 
     /// The row is made anew with its new triangle, so it has to take the focus again.
     fn set_open(&self, key: &str, is_open: bool) {
-        set_open(&self.props.expanded(), key, is_open);
-        earkeep_framework::reactive::flush();
+        self.unfold(key, is_open);
+        reactive::flush();
         self.row_ref(key).focus();
     }
 
@@ -474,7 +503,7 @@ fn disclosure(table: Table, line: Line) -> Template {
         let (table, key) = (table.clone(), key.clone());
         move |event: &Event| {
             event.stop();
-            set_open(&table.props.expanded(), &key, !on);
+            table.unfold(&key, !on);
         }
     };
     view! {
@@ -559,7 +588,7 @@ fn row(table: Table, line: Line) -> Template {
         <box
             ref={table.row_ref(&key)} role="row" label={name.clone()} chosen={table.is_on(&key)} level={line.depth as i32 + 1}
             focusable={table.home().as_deref() == Some(&*key)}
-            style={[look.row.clone(), when(is_odd(), &look.row_alt), tone()]}
+            style={[look.row.clone(), when(is_odd(), &look.row_alt), tone(), when(table.unfolds.get(), &UNFOLDS)]}
             on:click={|e| click(e)} on:dblclick={|_| open()}
             on:focus={|_| focus_in.set(true)} on:blur={|_| focus_out.set(false)}
         >
@@ -578,6 +607,8 @@ pub fn outline(props: Props<OutlineProps>, look: &'static OutlineLook) -> Templa
         anchor: Value::default(),
         cursor: Value::default(),
         widths,
+        unfolds: Value::new(false),
+        turn: Rc::default(),
     };
     let headings = {
         let props = props.clone();
@@ -607,7 +638,7 @@ pub fn outline(props: Props<OutlineProps>, look: &'static OutlineLook) -> Templa
         <box style={[look.frame.clone(), props.style()]}>
             {props.header().then(&header)}
             <box role="grid" label={props.label()} style={look.body.clone()} on:keydown={|e| keys(e)}>
-                {repeat(shown(), |l| (l.key.clone(), l.cells.clone(), l.depth, l.is_open), move |l| row(for_row.clone(), l))}
+                {repeat(shown(), |l| (l.key.clone(), l.cells.clone(), l.depth), move |l| row(for_row.clone(), l))}
             </box>
         </box>
     }

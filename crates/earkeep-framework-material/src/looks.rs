@@ -79,6 +79,7 @@ pub static TEXT_FIELD: FieldLook = FieldLook {
     label: css! {
         position: absolute; left: 16px; top: 17px; z-index: 1; font-family: $sans; font-size: $text-large;
         line-height: 22px; color: $text-2; pointer-events: none;
+        transition: top 150ms cubic-bezier(0.2, 0, 0, 1), font-size 150ms cubic-bezier(0.2, 0, 0, 1), line-height 150ms cubic-bezier(0.2, 0, 0, 1), margin-left 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms linear;
     },
     label_up: css! { top: 7px; font-size: $text-small; line-height: 16px; },
     label_focus: css! { color: $primary; },
@@ -95,6 +96,7 @@ pub static OUTLINED_TEXT_FIELD: FieldLook = FieldLook {
     label: css! {
         position: absolute; left: 12px; top: 17px; z-index: 1; padding: 0 4px; background: $surface; font-family: $sans;
         font-size: $text-large; line-height: 22px; color: $text-2; pointer-events: none;
+        transition: top 150ms cubic-bezier(0.2, 0, 0, 1), font-size 150ms cubic-bezier(0.2, 0, 0, 1), line-height 150ms cubic-bezier(0.2, 0, 0, 1), margin-left 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms linear;
     },
     label_up: css! { top: -8px; margin-left: 0; font-size: $text-small; line-height: 16px; },
     label_focus: css! { color: $primary; },

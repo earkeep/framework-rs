@@ -341,7 +341,8 @@ const PIP_V: Style = css! {
     width: 24px; height: 16px; border-radius: $radius; cursor: default;
     &:focus-visible { outline: 2px solid $focus-outer; outline-offset: -3px; }
 };
-const SMALL_DOT: Style = css! { width: 4px; height: 4px; border-radius: 2px; background: $strong-edge; };
+const SMALL_DOT: Style = css! { width: 4px; height: 4px; border-radius: 2px; background: $strong-edge;
+transition: width 167ms cubic-bezier(0, 0, 0, 1), height 167ms cubic-bezier(0, 0, 0, 1), border-radius 167ms cubic-bezier(0, 0, 0, 1); };
 const BIG_DOT: Style = css! { width: 6px; height: 6px; border-radius: 3px; };
 const STEP: Style = css! {
     width: 24px; height: 24px; border-radius: $radius; cursor: default;
