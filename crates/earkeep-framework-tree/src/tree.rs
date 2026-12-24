@@ -11,7 +11,7 @@ use earkeep_framework_style::{Cursor, Decl, Overflow, State, Str, Style, Theme};
 use slotmap::SlotMap;
 
 use crate::{
-    Attr, AttrKind, EventKind, Handler, Next, NodeId, On, Origin, Tag,
+    Attr, AttrKind, EventKind, Handler, Next, NodeId, On, Origin, Playing, Tag,
     node::{Node, States},
 };
 
@@ -88,6 +88,12 @@ pub(crate) struct Inner {
     pub reduced_transparency: bool,
     pub restyle: HashSet<NodeId>,
     pub restyle_all: bool,
+    /// Elements with a transition or an animation under way.
+    pub moving: HashSet<NodeId>,
+    /// Those that go to a size that only the layout knows.
+    pub unmeasured: Vec<NodeId>,
+    /// What came to its end since the last frame, with the name of an animation.
+    pub ended: Vec<(NodeId, EventKind, Str)>,
     /// The next restyle shows another theme, all of it at once and not each part in its own time.
     pub theme_changed: bool,
     pub reflow: bool,
@@ -120,6 +126,7 @@ pub(crate) struct Shared {
     pub state: RefCell<Inner>,
     pub host: RefCell<Rc<dyn Host>>,
     requested: Cell<bool>,
+    pub next_play: Cell<u64>,
 }
 
 impl Default for Tree {
@@ -148,6 +155,9 @@ impl Tree {
                 reduced_transparency: false,
                 restyle: HashSet::from([root]),
                 restyle_all: false,
+                moving: HashSet::new(),
+                unmeasured: vec![],
+                ended: vec![],
                 theme_changed: false,
                 reflow: true,
                 repaint: true,
@@ -172,6 +182,7 @@ impl Tree {
             }),
             host: RefCell::new(Rc::new(NoHost::default())),
             requested: Cell::new(false),
+            next_play: Cell::new(1),
         }))
     }
 
@@ -250,11 +261,16 @@ impl Tree {
             });
         }
     }
+    /// The system's setting. What has an end is then there at once: transitions, animations and
+    /// what leaves. An endless animation goes on, unless its style asks for
+    /// `@media (prefers-reduced-motion: reduce)`.
     pub fn set_reduced_motion(&self, on: bool) {
-        self.edit(|s| {
-            s.reduced_motion = on;
-            s.restyle_all = true;
-        });
+        if self.read(|s| s.reduced_motion != on) {
+            self.edit(|s| {
+                s.reduced_motion = on;
+                s.restyle_all = true;
+            });
+        }
     }
     /// The system's setting. Glass is then opaque, and `prefers-reduced-transparency` holds. A
     /// [`Theme`] can ask for the same.
@@ -301,11 +317,19 @@ impl Tree {
 
     /// Puts `children` into `parent`, in this order. An element that is moved keeps its state.
     pub fn set_children(&self, parent: NodeId, children: Vec<NodeId>) {
-        if self.read(|s| s.nodes[parent].children == children) {
+        if self.children(parent) == children {
             return;
         }
         self.edit(|s| {
             let old = std::mem::take(&mut s.nodes[parent].children);
+            // What is leaving stays behind the one it was behind.
+            let mut children = children;
+            for (i, id) in old.iter().enumerate() {
+                if s.nodes.get(*id).is_some_and(|n| n.gone) {
+                    let before = old[..i].iter().rev().find_map(|b| children.iter().position(|c| c == b));
+                    children.insert(before.map_or(0, |at| at + 1), *id);
+                }
+            }
             for id in old {
                 if let Some(node) = s.nodes.get_mut(id)
                     && node.parent == Some(parent)
@@ -327,20 +351,18 @@ impl Tree {
         });
     }
 
-    /// Deletes an element and what is in it.
+    /// Deletes an element and what is in it. One with `@leaving` in its styles is still seen until
+    /// that is over, but for everything else it is gone.
     pub fn remove(&self, id: NodeId) {
+        if !self.exists(id) {
+            return;
+        }
         let refocus = self.edit(|s| {
-            let parent = s.nodes.get(id).map(|n| n.parent)?;
-            if let Some(parent) = parent.and_then(|p| s.nodes.get_mut(p)) {
-                parent.children.retain(|c| *c != id);
-            }
             let mut refocus = None;
             let mut stack = vec![id];
             while let Some(id) = stack.pop() {
-                let Some(node) = s.nodes.remove(id) else { continue };
-                stack.extend(node.children);
-                s.restyle.remove(&id);
-                s.layers.retain(|l| *l != id);
+                let Some(node) = s.nodes.get(id) else { continue };
+                stack.extend(&node.children);
                 s.window_listeners.retain(|l| *l != id);
                 s.resize_listeners.retain(|l| *l != id);
                 if s.focused == Some(id) {
@@ -356,10 +378,36 @@ impl Tree {
             if s.focused.is_none() && !s.focus_within.is_empty() {
                 s.mark_focus_within();
             }
-            for list in [&mut s.pointer.pressed, &mut s.pointer.captured] {
-                if list.is_some_and(|id| !s.nodes.contains_key(id)) {
-                    *list = None;
+            for held in [s.pointer.pressed, s.pointer.captured].into_iter().flatten() {
+                if s.path(held).contains(&id) {
+                    (s.pointer.pressed, s.pointer.captured) = (None, None);
                 }
+            }
+            refocus
+        });
+        if !self.keep_leaving(id) {
+            self.erase(id);
+        }
+        if let Some(id) = refocus.filter(|id| self.exists(*id)) {
+            self.focus(Some(id));
+        }
+    }
+
+    /// Without a trace, however it wanted to leave.
+    pub(crate) fn erase(&self, id: NodeId) {
+        self.edit(|s| {
+            let Some(parent) = s.nodes.get(id).map(|n| n.parent) else { return };
+            let parent = parent.filter(|p| s.nodes.contains_key(*p));
+            if let Some(parent) = parent {
+                s.nodes[parent].children.retain(|c| *c != id);
+            }
+            let mut stack = vec![id];
+            while let Some(id) = stack.pop() {
+                let Some(node) = s.nodes.remove(id) else { continue };
+                stack.extend(node.children);
+                s.restyle.remove(&id);
+                s.moving.remove(&id);
+                s.layers.retain(|l| *l != id);
             }
             if let Some(parent) = parent {
                 s.reshape(parent);
@@ -367,20 +415,17 @@ impl Tree {
                 s.dirty_layout(parent);
             }
             s.reflow = true;
-            refocus
         });
-        if let Some(id) = refocus.filter(|id| self.exists(*id)) {
-            self.focus(Some(id));
-        }
     }
 
+    /// Not for one that is only still seen while it leaves.
     pub fn exists(&self, id: NodeId) -> bool {
-        self.read(|s| s.nodes.contains_key(id))
+        self.read(|s| s.nodes.get(id).is_some_and(|n| !n.gone))
     }
     pub fn tag(&self, id: NodeId) -> Tag {
         self.read(|s| s.nodes[id].tag)
     }
-    /// How many elements there are, for tests that look for leaks.
+    /// How many elements there are, for tests that look for leaks. Those that leave count.
     pub fn len(&self) -> usize {
         self.read(|s| s.nodes.len())
     }
@@ -391,7 +436,7 @@ impl Tree {
         self.read(|s| s.nodes.get(id)?.parent)
     }
     pub fn children(&self, id: NodeId) -> Vec<NodeId> {
-        self.read(|s| s.nodes[id].children.clone())
+        self.read(|s| s.nodes[id].children.iter().copied().filter(|c| !s.nodes[*c].gone).collect())
     }
     /// From the element up to the root.
     pub(crate) fn path(&self, id: NodeId) -> Vec<NodeId> {
@@ -570,6 +615,9 @@ impl Inner {
         out.push_str(&node.chars);
         let mut inline = true;
         for &child in &node.children {
+            if self.nodes[child].gone {
+                continue;
+            }
             let is_inline = self.nodes[child].is_inline();
             if !(inline && is_inline) && !out.is_empty() && !out.ends_with(' ') {
                 out.push(' ');
@@ -740,10 +788,11 @@ impl Inner {
     /// Remembers which states and conditions an element's styles ask about.
     pub fn note_questions(&mut self, id: NodeId) {
         let node = &mut self.nodes[id];
-        let (mut asks, mut surroundings) = (States::default(), false);
+        let (mut asks, mut surroundings, mut leaves) = (States::default(), false, false);
         let mut look = |decl: &Decl| match decl {
             Decl::When(state, _) => asks.set(*state, true),
             Decl::If(..) => surroundings = true,
+            Decl::Leaving(_) => leaves = true,
             _ => {}
         };
         for style in crate::restyle::defaults(node.tag).iter().chain(&node.styles) {
@@ -751,6 +800,7 @@ impl Inner {
         }
         node.asks = asks;
         node.asks_surroundings = surroundings;
+        node.leaves = leaves;
     }
 
     pub fn scroll_into_view(&mut self, id: NodeId) {
@@ -816,6 +866,11 @@ impl ElementRef {
         if let Some((tree, id)) = self.get() {
             tree.focus(Some(id));
         }
+    }
+    /// Runs the `animation` of a style on the element, on top of what its own styles do. The
+    /// `@keyframes` are in that style.
+    pub fn play(&self, style: &Style) -> Playing {
+        self.get().map_or_else(Playing::none, |(tree, id)| tree.play(id, style))
     }
     pub fn scroll_into_view(&self) {
         if let Some((tree, id)) = self.get() {

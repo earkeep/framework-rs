@@ -99,6 +99,10 @@ impl Ui {
             self.settle();
         }
         clock::advance_to(end);
+        // What moves is where it is at this time, and what ended says so.
+        clock::run_frame();
+        self.settle();
+        self.tree.frame();
         self.settle();
     }
 

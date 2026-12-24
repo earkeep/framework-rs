@@ -169,3 +169,97 @@ fn backdrop_filter_glass_and_their_questions() {
     sheet.apply(&style, &|state| state == State::Indeterminate, &surroundings);
     assert_eq!((sheet.backdrop_filter.len(), sheet.opacity), (0, 0.5));
 }
+
+#[test]
+fn animations() {
+    let found = decls("animation: spin 1s linear infinite, fade 200ms 50ms ease-out 2 alternate both paused");
+    let Decl::Animation(all) = &found[0] else { panic!("{found:?}") };
+    let spin = Animation {
+        name: "spin".into(),
+        seconds: 1.0,
+        timing: Timing::LINEAR,
+        count: Count::Infinite,
+        ..Animation::NONE
+    };
+    let fade = Animation {
+        name: "fade".into(),
+        seconds: 0.2,
+        delay: 0.05,
+        timing: Timing::EASE_OUT,
+        count: Count::Times(2.0),
+        direction: Direction::Alternate,
+        fill: Fill::Both,
+        state: PlayState::Paused,
+    };
+    assert_eq!(all[..], [spin, fade]);
+    assert!(error("animation: 1s linear").0.contains("needs the name"));
+    assert!(error("animation: spin").0.contains("needs a duration"));
+    assert!(error("animation: spin 1s wobble").0.contains("unexpected `wobble`"));
+}
+
+#[test]
+fn keyframes_are_sorted_and_checked() {
+    let found = decls(
+        "@keyframes a { to { opacity: 1 } 20%, 60% { animation-timing-function: linear; margin: 1px 2px } from { opacity: 0 } }",
+    );
+    let Decl::Keyframes(name, frames) = &found[0] else { panic!("{found:?}") };
+    assert_eq!((&**name, frames.iter().map(|f| f.at).collect::<Vec<_>>()), ("a", vec![0.0, 0.2, 0.6, 1.0]));
+    assert_eq!((frames[1].timing.clone(), frames[1].decls.len()), (Some(Timing::LINEAR), 4));
+    assert!(error("@keyframes a { to { display: none } }").0.contains("bit by bit"));
+    error("@keyframes a { middle { opacity: 0 } }");
+    error("@keyframes a { 120% { opacity: 0 } }");
+    error("&:hover { @keyframes a { to { opacity: 0 } } }");
+}
+
+#[test]
+fn parts_of_transitions_and_animations() {
+    let sheet = |css: &str| {
+        let mut s = Sheet::INITIAL;
+        s.apply(&decls(css), &|_| false, &Surroundings::default());
+        s
+    };
+    let s =
+        sheet("transition: opacity 100ms, transform 200ms; transition-delay: 10ms; transition-duration: 1s, 2s, 3s");
+    let seen: Vec<_> = s.transition.iter().map(|t| (t.what, t.seconds, t.delay)).collect();
+    assert_eq!(seen, [(Channel::Opacity, 1.0, 0.01), (Channel::Transform, 2.0, 0.01)]);
+    let s = sheet("transition-duration: 1s; transition-property: width, margin");
+    assert_eq!(
+        s.transition.iter().map(|t| (t.what, t.seconds)).collect::<Vec<_>>(),
+        [(Channel::Width, 1.0), (Channel::Margin, 1.0)]
+    );
+    let s = sheet(
+        "animation-delay: 5ms; animation-name: a, b; animation-duration: 1s; animation-iteration-count: infinite, 3",
+    );
+    let seen: Vec<_> = s.animation.iter().map(|a| (a.name.to_string(), a.seconds, a.delay, a.count.clone())).collect();
+    assert_eq!(seen, [("a".into(), 1.0, 0.005, Count::Infinite), ("b".into(), 1.0, 0.005, Count::Times(3.0))]);
+    assert!(sheet("transition: opacity 1s; transition-property: none").transition.is_empty());
+}
+
+#[test]
+fn every_timing_function() {
+    let at = |css: &str, t: f32| {
+        let found = decls(&format!("transition-timing-function: {css}"));
+        let Decl::TransitionPart(TransitionPart::Timings(all)) = &found[0] else { panic!("{found:?}") };
+        (all[0].at(t) * 1000.0).round() / 1000.0
+    };
+    assert_eq!([at("steps(4)", 0.3), at("steps(4, start)", 0.3), at("steps(3, jump-none)", 0.4)], [0.25, 0.5, 0.5]);
+    assert_eq!([at("steps(3, jump-both)", 0.4), at("step-end", 0.9), at("step-start", 0.0)], [0.5, 0.0, 1.0]);
+    assert_eq!(
+        [at("linear(0, 0.5, 1)", 0.25), at("linear(0, 1.2 50%, 1)", 0.5), at("linear(0, 1.2 50%, 1)", 1.0)],
+        [0.25, 1.2, 1.0]
+    );
+    assert!(error("transition: opacity 1s cubic-bezier(2, 0, 0, 1)").0.contains("go from 0 to 1"));
+    error("transition: opacity 1s linear(1)");
+}
+
+#[test]
+fn transform_origin() {
+    let at = |css: &str| match &decls(&format!("transform-origin: {css}"))[0] {
+        Decl::TransformOrigin(o) => (o.x.clone(), o.y.clone()),
+        other => panic!("{other:?}"),
+    };
+    let part = Length::Percent;
+    assert_eq!(at("top"), (part(0.5), part(0.0)));
+    assert_eq!(at("bottom right"), (part(1.0), part(1.0)));
+    assert_eq!(at("10px 20%"), (Length::Px(10.0), part(0.2)));
+}

@@ -60,6 +60,8 @@ const EVENTS: &[(&str, &str)] = &[
     ("blur", "Blur"),
     ("dismiss", "Dismiss"),
     ("resize", "Resize"),
+    ("transitionend", "TransitionEnd"),
+    ("animationend", "AnimationEnd"),
 ];
 
 fn rt() -> TokenStream {

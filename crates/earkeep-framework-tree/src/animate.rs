@@ -2,10 +2,10 @@
 
 use earkeep_framework_scene::{Affine, Fill, Rect};
 use earkeep_framework_style::{
-    Animated, Background, Color, Filter, Glass, Items, Length, Paint, Sheet, Theme, TransformOp, Transition, token,
+    Background, Channel, Color, Filter, Glass, Length, Paint, Sheet, Theme, TransformOp, Visibility, token,
 };
 
-use crate::{node::Node, restyle::Units};
+use crate::restyle::Units;
 
 /// Pixels and a part of the element's own size.
 type Mixed = (f32, f32);
@@ -76,9 +76,12 @@ pub(crate) struct Look {
     pub outline: (f32, f32, Color),
     pub accent: Color,
     pub caret: Color,
+    pub hidden: bool,
     translate: (Mixed, Mixed),
     scale: (f32, f32),
     rotate: f32,
+    /// The point that a transform leaves where it is.
+    origin: (Mixed, Mixed),
 }
 
 impl Default for Look {
@@ -98,6 +101,8 @@ impl Default for Look {
             translate: ((0.0, 0.0), (0.0, 0.0)),
             scale: (1.0, 1.0),
             rotate: 0.0,
+            hidden: false,
+            origin: ((0.0, 0.5), (0.0, 0.5)),
         }
     }
 }
@@ -155,6 +160,8 @@ impl Look {
             outline: (u.px_or_zero(&s.outline_width), u.px_or_zero(&s.outline_offset), paint(&s.outline_color)),
             accent: paint(&s.accent_color),
             caret: line(&s.caret_color),
+            hidden: s.visibility == Visibility::Hidden,
+            origin: (mixed(&s.transform_origin.x), mixed(&s.transform_origin.y)),
             ..Look::default()
         };
         // Each kind is added up. That is what CSS does for the usual `translate() scale()`; for
@@ -179,18 +186,19 @@ impl Look {
         look
     }
 
-    /// Around the middle of the element, as CSS does by default.
+    /// Around the middle of the element unless `transform-origin` says otherwise.
     pub fn transform(&self, rect: Rect) -> Option<Affine> {
         let ((xp, xf), (yp, yf)) = self.translate;
         if (xp, xf, yp, yf, self.scale, self.rotate) == (0.0, 0.0, 0.0, 0.0, (1.0, 1.0), 0.0) {
             return None;
         }
-        let center = rect.center();
+        let ((ox, ow), (oy, oh)) = self.origin;
+        let (x, y) = (rect.x + ox + ow * rect.w, rect.y + oy + oh * rect.h);
         Some(
-            Affine::translate(center.x + xp + xf * rect.w, center.y + yp + yf * rect.h)
+            Affine::translate(x + xp + xf * rect.w, y + yp + yf * rect.h)
                 .then_inner(&Affine::rotate(self.rotate))
                 .then_inner(&Affine::scale(self.scale.0, self.scale.1))
-                .then_inner(&Affine::translate(-center.x, -center.y)),
+                .then_inner(&Affine::translate(-x, -y)),
         )
     }
 
@@ -203,7 +211,7 @@ impl Look {
     }
 }
 
-fn lerp(a: f32, b: f32, t: f32) -> f32 {
+pub(crate) fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 fn lerp2(a: Mixed, b: Mixed, t: f32) -> Mixed {
@@ -228,101 +236,77 @@ fn fill(a: &Fill, b: &Fill, t: f32) -> Fill {
     }
 }
 
-/// A change that is under way.
-#[derive(Clone, Debug)]
-pub(crate) struct Animation {
-    from: Look,
-    start: f64,
-    transitions: Items<Transition>,
-    end: f64,
+type Shadows = Vec<([f32; 4], Color)>;
+fn shadows(from: &Shadows, to: &Shadows, t: f32) -> Shadows {
+    let clear = |s: &([f32; 4], Color)| (s.0, Color { a: 0, ..s.1 });
+    let pair = |i: usize| {
+        let (a, b) = (from.get(i), to.get(i));
+        let a = a.copied().unwrap_or_else(|| clear(b.expect("one of them")));
+        let b = b.copied().unwrap_or_else(|| clear(&a));
+        (std::array::from_fn(|n| lerp(a.0[n], b.0[n], t)), a.1.mix(b.1, t))
+    };
+    (0..from.len().max(to.len())).map(pair).collect()
 }
 
-impl Animation {
-    fn progress(&self, what: &[Animated], now: f64) -> f32 {
-        let found = self.transitions.iter().rev().find(|t| t.what == Animated::All || what.contains(&t.what));
-        let Some(t) = found else { return 1.0 };
-        let passed = (now - self.start) as f32 - t.delay;
-        if passed <= 0.0 {
-            0.0
-        } else if passed >= t.seconds {
-            1.0
-        } else {
-            t.timing.at(passed / t.seconds)
+impl Look {
+    pub fn is_same(&self, to: &Self, channel: Channel) -> bool {
+        match channel {
+            Channel::Color => self.color == to.color,
+            Channel::Background => self.background == to.background,
+            Channel::BorderColor => self.borders == to.borders,
+            Channel::BorderRadius => self.radii == to.radii,
+            Channel::BoxShadow => self.shadows == to.shadows && self.inset_shadows == to.inset_shadows,
+            Channel::Opacity => self.opacity == to.opacity,
+            Channel::Outline => self.outline == to.outline,
+            Channel::Transform => {
+                (self.translate, self.scale, self.rotate, self.origin) == (to.translate, to.scale, to.rotate, to.origin)
+            }
+            Channel::BackdropFilter => self.backdrop == to.backdrop,
+            Channel::Visibility => self.hidden == to.hidden,
+            _ => true,
         }
     }
 
-    fn at(&self, to: &Look, now: f64) -> Look {
-        use Animated as A;
-        let t = |what: &[Animated]| self.progress(what, now);
-        let from = &self.from;
-        let border = t(&[A::BorderColor]);
-        let radius = t(&[A::BorderRadius]);
-        let transform = t(&[A::Transform]);
-        let shadow = t(&[A::BoxShadow]);
-        let outline = t(&[A::Outline]);
-        let backdrop = t(&[A::BackdropFilter]);
-        let clear = |s: &([f32; 4], Color)| (s.0, Color { a: 0, ..s.1 });
-        let shadows = |from: &[([f32; 4], Color)], to: &[([f32; 4], Color)]| {
-            (0..from.len().max(to.len()))
-                .map(|i| {
-                    let (a, b) = (from.get(i), to.get(i));
-                    let a = a.copied().unwrap_or_else(|| clear(b.expect("one of them")));
-                    let b = b.copied().unwrap_or_else(|| clear(&a));
-                    (std::array::from_fn(|n| lerp(a.0[n], b.0[n], shadow)), a.1.mix(b.1, shadow))
-                })
-                .collect()
-        };
-        Look {
-            background: fill(&from.background, &to.background, t(&[A::Background, A::BackgroundColor])),
-            color: from.color.mix(to.color, t(&[A::Color])),
-            borders: std::array::from_fn(|i| from.borders[i].mix(to.borders[i], border)),
-            radii: std::array::from_fn(|i| lerp2(from.radii[i], to.radii[i], radius)),
-            opacity: lerp(from.opacity, to.opacity, t(&[A::Opacity])),
-            shadows: shadows(&from.shadows, &to.shadows),
-            inset_shadows: shadows(&from.inset_shadows, &to.inset_shadows),
-            backdrop: from.backdrop.mix(to.backdrop, backdrop),
-            outline: (
-                lerp(from.outline.0, to.outline.0, outline),
-                lerp(from.outline.1, to.outline.1, outline),
-                from.outline.2.mix(to.outline.2, outline),
-            ),
-            accent: to.accent,
-            caret: to.caret,
-            translate: (
-                lerp2(from.translate.0, to.translate.0, transform),
-                lerp2(from.translate.1, to.translate.1, transform),
-            ),
-            scale: lerp2(from.scale, to.scale, transform),
-            rotate: lerp(from.rotate, to.rotate, transform),
+    /// Sets one channel to what is between two looks. `t` may be past the ends.
+    pub fn mix(&mut self, from: &Self, to: &Self, channel: Channel, t: f32) {
+        let part = t.clamp(0.0, 1.0);
+        match channel {
+            Channel::Color => self.color = from.color.mix(to.color, part),
+            Channel::Background => self.background = fill(&from.background, &to.background, part),
+            Channel::BorderColor => {
+                self.borders = std::array::from_fn(|i| from.borders[i].mix(to.borders[i], part));
+            }
+            Channel::BorderRadius => {
+                self.radii = std::array::from_fn(|i| {
+                    let (px, of) = lerp2(from.radii[i], to.radii[i], t);
+                    (px.max(0.0), of.max(0.0))
+                });
+            }
+            Channel::BoxShadow => {
+                self.shadows = shadows(&from.shadows, &to.shadows, part);
+                self.inset_shadows = shadows(&from.inset_shadows, &to.inset_shadows, part);
+            }
+            Channel::Opacity => self.opacity = lerp(from.opacity, to.opacity, t).clamp(0.0, 1.0),
+            Channel::Outline => {
+                self.outline = (
+                    lerp(from.outline.0, to.outline.0, t).max(0.0),
+                    lerp(from.outline.1, to.outline.1, t),
+                    from.outline.2.mix(to.outline.2, part),
+                );
+            }
+            Channel::Transform => {
+                self.translate =
+                    (lerp2(from.translate.0, to.translate.0, t), lerp2(from.translate.1, to.translate.1, t));
+                self.scale = lerp2(from.scale, to.scale, t);
+                self.rotate = lerp(from.rotate, to.rotate, t);
+                self.origin = (lerp2(from.origin.0, to.origin.0, t), lerp2(from.origin.1, to.origin.1, t));
+            }
+            Channel::BackdropFilter => self.backdrop = from.backdrop.mix(to.backdrop, part),
+            // Seen from the moment it starts to appear until it has gone.
+            Channel::Visibility => {
+                self.hidden = if t <= 0.0 { from.hidden } else { to.hidden && (t >= 1.0 || from.hidden) };
+            }
+            _ => {}
         }
-    }
-}
-
-impl Node {
-    /// How the element looks at this moment.
-    pub fn look_at(&self, now: f64) -> Look {
-        match &self.animation {
-            Some(animation) if now < animation.end => animation.at(&self.look, now),
-            _ => self.look.clone(),
-        }
-    }
-
-    pub fn is_animating(&self, now: f64) -> bool {
-        self.animation.as_ref().is_some_and(|a| now < a.end)
-    }
-
-    pub fn animate(&mut self, from: Look, to: Look, transitions: &Items<Transition>, now: f64, speed: f32) {
-        if self.look == to && self.animation.is_some() {
-            // Restyled on the way: keep going.
-            return;
-        }
-        let longest = transitions.iter().map(|t| t.seconds + t.delay).fold(0.0, f32::max) * speed;
-        self.animation = (from != to && longest > 0.0).then(|| Animation {
-            from,
-            start: now,
-            transitions: transitions.clone(),
-            end: now + longest as f64,
-        });
-        self.look = to;
     }
 }

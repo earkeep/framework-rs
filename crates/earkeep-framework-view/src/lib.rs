@@ -7,11 +7,13 @@
 //! `view!` writes the calls to the builder in [`el`]; without macros you can write them yourself.
 
 mod builder;
+mod motion;
 mod mount;
 mod template;
 mod view;
 
 pub use builder::{Bind, El, IntoHandler, IntoPart, Live, PartOf, conv, el, handler, live, styles};
+pub use motion::{Animate, Animated, Motion, Spring, set_reduced_motion};
 pub use mount::{Root, mount};
 pub use template::{Children, IntoTemplate, Key, Template, dynamic, fragment, repeat};
 pub use view::{Callback, View, component, scoped};

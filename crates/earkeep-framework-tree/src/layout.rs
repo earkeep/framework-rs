@@ -164,7 +164,7 @@ impl Inner {
         );
         if let Some(line) = baseline {
             let of = &self.nodes[node];
-            let units = self.units(of.font_size);
+            let units = self.units(of.font.size);
             let above = units.px_or_zero(&of.sheet.padding_top) + units.px_or_zero(&of.sheet.border_top_width);
             output.baselines = Baselines::from_first(Some(above + line));
         }

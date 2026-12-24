@@ -22,6 +22,16 @@ pub enum Next {
     At(Duration),
 }
 
+impl Next {
+    pub(crate) fn sooner(self, other: Next) -> Next {
+        match (self, other) {
+            (Next::Now, _) | (_, Next::Now) => Next::Now,
+            (Next::At(a), Next::At(b)) => Next::At(a.min(b)),
+            (Next::Idle, next) | (next, Next::Idle) => next,
+        }
+    }
+}
+
 pub struct Frame {
     pub scene: Scene,
     pub next: Next,
@@ -42,22 +52,17 @@ impl Tree {
             inner.paint(seconds)
         };
         self.tell_resized();
+        self.tell_ended();
         // What is under the pointer may be something else now, without the pointer moving.
         self.refresh_hover();
         let next = self.read(|s| {
-            if s.nodes.values().any(|n| n.placed.visible && n.is_animating(seconds)) {
-                return Next::Now;
-            }
+            let next = s.embedded_next.iter().copied().fold(s.next_move(seconds), Next::sooner);
             let blinks = s.focused.is_some_and(|id| s.nodes[id].editor.is_some()) || s.shown_caret().is_some();
-            if s.embedded_next.contains(&Next::Now) {
-                return Next::Now;
-            }
             if !blinks {
-                let times = s.embedded_next.iter().filter_map(|n| if let Next::At(t) = n { Some(*t) } else { None });
-                return times.min().map_or(Next::Idle, Next::At);
+                return next;
             }
             let since = (now - s.caret_since.min(now)).as_secs_f64();
-            Next::At(s.caret_since + Duration::from_secs_f64(((since / BLINK).floor() + 1.0) * BLINK))
+            next.sooner(Next::At(s.caret_since + Duration::from_secs_f64(((since / BLINK).floor() + 1.0) * BLINK)))
         });
         Frame { scene, next: if self.needs_frame() { Next::Now } else { next } }
     }
@@ -91,17 +96,21 @@ impl Inner {
         // the styles that could make this go on forever; here it ends after a few rounds.
         for _ in 0..4 {
             self.restyle_dirty(now);
+            self.measure_ends();
+            self.tick(now);
+            // Spans follow the font of their text.
+            self.restyle_dirty(now);
             if self.reflow {
                 self.run_layout();
             }
-            self.place_all(now);
+            self.place_all();
             if !self.containers_changed() {
                 break;
             }
             self.check_containers();
         }
         if std::mem::take(&mut self.show_caret) && self.scroll_to_caret() {
-            self.place_all(now);
+            self.place_all();
         }
     }
 
@@ -114,26 +123,26 @@ impl Inner {
         changed
     }
 
-    fn place_all(&mut self, now: f64) {
+    fn place_all(&mut self) {
         let window = Rect::new(0.0, 0.0, self.size.0, self.size.1);
         let top = Placed { clip: Clip::new(window), visible: true, ..Placed::default() };
-        self.place(self.root, Point::default(), Clip::new(window), &top, now);
+        self.place(self.root, Point::default(), Clip::new(window), &top);
         for layer in self.layers.clone() {
             let shown = self.nodes[layer].parent.is_none_or(|p| self.nodes[p].placed.visible);
-            self.place(layer, Point::default(), Clip::new(window), &Placed { visible: shown, ..top.clone() }, now);
+            self.place(layer, Point::default(), Clip::new(window), &Placed { visible: shown, ..top.clone() });
         }
     }
 
     /// `origin` is where the box that positions the element starts, not yet on whole pixels:
     /// rounding as late as here keeps errors from adding up.
-    fn place(&mut self, id: NodeId, origin: Point, clip: Clip, parent: &Placed, now: f64) {
+    fn place(&mut self, id: NodeId, origin: Point, clip: Clip, parent: &Placed) {
         let (scale, window) = (self.scale, self.size);
         let node = &mut self.nodes[id];
         let at = node.layout.location;
         let origin = Point::new(origin.x + at.x, origin.y + at.y);
         let exact = Rect::new(origin.x, origin.y, node.layout.size.width, node.layout.size.height);
         let rect = exact.snap(scale);
-        let look = node.look_at(now);
+        let look = node.shown().clone();
         let shown = parent.visible && node.taffy.display != taffy::Display::None;
         let mut placed = Placed {
             rect,
@@ -150,7 +159,7 @@ impl Inner {
         if !shown {
             for child in node.children.clone() {
                 if self.nodes[child].tag != Tag::Layer {
-                    self.place(child, origin, clip, &placed, now);
+                    self.place(child, origin, clip, &placed);
                 }
             }
             return;
@@ -205,7 +214,7 @@ impl Inner {
             if !self.nodes[child].taffy.position.is_out_of_flow()
                 || self.nodes[child].taffy.display == taffy::Display::None
             {
-                self.place(child, from, inside, &placed, now);
+                self.place(child, from, inside, &placed);
             }
         }
         for child in hoisted {
@@ -214,7 +223,7 @@ impl Inner {
             }
             // Positioned by this element, but it fades and moves with the one it is in.
             let around = self.nodes[child].parent.map_or(placed.clone(), |p| self.nodes[p].placed.clone());
-            self.place(child, from, inside, &around, now);
+            self.place(child, from, inside, &around);
         }
     }
 
@@ -235,6 +244,12 @@ impl Inner {
     /// Layers from the lowest to the highest: later ones above earlier ones, and one inside
     /// another always above it. A `z-index` goes before all that.
     pub fn stacked_layers(&self) -> Vec<NodeId> {
+        let mut layers = self.painted_layers();
+        layers.retain(|l| !self.nodes[*l].gone);
+        layers
+    }
+    /// With those that are leaving.
+    pub fn painted_layers(&self) -> Vec<NodeId> {
         let depth = |id: &NodeId| self.path(*id).iter().filter(|p| self.nodes[**p].tag == Tag::Layer).count();
         let mut layers = self.layers.clone();
         layers.retain(|l| self.nodes[*l].parent.is_some());
@@ -253,7 +268,7 @@ impl Inner {
 
     fn hit_in(&self, id: NodeId, p: Point) -> Option<NodeId> {
         let node = &self.nodes[id];
-        if !node.placed.visible {
+        if node.gone || !node.placed.visible {
             return None;
         }
         if node.inside.rect.contains(p)

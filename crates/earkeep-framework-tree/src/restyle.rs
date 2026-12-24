@@ -1,16 +1,32 @@
 //! From declarations to what layout and paint need.
 
-use std::cell::RefCell;
+use std::{cell::RefCell, collections::HashSet, rc::Rc};
 
 use earkeep_framework_style::{
-    AlignContent, AlignItems, AutoFlow, Breadth, ContainerType, Display, Env, Family, FlexDirection, FlexWrap,
-    GridLine, Items, Length, LineHeight, Overflow, Position, Repeat, Sheet, State, Str, Style, Surroundings,
-    TextDecoration, Theme, Track, TrackItem, WhiteSpace, live,
+    AlignContent, AlignItems, Animation, AutoFlow, Breadth, ContainerType, Decl, Display, Env, Family, FlexDirection,
+    FlexWrap, GridLine, Items, Keyframe, Length, LineHeight, Overflow, Position, Repeat, Sheet, State, Str, Style,
+    Surroundings, TextDecoration, Theme, Track, TrackItem, WhiteSpace, live,
 };
 use earkeep_framework_text::TextStyle;
 use taffy::prelude::{FromLength, FromPercent, TaffyAuto, TaffyMaxContent, TaffyMinContent, TaffyZero};
 
-use crate::{NodeId, Tag, TitlebarArea, animate::Look, tree::Inner};
+use crate::{
+    NodeId, Tag, TitlebarArea,
+    animate::Look,
+    motion::{Owner, Styled},
+    pose::{Flow, Font, Leading, Pose},
+    tree::Inner,
+};
+
+/// Says what is wrong with a style, once and only while developing.
+fn tell_once(what: &str) {
+    thread_local! {
+        static TOLD: RefCell<HashSet<String>> = RefCell::default();
+    }
+    if cfg!(debug_assertions) && TOLD.with(|told| told.borrow_mut().insert(what.into())) {
+        eprintln!("{what}");
+    }
+}
 
 /// What the framework sets on its own elements, before the author's styles.
 pub(crate) fn defaults(tag: Tag) -> Vec<Style> {
@@ -317,23 +333,21 @@ impl Inner {
 
     pub fn text_style(&self, id: NodeId) -> TextStyle {
         let node = &self.nodes[id];
-        let u = self.units(node.font_size);
         let s = &node.sheet;
         TextStyle {
             families: match &s.font_family {
                 Family::List(list) => list.clone(),
                 Family::Token(token) => self.theme.families(token),
             },
-            size: node.font_size,
-            weight: s.font_weight,
+            size: node.font.size,
+            weight: node.font.weight,
             italic: s.font_style == earkeep_framework_style::FontStyle::Italic,
-            line_height: match &s.line_height {
-                LineHeight::Normal => None,
-                LineHeight::Times(v) => Some(v * node.font_size),
-                LineHeight::Fixed(Length::Percent(v)) => Some(v * node.font_size),
-                LineHeight::Fixed(l) => u.px(l),
+            line_height: match node.font.leading {
+                Leading::Normal => None,
+                Leading::Times(v) => Some(v * node.font.size),
+                Leading::Px(v) => Some(v),
             },
-            letter_spacing: u.px_or_zero(&s.letter_spacing),
+            letter_spacing: node.font.letter_spacing,
             underline: s.text_decoration == TextDecoration::Underline,
             line_through: s.text_decoration == TextDecoration::LineThrough,
         }
@@ -352,8 +366,30 @@ impl Inner {
         self.size
     }
 
-    /// Works out one element's style. Returns whether elements inside depend on what changed.
-    fn restyle(&mut self, id: NodeId, now: f64) {
+    /// What a sheet comes to in pixels and colours. `base_size` is what `em` in a font size means.
+    fn pose(&self, sheet: &Sheet, tag: Tag, base_size: f32) -> Pose {
+        let scale = self.theme.text_scale.unwrap_or(1.0);
+        let size = match &sheet.font_size {
+            Length::Em(v) => v * base_size,
+            Length::Percent(v) => v * base_size,
+            other => self.units(base_size).px(other).map_or(base_size, |px| px * scale),
+        };
+        let units = self.units(size);
+        let font = Font {
+            size,
+            weight: sheet.font_weight,
+            letter_spacing: units.px_or_zero(&sheet.letter_spacing),
+            leading: match &sheet.line_height {
+                LineHeight::Normal => Leading::Normal,
+                LineHeight::Times(v) | LineHeight::Fixed(Length::Percent(v)) => Leading::Times(*v),
+                LineHeight::Fixed(l) => units.px(l).map_or(Leading::Normal, Leading::Px),
+            },
+        };
+        Pose { look: Look::new(sheet, &units), flow: Flow { taffy: layout_style(sheet, tag, &units), font } }
+    }
+
+    /// Works out one element's style.
+    pub fn restyle(&mut self, id: NodeId, now: f64) {
         let Some(node) = self.nodes.get(id) else { return };
         if node.tag == Tag::Chars {
             return;
@@ -384,47 +420,75 @@ impl Inner {
             sheet.letter_spacing = p.letter_spacing.clone();
             sheet.text_decoration = p.text_decoration;
             sheet.font_size = Length::Em(1.0);
-            base_size = parent.font_size;
+            base_size = parent.font.size;
         }
         let (is, first) = (node.is, !node.styled);
         let styles: Vec<Style> = defaults(node.tag).into_iter().chain(node.styles.iter().cloned()).collect();
-        for style in &styles {
-            sheet.apply(&live::decls(style), &|state| is.has(state), &around);
-        }
-        let font_size = {
-            let scale = self.theme.text_scale.unwrap_or(1.0);
-            match &sheet.font_size {
-                Length::Em(v) => v * base_size,
-                Length::Percent(v) => v * base_size,
-                other => self.units(base_size).px(other).map_or(base_size, |px| px * scale),
-            }
-        };
-
-        let units = self.units(font_size);
-        let taffy = layout_style(&sheet, node.tag, &units);
-        let look = Look::new(&sheet, &units);
+        let decls: Vec<_> = styles.iter().map(live::decls).collect();
+        let asks = |state| is.has(state);
+        decls.iter().for_each(|d| sheet.apply(d, &asks, &around));
         // An element that just appeared may start from somewhere else.
-        let starting = first.then(|| {
+        let starting = (first && decls.iter().any(|d| d.iter().any(|d| matches!(d, Decl::Starting(_))))).then(|| {
             let mut start = sheet.clone();
-            styles.iter().for_each(|s| start.apply_starting(&live::decls(s)));
-            Look::new(&start, &units)
+            decls.iter().for_each(|d| start.apply_starting(d, &asks, &around));
+            self.pose(&start, node.tag, base_size)
         });
+        if node.gone {
+            decls.iter().for_each(|d| sheet.apply_leaving(d, &asks, &around));
+        }
+        let pose = self.pose(&sheet, node.tag, base_size);
 
-        let relayout = first || node.taffy != taffy;
+        let mut plays = Vec::new();
+        let mut unplayable = Vec::new();
+        if !sheet.animation.is_empty() || !node.played.is_empty() {
+            let mut add = |all: &Items<Animation>, decls: &[Items<Decl>], owner: Option<&Rc<Owner>>| {
+                let keyframes = Inner::keyframes(decls);
+                let mut any = false;
+                for animation in all.iter().filter(|a| !a.name.is_empty()) {
+                    let Some(frames) = keyframes.get(&*animation.name) else {
+                        tell_once(&format!("there are no `@keyframes {}` in the styles of an element", animation.name));
+                        continue;
+                    };
+                    let stop = |frame: &Keyframe| {
+                        let mut sheet = sheet.clone();
+                        sheet.apply(&frame.decls, &asks, &around);
+                        Inner::stop(frame, self.pose(&sheet, node.tag, base_size))
+                    };
+                    plays.push((animation.clone(), frames.iter().map(stop).collect(), owner.cloned()));
+                    any = true;
+                }
+                any
+            };
+            add(&sheet.animation, &decls, None);
+            for owner in &node.played {
+                let own = [live::decls(&owner.style)];
+                let mut played = Sheet::INITIAL;
+                played.apply(&own[0], &asks, &around);
+                if !add(&played.animation, &own, Some(owner)) {
+                    unplayable.push(owner.id);
+                }
+            }
+        }
+
         let old_text = (!first).then(|| self.text_style(id));
         let old = &self.nodes[id].sheet;
         let text_rules = (old.white_space, old.text_align, old.text_overflow)
             != (sheet.white_space, sheet.text_align, sheet.text_overflow);
-        let duration_scale = if self.reduced_motion || (self.theme_changed && !first) { 0.0 } else { 1.0 };
-
+        let styled = Styled {
+            pose,
+            starting,
+            transitions: sheet.transition.clone(),
+            plays,
+            first,
+            at_once: self.reduced_motion || (self.theme_changed && !first),
+            reduced: self.reduced_motion,
+        };
         let node = &mut self.nodes[id];
+        // Nobody waits for what cannot be played.
+        node.played.retain(|o| !unplayable.contains(&o.id));
         node.styled = true;
-        node.taffy = taffy;
-        node.font_size = font_size;
-        let transitions = sheet.transition.clone();
         node.sheet = sheet;
-        let from = starting.unwrap_or_else(|| node.look_at(now));
-        node.animate(from, look, &transitions, now, duration_scale);
+        let (relayout, _) = self.go_to(id, styled, now);
 
         let reshape = old_text.is_none_or(|old| old != self.text_style(id)) || text_rules;
         if reshape {

@@ -284,6 +284,14 @@ fn reduced_transparency() -> bool {
     false
 }
 
+/// The system's setting. Only macOS is asked.
+fn reduced_motion() -> bool {
+    #[cfg(target_os = "macos")]
+    return objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+    #[cfg(not(target_os = "macos"))]
+    false
+}
+
 impl Running {
     fn open(&mut self, events: &ActiveEventLoop) -> Result<Open, Box<dyn std::error::Error>> {
         let size = |(w, h): (f32, f32)| LogicalSize::new(w as f64, h as f64);
@@ -325,6 +333,8 @@ impl Running {
         let (area, now) = titlebar.arrange(&window);
         tree.set_titlebar(area);
         tree.set_reduced_transparency(reduced_transparency());
+        tree.set_reduced_motion(reduced_motion());
+        earkeep_framework_view::set_reduced_motion(reduced_motion());
         let shown = reactive::Value::new(now);
         let mut template = template();
         if titlebar::DRAWN && titlebar != Titlebar::System {
@@ -479,7 +489,7 @@ impl Open {
 
     fn draw(&mut self, gpu: &Gpu) {
         let frame = self.tree.frame();
-        self.next = frame.next;
+        self.next = if clock::wants_frames() { Next::Now } else { frame.next };
         let (width, height) = frame.scene.size;
         let physical = |v: f32| (v * frame.scene.scale).round() as u32;
         self.surface.resize(gpu, (physical(width), physical(height)));
@@ -636,6 +646,7 @@ impl ApplicationHandler<Wake> for Running {
         match event {
             WindowEvent::CloseRequested => self.close(events),
             WindowEvent::RedrawRequested => {
+                clock::run_frame();
                 work();
                 open.draw(gpu);
             }
@@ -647,6 +658,8 @@ impl ApplicationHandler<Wake> for Running {
             WindowEvent::Focused(_) => {
                 // Who changes the setting comes back to the window.
                 open.tree.set_reduced_transparency(reduced_transparency());
+                open.tree.set_reduced_motion(reduced_motion());
+                earkeep_framework_view::set_reduced_motion(reduced_motion());
                 open.arrange();
             }
             WindowEvent::ModifiersChanged(now) => {
@@ -718,6 +731,9 @@ impl ApplicationHandler<Wake> for Running {
             open.tree.restyle_all();
         }
         let now = clock::now();
+        if open.next == Next::Idle && clock::wants_frames() {
+            open.next = Next::Now;
+        }
         let due = match open.next {
             Next::Now => {
                 open.next = Next::Idle;

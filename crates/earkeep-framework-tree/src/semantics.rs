@@ -208,7 +208,8 @@ impl Tree {
 impl Inner {
     fn describe(&self, id: NodeId, out: &mut Vec<Semantics>) {
         let node = &self.nodes[id];
-        if !node.placed.visible
+        if node.gone
+            || !node.placed.visible
             || node.attrs.decorative
             || node.sheet.visibility == earkeep_framework_style::Visibility::Hidden
         {

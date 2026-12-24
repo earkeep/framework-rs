@@ -151,7 +151,7 @@ impl<T: ToCode> ToCode for Option<T> {
 macro_rules! keywords {
     ($($(#[$doc:meta])* $name:ident { $($(#[$vdoc:meta])* $variant:ident = $css:literal),+ $(,)? })+) => { $(
         $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub enum $name { $($(#[$vdoc])* $variant),+ }
         impl $crate::ToCode for $name {
             const NAME: &'static str = stringify!($name);

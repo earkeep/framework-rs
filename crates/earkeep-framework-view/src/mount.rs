@@ -325,6 +325,7 @@ impl Drop for Root {
         }
         let tree = self.host.tree.clone();
         self.host.children.take().into_iter().for_each(|c| c.unmount(&tree, true));
+        tree.erase_leaving();
         self.life.end();
     }
 }

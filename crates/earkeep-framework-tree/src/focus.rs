@@ -24,7 +24,7 @@ impl Inner {
 
     fn collect_focusable(&self, id: NodeId, out: &mut Vec<NodeId>) {
         let node = &self.nodes[id];
-        if node.styled && node.taffy.display == taffy::Display::None {
+        if node.gone || node.styled && node.taffy.display == taffy::Display::None {
             return;
         }
         if node.can_focus() {

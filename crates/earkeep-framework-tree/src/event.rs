@@ -31,6 +31,10 @@ pub enum EventKind {
     Dismiss,
     /// The element has another size than in the last frame, or has one for the first time.
     Resize,
+    /// A transition of the element came to its end.
+    TransitionEnd,
+    /// An animation of the element came to its end. `value` has the name of its keyframes.
+    AnimationEnd,
 }
 
 impl EventKind {

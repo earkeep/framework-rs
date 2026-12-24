@@ -1,6 +1,6 @@
 # Styling and tokens
 
-`css!` takes the declarations of CSS and checks them when the crate compiles. There are no selectors and no cascade. What there is: flexbox, grid, absolute positions, borders, gradients, shadows (also `inset`), backdrop filters, transforms, transitions, `&:hover`, `&:active`, `&:focus-visible`, `&:focus-within`, `&:disabled`, `&:checked`, `&:indeterminate` and `@media` on the window's size.
+`css!` takes the declarations of CSS and checks them when the crate compiles. There are no selectors and no cascade. What there is: flexbox, grid, absolute positions, borders, gradients, shadows (also `inset`), backdrop filters, transforms, transitions, `@keyframes`, `&:hover`, `&:active`, `&:focus-visible`, `&:focus-within`, `&:disabled`, `&:checked`, `&:indeterminate` and `@media` on the window's size.
 
 ```
 use earkeep_framework::prelude::*;
@@ -15,6 +15,8 @@ const CARD: Style = css! {
 ```
 
 An element takes several: `style={[CARD, SELECTED]}`; later ones win.
+
+How things move has [a chapter of its own](super::motion).
 
 Rust reads the text before the macro does and refuses numbers followed by `e`. Quote those: `font-size: "1.5em"`, `color: "#0ea5e9"`.
 

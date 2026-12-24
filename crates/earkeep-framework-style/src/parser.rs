@@ -125,7 +125,9 @@ fn block(t: &mut Tokens, top: bool) -> Result<Vec<Decl>> {
                     Decl::If(condition, braces(t)?)
                 }
                 Tok::Ident(k) if k == "starting" && top => Decl::Starting(braces(t)?),
-                _ => return t.fail_at(start, "expected @media, @container or @starting"),
+                Tok::Ident(k) if k == "leaving" && top => Decl::Leaving(braces(t)?),
+                Tok::Ident(k) if k == "keyframes" && top => keyframes(t)?,
+                _ => return t.fail_at(start, "expected @media, @container, @starting, @leaving or @keyframes"),
             };
             decls.push(decl);
             continue;
@@ -151,6 +153,41 @@ fn braces(t: &mut Tokens) -> Result<Items<Decl>> {
     let decls = block(t, false)?;
     t.expect('}')?;
     Ok(decls.into())
+}
+
+/// `spin { from { … } 50%, 70% { … } to { … } }`
+fn keyframes(t: &mut Tokens) -> Result<Decl> {
+    let Tok::Ident(name) = t.next() else {
+        return t.fail_at(t.at - 1, "expected the name of the keyframes");
+    };
+    let mut frames: Vec<Keyframe> = Vec::new();
+    t.expect('{')?;
+    while !t.eat_punct('}') {
+        let mut at = Vec::new();
+        loop {
+            at.push(match t.next() {
+                Tok::Ident(word) if word == "from" => 0.0,
+                Tok::Ident(word) if word == "to" => 1.0,
+                Tok::Dimension(n, unit) if unit == "%" && (0.0..=100.0).contains(&n) => n / 100.0,
+                other => return t.fail_at(t.at - 1, format!("expected `from`, `to` or a percentage, found {other}")),
+            });
+            if !t.eat_punct(',') {
+                break;
+            }
+        }
+        let start = t.at;
+        let (mut timing, mut decls) = (None, Vec::new());
+        for decl in braces(t)?.iter() {
+            match decl {
+                Decl::AnimationPart(AnimationPart::Timings(all)) => timing = all.first().cloned(),
+                decl if decl.channel().is_some() => decls.push(decl.clone()),
+                _ => return t.fail_at(start, "a keyframe takes only properties that can change bit by bit, such as `opacity`, `transform` or `height`"),
+            }
+        }
+        frames.extend(at.into_iter().map(|at| Keyframe { at, timing: timing.clone(), decls: decls.clone().into() }));
+    }
+    frames.sort_by(|a, b| a.at.total_cmp(&b.at));
+    Ok(Decl::Keyframes(name.into(), frames.into()))
 }
 
 fn condition(t: &mut Tokens, container: bool) -> Result<Condition> {
@@ -344,6 +381,33 @@ fn declaration(name: &str, start: usize, t: &mut Tokens, out: &mut Vec<Decl>) ->
             out.extend([D::GridRowStart(row), D::GridColumnStart(column)]);
             out.extend([D::GridRowEnd(row_end), D::GridColumnEnd(column_end)]);
         }
+        "transition-property" => {
+            let all = if t.eat_word("none") { vec![] } else { t.list()? };
+            out.push(D::TransitionPart(TransitionPart::Properties(all.into())));
+        }
+        "transition-duration" => out.push(D::TransitionPart(TransitionPart::Durations(times(t)?))),
+        "transition-delay" => out.push(D::TransitionPart(TransitionPart::Delays(times(t)?))),
+        "transition-timing-function" => {
+            out.push(D::TransitionPart(TransitionPart::Timings(t.list()?.into())));
+        }
+        "animation-name" => {
+            let mut all: Vec<Str> = Vec::new();
+            while !t.done() {
+                match t.next() {
+                    Tok::Ident(name) => all.push(if name == "none" { "" } else { &*name }.into()),
+                    other => return t.fail_at(t.at - 1, format!("expected the name of keyframes, found {other}")),
+                }
+                t.eat_punct(',');
+            }
+            out.push(D::AnimationPart(AnimationPart::Names(all.into())));
+        }
+        "animation-duration" => out.push(D::AnimationPart(AnimationPart::Durations(times(t)?))),
+        "animation-delay" => out.push(D::AnimationPart(AnimationPart::Delays(times(t)?))),
+        "animation-timing-function" => out.push(D::AnimationPart(AnimationPart::Timings(t.list()?.into()))),
+        "animation-iteration-count" => out.push(D::AnimationPart(AnimationPart::Counts(t.list()?.into()))),
+        "animation-direction" => out.push(D::AnimationPart(AnimationPart::Directions(t.list()?.into()))),
+        "animation-fill-mode" => out.push(D::AnimationPart(AnimationPart::Fills(t.list()?.into()))),
+        "animation-play-state" => out.push(D::AnimationPart(AnimationPart::States(t.list()?.into()))),
         "background-color" => out.push(D::Background(Background::Color(Paint::parse(t)?))),
         "font-weight" => {
             let named = t.attempt::<f32>();
@@ -421,6 +485,18 @@ const SHORTHANDS: &[&str] = &[
     "grid-column",
     "grid-area",
     "background-color",
+    "transition-property",
+    "transition-duration",
+    "transition-delay",
+    "transition-timing-function",
+    "animation-name",
+    "animation-duration",
+    "animation-delay",
+    "animation-timing-function",
+    "animation-iteration-count",
+    "animation-direction",
+    "animation-fill-mode",
+    "animation-play-state",
 ];
 
 fn closest(name: &str) -> Option<&'static str> {
@@ -960,56 +1036,211 @@ impl Parse for TransformOp {
     }
 }
 
+/// `120ms` or `0.12s`, in seconds.
+fn time(t: &mut Tokens) -> Result<f32> {
+    let seconds = match t.peek() {
+        Tok::Dimension(n, unit) if unit == "ms" => n / 1000.0,
+        Tok::Dimension(n, unit) if unit == "s" => *n,
+        other => return t.fail(format!("expected a time such as `120ms`, found {other}")),
+    };
+    t.next();
+    Ok(seconds)
+}
+fn times(t: &mut Tokens) -> Result<Items<f32>> {
+    let mut all = vec![time(t)?];
+    while t.eat_punct(',') {
+        all.push(time(t)?);
+    }
+    Ok(all.into())
+}
+
+impl Parse for Timing {
+    fn parse(t: &mut Tokens) -> Result<Self> {
+        let timing = match t.peek().clone() {
+            Tok::Ident(word) => {
+                let known = [
+                    ("linear", Timing::LINEAR),
+                    ("ease", Timing::EASE),
+                    ("ease-in", Timing::EASE_IN),
+                    ("ease-out", Timing::EASE_OUT),
+                    ("ease-in-out", Timing::EASE_IN_OUT),
+                    ("step-start", Timing::Steps(1, Jump::Start)),
+                    ("step-end", Timing::Steps(1, Jump::End)),
+                ];
+                match known.into_iter().find(|(name, _)| *name == word) {
+                    Some((_, timing)) => timing,
+                    None => return t.fail(format!("expected a timing function such as `ease-out`, found `{word}`")),
+                }
+            }
+            Tok::Function(name) if name == "cubic-bezier" => {
+                t.next();
+                let mut v = [0.0; 4];
+                for (i, slot) in v.iter_mut().enumerate() {
+                    if i > 0 {
+                        t.expect(',')?;
+                    }
+                    *slot = f32::parse(t)?;
+                }
+                if !(0.0..=1.0).contains(&v[0]) || !(0.0..=1.0).contains(&v[2]) {
+                    return t.fail("the first and the third number of `cubic-bezier()` go from 0 to 1");
+                }
+                Timing::Bezier(v[0], v[1], v[2], v[3])
+            }
+            Tok::Function(name) if name == "steps" => {
+                t.next();
+                let n = i32::parse(t)?.clamp(1, u16::MAX.into()) as u16;
+                Timing::Steps(n, if t.eat_punct(',') { Jump::parse(t)? } else { Jump::End })
+            }
+            Tok::Function(name) if name == "linear" => {
+                t.next();
+                linear(t)?
+            }
+            other => return t.fail(format!("expected a timing function such as `ease-out`, found {other}")),
+        };
+        // The word itself, or the bracket at the end.
+        t.next();
+        Ok(timing)
+    }
+}
+
+/// The points in `linear(0, 0.8 30%, 1)`. Those without a time are spread between their neighbours.
+fn linear(t: &mut Tokens) -> Result<Timing> {
+    let mut points: Vec<(f32, Option<f32>)> = Vec::new();
+    loop {
+        let value = f32::parse(t)?;
+        let mut any = false;
+        while let Tok::Dimension(n, unit) = t.peek()
+            && unit == "%"
+        {
+            points.push((value, Some(n / 100.0)));
+            any = true;
+            t.next();
+        }
+        if !any {
+            points.push((value, None));
+        }
+        if !t.eat_punct(',') {
+            break;
+        }
+    }
+    if *t.peek() != Tok::Punct(')') || points.len() < 2 {
+        return t.fail("`linear()` takes two points or more, as in `linear(0, 0.8 30%, 1)`");
+    }
+    let last = points.len() - 1;
+    points[0].1.get_or_insert(0.0);
+    points[last].1.get_or_insert(1.0);
+    let mut done: Vec<LinearPoint> = Vec::new();
+    for (i, (value, at)) in points.iter().enumerate() {
+        let before = done.last().map_or(0.0, |p: &LinearPoint| p.at);
+        let at = at.unwrap_or_else(|| {
+            let ahead = (i..=last).find_map(|n| points[n].1.map(|at| (n, at)));
+            let (n, next) = ahead.expect("the last one has a time");
+            before + (next.max(before) - before) / (n - i + 1) as f32
+        });
+        done.push(LinearPoint { value: *value, at: if i == 0 { at } else { at.max(before) } });
+    }
+    Ok(Timing::Linear(done.into()))
+}
+
+impl Parse for Count {
+    fn parse(t: &mut Tokens) -> Result<Self> {
+        if t.eat_word("infinite") { Ok(Count::Infinite) } else { Ok(Count::Times(f32::parse(t)?.max(0.0))) }
+    }
+}
+
 impl Parse for Transition {
     fn parse(t: &mut Tokens) -> Result<Self> {
-        let mut it = Transition { what: Animated::All, seconds: 0.0, delay: 0.0, timing: Timing::EASE };
-        let mut times = 0;
+        let mut it = Transition::NONE;
+        let mut found = 0;
         while !t.done() && *t.peek() != Tok::Punct(',') {
-            let index = t.at;
-            match t.next() {
-                Tok::Dimension(n, unit) if unit == "ms" || unit == "s" => {
-                    let seconds = if unit == "ms" { n / 1000.0 } else { n };
-                    if times == 0 {
-                        it.seconds = seconds
-                    } else {
-                        it.delay = seconds
-                    }
-                    times += 1;
+            match t.peek() {
+                Tok::Dimension(..) => {
+                    let seconds = time(t)?;
+                    *if found == 0 { &mut it.seconds } else { &mut it.delay } = seconds;
+                    found += 1;
                 }
-                Tok::Function(name) if name == "cubic-bezier" => {
-                    let mut v = [0.0; 4];
-                    for (i, slot) in v.iter_mut().enumerate() {
-                        if i > 0 {
-                            t.expect(',')?;
-                        }
-                        *slot = f32::parse(t)?;
-                    }
-                    t.expect(')')?;
-                    it.timing = Timing::Bezier(v[0], v[1], v[2], v[3]);
-                }
-                Tok::Function(name) if name == "steps" => {
-                    it.timing = Timing::Steps(i32::parse(t)?.max(1) as u16);
-                    t.expect(')')?;
-                }
-                Tok::Ident(word) => match word.as_str() {
-                    "linear" => it.timing = Timing::LINEAR,
-                    "ease" => it.timing = Timing::EASE,
-                    "ease-in" => it.timing = Timing::Bezier(0.42, 0.0, 1.0, 1.0),
-                    "ease-out" => it.timing = Timing::Bezier(0.0, 0.0, 0.58, 1.0),
-                    "ease-in-out" => it.timing = Timing::Bezier(0.42, 0.0, 0.58, 1.0),
-                    _ => {
-                        t.at = index;
-                        it.what = Animated::parse(t)?;
-                    }
+                _ => match t.attempt::<Timing>() {
+                    Some(timing) => it.timing = timing,
+                    None if matches!(t.peek(), Tok::Function(_)) => it.timing = Timing::parse(t)?,
+                    None => it.what = Channel::parse(t)?,
                 },
-                other => return t.fail_at(index, format!("unexpected {other} in a transition")),
             }
         }
-        if times == 0 { t.fail("a transition needs a duration, as in `opacity 120ms`") } else { Ok(it) }
+        if found == 0 { t.fail("a transition needs a duration, as in `opacity 120ms`") } else { Ok(it) }
     }
 }
 impl Parse for Items<Transition> {
     fn parse(t: &mut Tokens) -> Result<Self> {
         if t.eat_word("none") { Ok(vec![].into()) } else { t.list().map(Into::into) }
+    }
+}
+
+impl Parse for Animation {
+    fn parse(t: &mut Tokens) -> Result<Self> {
+        let mut it = Animation::NONE;
+        let mut found = 0;
+        while !t.done() && *t.peek() != Tok::Punct(',') {
+            if let Tok::Dimension(..) = t.peek() {
+                let seconds = time(t)?;
+                *if found == 0 { &mut it.seconds } else { &mut it.delay } = seconds;
+                found += 1;
+            } else if matches!(t.peek(), Tok::Function(_)) {
+                it.timing = Timing::parse(t)?;
+            } else if let Some(timing) = t.attempt() {
+                it.timing = timing;
+            } else if let Some(count) = t.attempt() {
+                it.count = count;
+            } else if let Some(direction) = t.attempt() {
+                it.direction = direction;
+            } else if let Some(fill) = t.attempt() {
+                it.fill = fill;
+            } else if let Some(state) = t.attempt() {
+                it.state = state;
+            } else {
+                match t.next() {
+                    Tok::Ident(name) if it.name.is_empty() => it.name = name.into(),
+                    other => return t.fail_at(t.at - 1, format!("unexpected {other} in an animation")),
+                }
+            }
+        }
+        if it.name.is_empty() {
+            return t.fail("an animation needs the name of its `@keyframes`, as in `spin 1s linear infinite`");
+        }
+        if found == 0 { t.fail("an animation needs a duration, as in `spin 1s`") } else { Ok(it) }
+    }
+}
+impl Parse for Items<Animation> {
+    fn parse(t: &mut Tokens) -> Result<Self> {
+        if t.eat_word("none") { Ok(vec![].into()) } else { t.list().map(Into::into) }
+    }
+}
+
+/// `top left`, `50% 0`, `center`
+impl Parse for Origin {
+    fn parse(t: &mut Tokens) -> Result<Self> {
+        let mut it = Origin::CENTER;
+        // A single length is x; what has a name knows its side.
+        let mut sides = 0;
+        while !t.done() {
+            let part = |v: f32| Length::Percent(v);
+            if t.eat_word("left") {
+                it.x = part(0.0);
+            } else if t.eat_word("right") {
+                it.x = part(1.0);
+            } else if t.eat_word("top") {
+                it.y = part(0.0);
+            } else if t.eat_word("bottom") {
+                it.y = part(1.0);
+            } else if !t.eat_word("center") {
+                let length = Length::parse(t)?;
+                *if sides == 0 { &mut it.x } else { &mut it.y } = length;
+            }
+            sides += 1;
+        }
+        if (1..=2).contains(&sides) {
+            Ok(it)
+        } else {
+            t.fail("expected one or two of left, right, top, bottom, center or a length")
+        }
     }
 }

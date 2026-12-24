@@ -10,14 +10,17 @@ mod focus;
 mod frame;
 mod input;
 mod layout;
+mod motion;
 mod node;
 mod paint;
+mod pose;
 mod restyle;
 mod semantics;
 mod tree;
 
 pub use event::{Button, Event, EventKind, Handler, KeyPress, Modifiers, On};
 pub use frame::{Frame, Next};
+pub use motion::Playing;
 pub use node::Sort;
 pub use node::{Attr, AttrKind, Draw, NodeId, Origin, Tag};
 pub use paint::Painter;

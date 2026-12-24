@@ -19,6 +19,14 @@ macro_rules! properties {
             If(Condition, Items<Decl>),
             /// `@starting { … }`: what an element that just appeared changes from
             Starting(Items<Decl>),
+            /// `@leaving { … }`: what an element that is taken away changes to before it is gone
+            Leaving(Items<Decl>),
+            /// `@keyframes name { … }`, sorted
+            Keyframes(Str, Items<Keyframe>),
+            /// `transition-duration` and the like
+            TransitionPart(TransitionPart),
+            /// `animation-delay` and the like
+            AnimationPart(AnimationPart),
         }
 
         /// The value of every property for one element, as written: tokens and relative
@@ -32,7 +40,9 @@ macro_rules! properties {
             pub(crate) fn set(&mut self, decl: &Decl) {
                 match decl {
                     $(Decl::$variant(value) => self.$field = value.clone(),)+
-                    Decl::When(..) | Decl::If(..) | Decl::Starting(..) => {}
+                    Decl::TransitionPart(part) => part.apply(&mut self.transition),
+                    Decl::AnimationPart(part) => part.apply(&mut self.animation),
+                    Decl::When(..) | Decl::If(..) | Decl::Starting(..) | Decl::Leaving(..) | Decl::Keyframes(..) => {}
                 }
             }
         }
@@ -60,6 +70,24 @@ macro_rules! properties {
                     Decl::Starting(decls) => {
                         out.push_str("Decl::Starting(");
                         decls.code(out);
+                    }
+                    Decl::Leaving(decls) => {
+                        out.push_str("Decl::Leaving(");
+                        decls.code(out);
+                    }
+                    Decl::Keyframes(name, frames) => {
+                        out.push_str("Decl::Keyframes(");
+                        name.code(out);
+                        out.push(',');
+                        frames.code(out);
+                    }
+                    Decl::TransitionPart(part) => {
+                        out.push_str("Decl::TransitionPart(");
+                        part.code(out);
+                    }
+                    Decl::AnimationPart(part) => {
+                        out.push_str("Decl::AnimationPart(");
+                        part.code(out);
                     }
                 }
                 write!(out, ")").unwrap();
@@ -166,8 +194,10 @@ properties! {
     BackdropFilter backdrop_filter "backdrop-filter": Items<Filter> = Items::Fixed(&[]);
     Glass glass "glass": Glass = Glass::NONE;
     Transform transform "transform": Items<TransformOp> = Items::Fixed(&[]);
+    TransformOrigin transform_origin "transform-origin": Origin = Origin::CENTER;
     WillChange will_change "will-change": WillChange = WillChange::Auto;
     Transition transition "transition": Items<Transition> = Items::Fixed(&[]);
+    Animation animation "animation": Items<Animation> = Items::Fixed(&[]);
     Visibility visibility "visibility": Visibility = Visibility::Visible;
     ObjectFit object_fit "object-fit": ObjectFit = ObjectFit::Fill;
     AccentColor accent_color "accent-color": Paint = Paint::Token(token::accent);
@@ -248,10 +278,18 @@ impl Sheet {
     }
 
     /// Applies the `@starting` blocks.
-    pub fn apply_starting(&mut self, decls: &[Decl]) {
+    pub fn apply_starting(&mut self, decls: &[Decl], is: &dyn Fn(State) -> bool, around: &Surroundings) {
         for decl in decls {
             if let Decl::Starting(inner) = decl {
-                inner.iter().for_each(|d| self.set(d));
+                self.apply(inner, is, around);
+            }
+        }
+    }
+    /// Applies the `@leaving` blocks.
+    pub fn apply_leaving(&mut self, decls: &[Decl], is: &dyn Fn(State) -> bool, around: &Surroundings) {
+        for decl in decls {
+            if let Decl::Leaving(inner) = decl {
+                self.apply(inner, is, around);
             }
         }
     }
@@ -261,8 +299,67 @@ impl Decl {
     /// Calls `f` with this and every declaration inside it.
     pub fn visit(&self, f: &mut dyn FnMut(&Decl)) {
         f(self);
-        if let Decl::When(_, inner) | Decl::If(_, inner) | Decl::Starting(inner) = self {
-            inner.iter().for_each(|d| d.visit(f));
+        match self {
+            Decl::When(_, inner) | Decl::If(_, inner) | Decl::Starting(inner) | Decl::Leaving(inner) => {
+                inner.iter().for_each(|d| d.visit(f));
+            }
+            Decl::Keyframes(_, frames) => frames.iter().flat_map(|k| k.decls.iter()).for_each(|d| d.visit(f)),
+            _ => {}
         }
+    }
+
+    /// What a keyframe with this changes, or `None` for what cannot change bit by bit.
+    pub fn channel(&self) -> Option<Channel> {
+        use Channel as C;
+        Some(match self {
+            Decl::Color(_) => C::Color,
+            Decl::Background(_) => C::Background,
+            Decl::BorderTopColor(_)
+            | Decl::BorderRightColor(_)
+            | Decl::BorderBottomColor(_)
+            | Decl::BorderLeftColor(_) => C::BorderColor,
+            Decl::RadiusTopLeft(_)
+            | Decl::RadiusTopRight(_)
+            | Decl::RadiusBottomRight(_)
+            | Decl::RadiusBottomLeft(_) => C::BorderRadius,
+            Decl::BoxShadow(_) => C::BoxShadow,
+            Decl::Opacity(_) => C::Opacity,
+            Decl::OutlineWidth(_) | Decl::OutlineColor(_) | Decl::OutlineOffset(_) => C::Outline,
+            Decl::Transform(_) | Decl::TransformOrigin(_) => C::Transform,
+            Decl::BackdropFilter(_) | Decl::Glass(_) => C::BackdropFilter,
+            Decl::Visibility(_) => C::Visibility,
+            Decl::Width(_) => C::Width,
+            Decl::Height(_) => C::Height,
+            Decl::MinWidth(_) => C::MinWidth,
+            Decl::MinHeight(_) => C::MinHeight,
+            Decl::MaxWidth(_) => C::MaxWidth,
+            Decl::MaxHeight(_) => C::MaxHeight,
+            Decl::Top(_) => C::Top,
+            Decl::Right(_) => C::Right,
+            Decl::Bottom(_) => C::Bottom,
+            Decl::Left(_) => C::Left,
+            Decl::MarginTop(_) => C::MarginTop,
+            Decl::MarginRight(_) => C::MarginRight,
+            Decl::MarginBottom(_) => C::MarginBottom,
+            Decl::MarginLeft(_) => C::MarginLeft,
+            Decl::PaddingTop(_) => C::PaddingTop,
+            Decl::PaddingRight(_) => C::PaddingRight,
+            Decl::PaddingBottom(_) => C::PaddingBottom,
+            Decl::PaddingLeft(_) => C::PaddingLeft,
+            Decl::BorderTopWidth(_)
+            | Decl::BorderRightWidth(_)
+            | Decl::BorderBottomWidth(_)
+            | Decl::BorderLeftWidth(_) => C::BorderWidth,
+            Decl::RowGap(_) => C::RowGap,
+            Decl::ColumnGap(_) => C::ColumnGap,
+            Decl::FlexGrow(_) => C::FlexGrow,
+            Decl::FlexShrink(_) => C::FlexShrink,
+            Decl::FlexBasis(_) => C::FlexBasis,
+            Decl::FontSize(_) => C::FontSize,
+            Decl::FontWeight(_) => C::FontWeight,
+            Decl::LetterSpacing(_) => C::LetterSpacing,
+            Decl::LineHeight(_) => C::LineHeight,
+            _ => return None,
+        })
     }
 }

@@ -6,7 +6,9 @@ use earkeep_framework_text::{Editor, Paragraph};
 
 use crate::{
     Handler, Next, Painter, Role, Tree,
-    animate::{Animation, Look},
+    animate::Look,
+    motion::{Motion, Owner},
+    pose::Font,
 };
 
 slotmap::new_key_type! {
@@ -253,9 +255,14 @@ pub(crate) struct Node {
     pub asks_surroundings: bool,
     pub is: States,
     pub sheet: Sheet,
-    pub font_size: f32,
+    /// How its text is set right now.
+    pub font: Font,
     /// Has been styled at least once.
     pub styled: bool,
+    /// Has a `@leaving` in its styles.
+    pub leaves: bool,
+    /// Was taken away, and is only still seen.
+    pub gone: bool,
 
     pub taffy: taffy::Style,
     pub cache: taffy::Cache,
@@ -281,8 +288,11 @@ pub(crate) struct Node {
     /// The content's size when `@container` conditions were last answered.
     pub container_was: (f32, f32),
     pub size_was: Option<(f32, f32)>,
+    /// What the styles say. While something moves, [`Node::shown`] differs.
     pub look: Look,
-    pub animation: Option<Animation>,
+    pub motion: Option<Box<Motion>>,
+    /// Animations that code started.
+    pub played: Vec<Rc<Owner>>,
 }
 
 impl Node {
@@ -299,8 +309,10 @@ impl Node {
             asks_surroundings: false,
             is: States::default(),
             sheet: Sheet::INITIAL,
-            font_size: 14.0,
+            font: Font::default(),
             styled: false,
+            leaves: false,
+            gone: false,
             taffy: taffy::Style::default(),
             cache: taffy::Cache::new(),
             layout: taffy::Layout::new(),
@@ -317,7 +329,8 @@ impl Node {
             container_was: (-1.0, -1.0),
             size_was: None,
             look: Look::default(),
-            animation: None,
+            motion: None,
+            played: vec![],
         }
     }
 

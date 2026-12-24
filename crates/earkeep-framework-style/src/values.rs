@@ -1,7 +1,7 @@
 use std::fmt;
 
 use crate::{
-    ColorToken, FamilyToken, Items, LengthToken, Str, ToCode,
+    ColorToken, Decl, FamilyToken, Items, LengthToken, Str, ToCode,
     code::{data, keywords},
 };
 
@@ -233,17 +233,56 @@ data! {
     enum TransformOp { Translate(x: Length, y: Length), Scale(x: f32, y: f32), Rotate(radians: f32) }
 }
 data! {
-    enum Timing { Bezier(x1: f32, y1: f32, x2: f32, y2: f32), Steps(n: u16) }
+    /// How a change goes from its start to its end.
+    enum Timing {
+        Bezier(x1: f32, y1: f32, x2: f32, y2: f32),
+        Steps(n: u16, jump: Jump),
+        /// `linear()`: straight lines between points. For springs and bounces.
+        Linear(points: Items<LinearPoint>),
+    }
+}
+data! {
+    /// How far the change is (`value`) after the part `at` of its time.
+    struct LinearPoint { value: f32, at: f32 }
+}
+keywords! {
+    /// Where `steps()` jumps.
+    Jump {
+        End = "jump-end", Start = "jump-start", None = "jump-none", Both = "jump-both",
+        EndShort = "end", StartShort = "start",
+    }
 }
 impl Timing {
     pub const LINEAR: Timing = Timing::Bezier(0.0, 0.0, 1.0, 1.0);
     pub const EASE: Timing = Timing::Bezier(0.25, 0.1, 0.25, 1.0);
+    pub const EASE_IN: Timing = Timing::Bezier(0.42, 0.0, 1.0, 1.0);
+    pub const EASE_OUT: Timing = Timing::Bezier(0.0, 0.0, 0.58, 1.0);
+    pub const EASE_IN_OUT: Timing = Timing::Bezier(0.42, 0.0, 0.58, 1.0);
 
     /// How far along the change is after the part `t` of its time.
     pub fn at(&self, t: f32) -> f32 {
         let t = t.clamp(0.0, 1.0);
-        match *self {
-            Timing::Steps(n) => (t * n as f32).floor() / n as f32,
+        match self {
+            Timing::Steps(n, jump) => {
+                let (n, step) = (*n as f32, (t * *n as f32).floor());
+                let (step, all) = match jump {
+                    Jump::End | Jump::EndShort => (step, n),
+                    Jump::Start | Jump::StartShort => (step + 1.0, n),
+                    Jump::None => (step, (n - 1.0).max(1.0)),
+                    Jump::Both => (step + 1.0, n + 1.0),
+                };
+                (step / all).min(1.0)
+            }
+            Timing::Linear(points) => {
+                let after = points.iter().position(|p| p.at > t).unwrap_or(points.len());
+                match (after.checked_sub(1).and_then(|i| points.get(i)), points.get(after)) {
+                    (Some(a), Some(b)) => a.value + (b.value - a.value) * (t - a.at) / (b.at - a.at),
+                    (Some(only), None) | (None, Some(only)) => only.value,
+                    (None, None) => t,
+                }
+            }
+            // Exact, and what most changes that never end use.
+            Timing::Bezier(x1, y1, x2, y2) if x1 == y1 && x2 == y2 => t,
             Timing::Bezier(x1, y1, x2, y2) => {
                 let curve = |a: f32, b: f32, s: f32| {
                     let r = 1.0 - s;
@@ -253,25 +292,226 @@ impl Timing {
                 let (mut low, mut high) = (0.0f32, 1.0f32);
                 for _ in 0..20 {
                     let middle = (low + high) / 2.0;
-                    if curve(x1, x2, middle) < t { low = middle } else { high = middle }
+                    if curve(*x1, *x2, middle) < t { low = middle } else { high = middle }
                 }
-                curve(y1, y2, (low + high) / 2.0)
+                curve(*y1, *y2, (low + high) / 2.0)
             }
         }
     }
 }
 
 keywords! {
-    /// What a transition animates. Only what is painted: animating a size would lay out the
-    /// page on every frame.
-    Animated {
+    /// What can change bit by bit. What is only painted costs little; a size, a distance or a font
+    /// lays the page out on every frame.
+    Channel {
         All = "all", Color = "color", Background = "background", BackgroundColor = "background-color",
         BorderColor = "border-color", BorderRadius = "border-radius", BoxShadow = "box-shadow", Opacity = "opacity",
-        Outline = "outline", Transform = "transform",
+        Outline = "outline", OutlineColor = "outline-color", OutlineOffset = "outline-offset",
+        OutlineWidth = "outline-width", Transform = "transform",
         /// `backdrop-filter` and `glass`.
-        BackdropFilter = "backdrop-filter",
+        BackdropFilter = "backdrop-filter", Glass = "glass", Visibility = "visibility",
+        Width = "width", Height = "height", MinWidth = "min-width", MinHeight = "min-height",
+        MaxWidth = "max-width", MaxHeight = "max-height",
+        Inset = "inset", Top = "top", Right = "right", Bottom = "bottom", Left = "left",
+        Margin = "margin", MarginTop = "margin-top", MarginRight = "margin-right", MarginBottom = "margin-bottom",
+        MarginLeft = "margin-left",
+        Padding = "padding", PaddingTop = "padding-top", PaddingRight = "padding-right",
+        PaddingBottom = "padding-bottom", PaddingLeft = "padding-left",
+        BorderWidth = "border-width", Gap = "gap", RowGap = "row-gap", ColumnGap = "column-gap",
+        Flex = "flex", FlexGrow = "flex-grow", FlexShrink = "flex-shrink", FlexBasis = "flex-basis",
+        FontSize = "font-size", FontWeight = "font-weight", LetterSpacing = "letter-spacing",
+        LineHeight = "line-height",
+    }
+}
+impl Channel {
+    /// Those that no other one is a part of.
+    pub const PAINT: &[Channel] = &[
+        Channel::Color,
+        Channel::Background,
+        Channel::BorderColor,
+        Channel::BorderRadius,
+        Channel::BoxShadow,
+        Channel::Opacity,
+        Channel::Outline,
+        Channel::Transform,
+        Channel::BackdropFilter,
+        Channel::Visibility,
+    ];
+    /// As [`Channel::PAINT`], for what changes where things are.
+    pub const LAYOUT: &[Channel] = &[
+        Channel::Width,
+        Channel::Height,
+        Channel::MinWidth,
+        Channel::MinHeight,
+        Channel::MaxWidth,
+        Channel::MaxHeight,
+        Channel::Top,
+        Channel::Right,
+        Channel::Bottom,
+        Channel::Left,
+        Channel::MarginTop,
+        Channel::MarginRight,
+        Channel::MarginBottom,
+        Channel::MarginLeft,
+        Channel::PaddingTop,
+        Channel::PaddingRight,
+        Channel::PaddingBottom,
+        Channel::PaddingLeft,
+        Channel::BorderWidth,
+        Channel::RowGap,
+        Channel::ColumnGap,
+        Channel::FlexGrow,
+        Channel::FlexShrink,
+        Channel::FlexBasis,
+        Channel::FontSize,
+        Channel::FontWeight,
+        Channel::LetterSpacing,
+        Channel::LineHeight,
+    ];
+
+    /// Whether what is said of this one goes for `other`, one of the two lists above.
+    pub fn covers(self, other: Channel) -> bool {
+        use Channel as C;
+        self == other
+            || match self {
+                C::All => true,
+                C::BackgroundColor => other == C::Background,
+                C::OutlineColor | C::OutlineOffset | C::OutlineWidth => other == C::Outline,
+                C::Glass => other == C::BackdropFilter,
+                C::Inset => matches!(other, C::Top | C::Right | C::Bottom | C::Left),
+                C::Margin => matches!(other, C::MarginTop | C::MarginRight | C::MarginBottom | C::MarginLeft),
+                C::Padding => matches!(other, C::PaddingTop | C::PaddingRight | C::PaddingBottom | C::PaddingLeft),
+                C::Gap => matches!(other, C::RowGap | C::ColumnGap),
+                C::Flex => matches!(other, C::FlexGrow | C::FlexShrink | C::FlexBasis),
+                _ => false,
+            }
     }
 }
 data! {
-    struct Transition { what: Animated, seconds: f32, delay: f32, timing: Timing }
+    struct Transition { what: Channel, seconds: f32, delay: f32, timing: Timing }
+}
+impl Transition {
+    pub const NONE: Transition = Transition { what: Channel::All, seconds: 0.0, delay: 0.0, timing: Timing::EASE };
+}
+data! {
+    enum Count { Times(n: f32), Infinite }
+}
+keywords! {
+    Direction {
+        Normal = "normal", Reverse = "reverse", Alternate = "alternate", AlternateReverse = "alternate-reverse",
+    }
+    /// What an animation does to the element before it starts and after it ended.
+    Fill { None = "none", Forwards = "forwards", Backwards = "backwards", Both = "both" }
+    PlayState { Running = "running", Paused = "paused" }
+}
+data! {
+    /// One of `animation`. Its `@keyframes` are in the same style or in another one of the element.
+    struct Animation {
+        name: Str,
+        seconds: f32,
+        delay: f32,
+        timing: Timing,
+        count: Count,
+        direction: Direction,
+        fill: Fill,
+        state: PlayState,
+    }
+}
+impl Animation {
+    pub const NONE: Animation = Animation {
+        name: Str::Fixed(""),
+        seconds: 0.0,
+        delay: 0.0,
+        timing: Timing::EASE,
+        count: Count::Times(1.0),
+        direction: Direction::Normal,
+        fill: Fill::None,
+        state: PlayState::Running,
+    };
+}
+data! {
+    /// One part of `transition` for all in the list, as `transition-duration` sets it.
+    enum TransitionPart {
+        Properties(v: Items<Channel>),
+        Durations(v: Items<f32>),
+        Delays(v: Items<f32>),
+        Timings(v: Items<Timing>),
+    }
+}
+data! {
+    /// One part of `animation` for all in the list, as `animation-delay` sets it.
+    enum AnimationPart {
+        Names(v: Items<Str>),
+        Durations(v: Items<f32>),
+        Delays(v: Items<f32>),
+        Timings(v: Items<Timing>),
+        Counts(v: Items<Count>),
+        Directions(v: Items<Direction>),
+        Fills(v: Items<Fill>),
+        States(v: Items<PlayState>),
+    }
+}
+/// Sets one field of all in a list. A shorter list of values starts again, as in CSS; only
+/// `names` makes the list longer or shorter.
+fn spread<T: Clone + 'static, V: Clone>(
+    list: &mut Items<T>,
+    none: &T,
+    values: &[V],
+    names: bool,
+    set: impl Fn(&mut T, V),
+) {
+    let mut all: Vec<T> = list.to_vec();
+    if names || all.is_empty() {
+        // Each starts as the one that was in its place, or as the first did.
+        let old = all.clone();
+        let at = |i: usize| old.get(i % old.len().max(1)).unwrap_or(none).clone();
+        all = (0..values.len()).map(at).collect();
+    }
+    if !values.is_empty() {
+        all.iter_mut().zip(values.iter().cycle()).for_each(|(item, value)| set(item, value.clone()));
+    }
+    *list = all.into();
+}
+impl TransitionPart {
+    pub(crate) fn apply(&self, to: &mut Items<Transition>) {
+        let none = &Transition::NONE;
+        match self {
+            Self::Properties(v) => spread(to, none, v, true, |t, v| t.what = v),
+            Self::Durations(v) => spread(to, none, v, false, |t, v| t.seconds = v),
+            Self::Delays(v) => spread(to, none, v, false, |t, v| t.delay = v),
+            Self::Timings(v) => spread(to, none, v, false, |t, v| t.timing = v),
+        }
+    }
+}
+impl AnimationPart {
+    pub(crate) fn apply(&self, to: &mut Items<Animation>) {
+        let none = &Animation::NONE;
+        match self {
+            Self::Names(v) => spread(to, none, v, true, |a, v| a.name = v),
+            Self::Durations(v) => spread(to, none, v, false, |a, v| a.seconds = v),
+            Self::Delays(v) => spread(to, none, v, false, |a, v| a.delay = v),
+            Self::Timings(v) => spread(to, none, v, false, |a, v| a.timing = v),
+            Self::Counts(v) => spread(to, none, v, false, |a, v| a.count = v),
+            Self::Directions(v) => spread(to, none, v, false, |a, v| a.direction = v),
+            Self::Fills(v) => spread(to, none, v, false, |a, v| a.fill = v),
+            Self::States(v) => spread(to, none, v, false, |a, v| a.state = v),
+        }
+    }
+}
+data! {
+    /// `50% { … }` of `@keyframes`.
+    struct Keyframe {
+        /// From 0 to 1.
+        at: f32,
+        /// How it goes from here to the next one, if not as the animation says.
+        timing: Option<Timing>,
+        decls: Items<Decl>,
+    }
+}
+data! {
+    /// `transform-origin`: the point that stays where it is.
+    struct Origin { x: Length, y: Length }
+}
+impl Origin {
+    pub const CENTER: Origin = Origin { x: Length::Percent(0.5), y: Length::Percent(0.5) };
 }

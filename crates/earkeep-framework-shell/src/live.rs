@@ -160,6 +160,8 @@ fn blocks(source: &str) -> Vec<Block> {
             if chars.get(n).is_some_and(|c| "{([".contains(*c)) {
                 let (mut depth, mut text) = (1, String::new());
                 let (mut statement, mut has_holes) = (String::new(), false);
+                // How deep the `@keyframes` is that this is in: each brace right inside it is a block.
+                let mut frames = None;
                 n += 1;
                 while n < chars.len() {
                     let end = skip(n);
@@ -176,12 +178,20 @@ fn blocks(source: &str) -> Vec<Block> {
                     }
                     match chars[n] {
                         '{' => {
+                            has_holes |= frames != Some(depth) && !statement.trim_start().starts_with(['&', '@']);
                             depth += 1;
-                            has_holes |= !statement.trim_start().starts_with(['&', '@']);
+                            if statement.trim_start().starts_with("@keyframes") {
+                                frames = Some(depth);
+                            }
                             statement.clear();
                         }
                         '(' | '[' => depth += 1,
-                        '}' | ')' | ']' => depth -= 1,
+                        '}' | ')' | ']' => {
+                            if frames == Some(depth) {
+                                frames = None;
+                            }
+                            depth -= 1;
+                        }
                         _ => {}
                     }
                     if depth == 0 {
@@ -214,6 +224,12 @@ fn blocks(source: &str) -> Vec<Block> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keyframes_are_no_holes() {
+        let source = "css! { animation: a 1s; @keyframes a { from { top: 0; } 50%, 60% { top: 1px; } } } css! { @keyframes a { to { top: {x}px; } } } css! { @keyframes a { to { top: 0; } } top: {x}px; }";
+        assert_eq!(blocks(source).iter().map(|b| b.has_holes).collect::<Vec<_>>(), [false, true, true]);
+    }
 
     #[test]
     fn finds_each_style_where_the_compiler_does() {

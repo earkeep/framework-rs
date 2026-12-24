@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use earkeep_framework_scene::{Affine, Clip, Fill, Picture, Point, Prim, Rect, Scene, Shape};
-use earkeep_framework_style::{Color, ColorToken, ObjectFit, Overflow, State, TextAlign, Theme, Visibility, token};
+use earkeep_framework_style::{Color, ColorToken, ObjectFit, Overflow, State, TextAlign, Theme, token};
 use earkeep_framework_text::{Paragraph, Span};
 
 use crate::{
@@ -113,7 +113,7 @@ impl Inner {
         let mut scene =
             Scene { prims: vec![], size: self.size, scale: self.scale, background: self.theme.color(&token::paper) };
         self.paint_node(self.root, &mut scene, now);
-        for layer in self.stacked_layers() {
+        for layer in self.painted_layers() {
             self.paint_node(layer, &mut scene, now);
         }
         scene
@@ -125,8 +125,8 @@ impl Inner {
         if !visible || opacity <= 0.0 {
             return;
         }
-        let look = node.look_at(now);
-        let hidden = node.sheet.visibility == Visibility::Hidden;
+        let look = node.shown().clone();
+        let hidden = look.hidden;
         let around = look.shadows.iter().map(|(s, _)| s[0].abs().max(s[1].abs()) + s[2] + s[3]).fold(0.0, f32::max);
         let around = around.max(look.outline.0 + look.outline.1).max(0.0);
         let on_screen = !transform.bounds(rect.grow(around)).intersect(clip.rect).is_empty();
@@ -204,7 +204,7 @@ impl Inner {
                 let insets = node.insets();
                 // From layout, not from the rounded box, which could be too narrow by a hair.
                 let width = node.layout.size.width - insets[1] - insets[3];
-                let colors: Vec<_> = node.span_owners.iter().map(|o| self.nodes[*o].look_at(now).color).collect();
+                let colors: Vec<_> = node.span_owners.iter().map(|o| self.nodes[*o].shown().color).collect();
                 let color = |span: usize| colors.get(span).copied().unwrap_or(look.color);
                 let at = Point::new(content.x, content.y);
                 let moved = |r: Rect| Rect::new(r.x + at.x, r.y + at.y, r.w, r.h);
@@ -212,7 +212,7 @@ impl Inner {
                 for (i, own) in node.span_owners.iter().enumerate() {
                     let around = self.path(*own).into_iter().take_while(|n| self.nodes[*n].tag != Tag::Text);
                     let around: Vec<_> = around.filter(|n| self.nodes[*n].tag == Tag::Span).collect();
-                    for look in around.iter().rev().map(|n| self.nodes[*n].look_at(now)) {
+                    for look in around.iter().rev().map(|n| self.nodes[*n].shown().clone()) {
                         if !matches!(look.background, Fill::None) {
                             shown.fit(Some(width));
                             shown.behind(i).into_iter().for_each(|r| paint_box(brush, moved(r), [0.0; 4], &look));

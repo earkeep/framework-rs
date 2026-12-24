@@ -10,6 +10,7 @@ The first version.
 - CSS on elements without the cascade: flexbox, grid, gradients, shadows, transforms, transitions, media queries. Styles follow while the app runs.
 - `backdrop-filter` with `blur()`, `saturate()` and `brightness()`, `glass` for a bent and lit edge, `inset` shadows, and `prefers-reduced-transparency`.
 - `&:focus-within`.
+- Motion: `@keyframes` and `animation` with all of their parts, transitions of sizes, distances and fonts, also to and from `auto`, `@starting` and `@leaving` for what appears and goes away, `transform-origin`, `steps()` and `linear()`. `Animated` values with springs, `ElementRef::play`, and both can be awaited. The system's setting for less motion is followed on macOS.
 - A mixed state for checkboxes (`indeterminate`, `&:indeterminate`), masked inputs (`masked`), and roles for menu bars, spin buttons, trees and grids, with `expanded`, `chosen`, `level` and `sort`.
 - Tokens and themes; tokens can be derived from others and extended.
 - Drawing with wgpu; text with parley and swash; SVG.

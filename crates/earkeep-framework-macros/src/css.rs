@@ -28,9 +28,11 @@ impl Text {
         self.css.push_str(text);
     }
 
-    fn read(&mut self, tokens: TokenStream) {
+    /// `frames`: inside `@keyframes`, where each brace starts a block.
+    fn read(&mut self, tokens: TokenStream, frames: bool) {
         // `&` and `@` start something with a block; elsewhere braces are a hole.
-        let (mut fresh, mut block, mut dollar) = (true, false, false);
+        let (mut fresh, mut block, mut dollar) = (true, frames, false);
+        let (mut at, mut keyframes) = (false, false);
         for token in tokens {
             let span = token.span();
             match token {
@@ -49,14 +51,10 @@ impl Text {
                     let (a, b) = (group.span_open(), group.span_close());
                     self.push(open, a, a.start(), a.end());
                     let was_block = close == "}";
-                    if was_block {
-                        self.read(group.stream())
-                    } else {
-                        self.read_value(group.stream())
-                    }
+                    self.read(group.stream(), was_block && keyframes);
                     self.push(close, b, b.start(), b.end());
                     if was_block {
-                        (fresh, block) = (true, false);
+                        (fresh, block, keyframes) = (true, frames, false);
                     }
                     continue;
                 }
@@ -64,28 +62,26 @@ impl Text {
                     if fresh && matches!(p.as_char(), '&' | '@') {
                         block = true;
                     }
+                    at = p.as_char() == '@';
                     self.push(&p.as_char().to_string(), span, span.start(), span.end());
                     fresh = p.as_char() == ';';
                     dollar = p.as_char() == '$';
                     if fresh {
-                        block = false;
+                        block = frames;
                     }
                     continue;
                 }
                 TokenTree::Literal(literal) => self.literal(&literal.to_string(), span),
                 TokenTree::Ident(ident) => {
+                    keyframes |= at && ident == "keyframes";
                     if dollar {
                         self.tokens.insert(ident.to_string(), span);
                     }
                     self.push(&ident.to_string(), span, span.start(), span.end());
                 }
             }
-            (fresh, dollar) = (false, false);
+            (fresh, dollar, at) = (false, false, false);
         }
-    }
-
-    fn read_value(&mut self, tokens: TokenStream) {
-        self.read(tokens);
     }
 
     fn literal(&mut self, text: &str, span: Span) {
@@ -150,7 +146,7 @@ fn parse(css: &str) -> std::result::Result<Vec<Decl>, ParseError> {
 
 pub fn expand(input: TokenStream) -> Result<TokenStream> {
     let mut text = Text::default();
-    text.read(input);
+    text.read(input, false);
     // `$text-2` is three tokens to Rust; take the names from the text.
     let mut names = BTreeMap::new();
     for (at, _) in text.css.match_indices('$') {
