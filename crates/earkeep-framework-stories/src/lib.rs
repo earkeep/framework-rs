@@ -19,11 +19,19 @@ pub struct Story<V: View> {
     fill: Vec<Fill>,
     props: Option<V::Props>,
     size: Option<(f32, f32)>,
+    window: Option<WholeWindow>,
+}
+
+/// Says that a story is a whole window without a title bar, in which the system's buttons lie over the page.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WholeWindow {
+    /// That of `Window::titlebar_height`, if the app's window has one.
+    pub titlebar_height: Option<f32>,
 }
 
 impl<V: View> Story<V> {
     fn empty() -> Self {
-        Self { stub: None, fill: vec![], props: None, size: None }
+        Self { stub: None, fill: vec![], props: None, size: None, window: None }
     }
 
     /// The view over a stub of its ViewModel.
@@ -84,9 +92,21 @@ impl<V: View> Story<V> {
         self
     }
 
+    /// It is the whole window of an app that opens it with `Window::without_titlebar`. The gallery then shows the
+    /// buttons of macOS or Windows over it, and gives the page their `env(titlebar-…)`.
+    pub fn without_titlebar(mut self) -> Self {
+        self.window = Some(WholeWindow::default());
+        self
+    }
+    /// The same for `Window::titlebar_height`.
+    pub fn titlebar_height(mut self, height: f32) -> Self {
+        self.window = Some(WholeWindow { titlebar_height: Some(height) });
+        self
+    }
+
     /// The same state, drawn by another view of the same ViewModel. For comparing proposals.
     pub fn drawn_by<W: View<Vm = V::Vm, Props = V::Props>>(self) -> Story<W> {
-        Story { stub: self.stub, fill: self.fill, props: self.props, size: self.size }
+        Story { stub: self.stub, fill: self.fill, props: self.props, size: self.size, window: self.window }
     }
 }
 
@@ -95,11 +115,13 @@ pub struct AnyStory {
     pub template: Template,
     pub stub: Option<Rc<dyn Any>>,
     pub size: Option<(f32, f32)>,
+    /// If it is a whole window, and not a part of one.
+    pub window: Option<WholeWindow>,
 }
 
 impl<V: View> From<Story<V>> for AnyStory {
     fn from(story: Story<V>) -> Self {
-        let Story { stub, fill, props, size } = story;
+        let Story { stub, fill, props, size, window } = story;
         let props = props.or_else(|| {
             // `()` needs no saying.
             (Box::new(()) as Box<dyn Any>).downcast::<V::Props>().ok().map(|p| *p)
@@ -112,7 +134,7 @@ impl<V: View> From<Story<V>> for AnyStory {
             )
         });
         let template = scoped::<V>(props, move |entries| fill.iter().for_each(|f| f(entries)));
-        Self { template, stub, size }
+        Self { template, stub, size, window }
     }
 }
 

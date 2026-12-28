@@ -6,7 +6,7 @@ use crate::{
 };
 use earkeep_framework::{
     prelude::*,
-    shell::restart::restart,
+    shell::{restart::restart, titlebar::System},
     stories::{self, Entry, Titled},
     style::AnyToken,
 };
@@ -27,6 +27,8 @@ pub struct Themes {
     /// Told the name of the kit, at the start and on each change, for components that pick their looks while the app
     /// runs.
     pub chosen: fn(&str),
+    /// Which canvases there are to see, by title. For an app that shows some stories itself. All of them by default.
+    pub shows: fn(&str) -> bool,
 }
 
 /// A set of components that has the same stories as others, with its own looks. Its canvases are
@@ -62,6 +64,7 @@ impl Themes {
             kit: Value::default(),
             first: "",
             chosen: |_| {},
+            shows: |_| true,
         }
     }
     pub fn is_dark(&self) -> bool {
@@ -74,10 +77,10 @@ impl Themes {
         let (light, dark) = self.kits.get(self.kit.get()).map_or((self.light, self.dark), |k| (k.light, k.dark));
         if self.is_dark() { dark() } else { light() }
     }
-    /// Whether a canvas is that of a kit which is not the chosen one.
+    /// Whether a canvas is left out, or that of a kit which is not the chosen one.
     fn hides(&self, title: &str) -> bool {
         let group = parts(title).0;
-        self.kits.iter().position(|k| k.name == group).is_some_and(|i| i != self.kit.get())
+        !(self.shows)(title) || self.kits.iter().position(|k| k.name == group).is_some_and(|i| i != self.kit.get())
     }
 }
 
@@ -87,6 +90,34 @@ pub enum Look {
     System,
     Light,
     Dark,
+}
+
+/// Whose buttons the stories of whole windows have.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Platform {
+    MacOs,
+    Windows,
+}
+impl Default for Platform {
+    /// The one it runs on. On Linux the buttons are those of Windows.
+    fn default() -> Self {
+        if cfg!(any(target_os = "macos", target_os = "android")) { Self::MacOs } else { Self::Windows }
+    }
+}
+impl Platform {
+    pub const ALL: [Self; 2] = [Self::MacOs, Self::Windows];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::MacOs => "macOS",
+            Self::Windows => "Windows",
+        }
+    }
+    pub(crate) fn system(self) -> System {
+        match self {
+            Self::MacOs => System::MacOs,
+            Self::Windows => System::Windows,
+        }
+    }
 }
 
 /// A canvas on the index.
@@ -151,6 +182,8 @@ pub trait GalleryViewModel {
     /// From light to dark, or back.
     fn flip(&self);
     fn narrow(&self) -> &Value<bool>;
+    /// Where the app runs, if it is not on a phone.
+    fn platform(&self) -> &Value<Platform>;
     /// What the stories are drawn with.
     fn theme(&self) -> Theme;
     /// The names of the kits to switch between.
@@ -187,6 +220,7 @@ pub struct GalleryVm {
     all: &'static [Titled],
     chosen: Value<Option<usize>>,
     narrow: Value<bool>,
+    platform: Value<Platform>,
     themes: Rc<Themes>,
     memory: Rc<dyn Memory>,
     reload: Rc<Reload>,
@@ -223,6 +257,7 @@ impl GalleryVm {
             // What is linked into the program does not change while it runs.
             all: Vec::leak(all),
             narrow: Value::new(picks.narrow),
+            platform: Value::new(picks.platform),
             themes,
             memory,
             store,
@@ -241,7 +276,10 @@ impl GalleryVm {
         life.effect(move || {
             let (canvas, look, narrow) = (this.canvas().map(|t| t.title.clone()), this.look().get(), this.narrow.get());
             let kit = this.themes.kits.get(this.kit()).map(|k| k.name.to_owned());
-            remember(&*this.memory, |p| (p.canvas, p.look, p.narrow, p.kit) = (canvas, look, narrow, kit));
+            let platform = this.platform.get();
+            remember(&*this.memory, |p| {
+                (p.canvas, p.look, p.narrow, p.kit, p.platform) = (canvas, look, narrow, kit, platform);
+            });
         });
         if self.reload.is_on() {
             let this = self.clone();
@@ -337,6 +375,9 @@ impl GalleryViewModel for GalleryVm {
     fn narrow(&self) -> &Value<bool> {
         &self.narrow
     }
+    fn platform(&self) -> &Value<Platform> {
+        &self.platform
+    }
     fn theme(&self) -> Theme {
         self.themes.theme()
     }
@@ -404,7 +445,8 @@ impl GalleryViewModel for GalleryVm {
         }
         let (id, created_at) = stamp();
         let shown = [(self.themes.is_dark(), "dark"), (self.narrow.get(), "narrow")];
-        let shown_as = shown.into_iter().filter(|(on, _)| *on).map(|(_, name)| name.to_owned()).collect();
+        let shown = shown.into_iter().filter(|(on, _)| *on).map(|(_, name)| name.to_owned());
+        let shown_as = shown.chain(comment.shown_as).collect();
         let comment = Comment { id, created_at, canvas: self.title(), shown_as, ..comment };
         self.show(Some(Card { comment, number: None, editing: true }));
     }

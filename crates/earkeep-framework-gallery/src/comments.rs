@@ -47,7 +47,7 @@ pub struct Comment {
     /// Where it was left in the story, for when the element is gone.
     pub point: Spot,
     pub target: Target,
-    /// `dark`, `narrow`.
+    /// `dark`, `narrow`, and `macOS` or `Windows` in a whole window.
     pub shown_as: Vec<String>,
 }
 

@@ -106,6 +106,9 @@ const WAIT: Style = css! {
 };
 const EMPTY: Style = css! { font-family: $sans; color: $text-2; text-align: center; };
 
+/// As high as the toolbar, for the buttons of the window.
+pub const TITLEBAR: f32 = 46.0;
+
 stories! {
     title: "Screens/Editor",
     rows: { "The app": [whole_app], "Without a file": [being_read, cannot_be_read] },
@@ -114,11 +117,11 @@ stories! {
 /// Everything real except the file.
 #[story]
 pub fn whole_app() -> Story<MarkdownApp> {
-    Story::real::<TestOutside>().size(1080.0, 760.0)
+    Story::real::<TestOutside>().size(1080.0, 760.0).titlebar_height(TITLEBAR)
 }
 
 fn screen(loaded: Op<()>) -> Story<Screen> {
-    Story::of(AppStub { loaded: loaded.into(), ..Default::default() }).size(1080.0, 760.0)
+    Story::of(AppStub { loaded: loaded.into(), ..Default::default() }).size(1080.0, 760.0).titlebar_height(TITLEBAR)
 }
 #[story]
 fn being_read() -> Story<Screen> {

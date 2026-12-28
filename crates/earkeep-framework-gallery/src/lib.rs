@@ -21,7 +21,7 @@ pub use camera::{Camera, Sight};
 pub use page::Gallery;
 pub use stage::{StageStub, StageViewModel, StageVm};
 pub use theme::token::{dark, light};
-pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Kit, Look, Themes};
+pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Kit, Look, Platform, Themes};
 
 use std::sync::OnceLock;
 
@@ -48,7 +48,7 @@ struct Outside {
 
 /// Opens the gallery with the app's themes: `run(token::light, token::dark, token::find)`.
 pub fn run(light: fn() -> Theme, dark: fn() -> Theme, find: fn(&str) -> Option<AnyToken>) {
-    open(Themes::of(light, dark), find);
+    open(Rc::new(Themes::of(light, dark)), find);
 }
 
 static KITS: OnceLock<&'static [Kit]> = OnceLock::new();
@@ -63,13 +63,17 @@ pub fn run_kits(kits: &'static [Kit]) {
 /// `earkeep-framework-native`. It starts with the kit named `first`, and `chosen` is told the name of the kit
 /// at the start and on each change.
 pub fn run_kits_with(kits: &'static [Kit], first: &'static str, chosen: fn(&str)) {
-    let kits = *KITS.get_or_init(|| kits);
-    let find = |name: &str| KITS.get()?.iter().find_map(|k| (k.find)(name));
-    open(Themes { kits, first, chosen, ..Themes::new() }, find);
+    run_themes(Rc::new(Themes { kits, first, chosen, ..Themes::new() }));
 }
 
-fn open(themes: Themes, find: fn(&str) -> Option<AnyToken>) {
-    let themes = Rc::new(themes);
+/// [`run_kits_with`] and all else that [`Themes`] can say, such as which canvases to leave out. Stories that hold on
+/// to `themes` can follow what is chosen in the gallery, and choose it.
+pub fn run_themes(themes: Rc<Themes>) {
+    KITS.get_or_init(|| themes.kits);
+    open(themes, |name| KITS.get()?.iter().find_map(|k| (k.find)(name)));
+}
+
+fn open(themes: Rc<Themes>, find: fn(&str) -> Option<AnyToken>) {
     // The gallery around the stories is light or dark as they are.
     let look = |system_is_dark: bool| {
         let themes = themes.clone();

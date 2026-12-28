@@ -5,7 +5,11 @@ use std::{cell::RefCell, collections::BTreeMap, fs, path::PathBuf};
 use earkeep_framework::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::{camera::Camera, comments::Folder, vm::Look};
+use crate::{
+    camera::Camera,
+    comments::Folder,
+    vm::{Look, Platform},
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -15,6 +19,7 @@ pub struct Picks {
     pub look: Look,
     pub kit: Option<String>,
     pub narrow: bool,
+    pub platform: Platform,
     pub cameras: BTreeMap<String, Camera>,
 }
 

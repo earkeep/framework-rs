@@ -155,6 +155,7 @@ impl Screen {
                 ..Default::default()
             })
             .size(980.0, 640.0)
+            .without_titlebar()
     }
 }
 fn find(tree: &Tree, path: &[&str]) -> Id {
@@ -166,7 +167,7 @@ fn find(tree: &Tree, path: &[&str]) -> Id {
 
 #[story]
 pub fn whole_app() -> Story<DiskApp> {
-    Story::real::<TestOutside>().size(980.0, 640.0)
+    Story::real::<TestOutside>().size(980.0, 640.0).without_titlebar()
 }
 #[story]
 fn scan_has_just_started() -> Story<Page> {

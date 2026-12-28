@@ -84,6 +84,92 @@ pub fn controls(shown: Value<Shown>, act: Rc<dyn Fn(Control)>) -> Template {
     })
 }
 
+/// The round buttons of macOS, drawn. Only for pictures of a window: in a real one they are the system's own.
+fn lights(height: f32) -> Template {
+    let css = |css: &str| Style::parse(css).expect("valid");
+    let layer = css(&format!(
+        "position: absolute; top: 0; left: {}px; height: {height}px; z-index: 1000; display: flex; align-items: center;
+        gap: {}px; app-region: no-drag",
+        lights_margin(height, LIGHT),
+        LIGHTS_STEP - LIGHT,
+    ));
+    let button = css(&format!(
+        "width: {LIGHT}px; height: {LIGHT}px; min-height: 0; padding: 0; display: flex; align-items: center;
+        justify-content: center; border-radius: 7px; cursor: default"
+    ));
+    let icon = css("width: 8px; height: 8px; color: #00000099");
+    // The signs in them show while the pointer is over any of the three.
+    let is_over = Value::new(false);
+    let one = |name: &'static str, color: &str, path: &'static str| {
+        let press = On { prevent: true, ..On::new(EventKind::PointerDown) };
+        let (icon, is_over) = (icon.clone(), is_over.clone());
+        el(Tag::Button)
+            .label(name)
+            .focusable(false)
+            .style(styles(vec![button.clone(), css(&format!("background: {color}"))]))
+            .on(press, handler(|_| ()))
+            .child(dynamic(move || {
+                if !is_over.get() {
+                    return Template::Empty;
+                }
+                let sign = el(Tag::Icon).path(path).viewbox(8.0_f32).stroke(1.3_f32).style(styles(icon.clone()));
+                earkeep_framework_view::IntoTemplate::into_template(sign)
+            }))
+    };
+    let (enter, leave) = (is_over.clone(), is_over.clone());
+    let row = el(Tag::Layer)
+        .role(Role::Toolbar)
+        .label("Window")
+        .style(styles(vec![layer]))
+        .on(On::new(EventKind::PointerEnter), handler(move |_| enter.set(true)))
+        .on(On::new(EventKind::PointerLeave), handler(move |_| leave.set(false)))
+        .child(one("Close", "#ff5f57", "M1.5 1.5l5 5M6.5 1.5l-5 5"))
+        .child(one("Minimize", "#febc2e", "M1 4h6"))
+        .child(one("Zoom", "#28c840", "M4 1v6M1 4h6"));
+    earkeep_framework_view::IntoTemplate::into_template(row)
+}
+
+/// As on macOS 26.
+const LIGHT: f32 = 14.0;
+const LIGHTS_STEP: f32 = 23.0;
+/// As far from the left as from the top, as in Apple's own windows with a high bar.
+fn lights_margin(height: f32, size: f32) -> f32 {
+    ((height - size) / 2.0).clamp(7.0, 20.0)
+}
+/// What they take, where the last of them ends.
+fn lights_area(height: f32, end: f32, margin: f32) -> TitlebarArea {
+    TitlebarArea { height, left: end + margin.max(12.0), right: 0.0 }
+}
+
+/// A system whose window can be shown on another one, as the gallery does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum System {
+    MacOs,
+    Windows,
+}
+impl System {
+    /// What the buttons of a window without a title bar take on it. The height is that of
+    /// `Window::titlebar_height`, if the window has one.
+    pub fn area(self, height: Option<f32>) -> TitlebarArea {
+        match self {
+            Self::MacOs => {
+                let height = height.unwrap_or(HEIGHT);
+                let margin = lights_margin(height, LIGHT);
+                lights_area(height, margin + 2.0 * LIGHTS_STEP + LIGHT, margin)
+            }
+            Self::Windows => drawn_area(height),
+        }
+    }
+    /// The buttons themselves, which do nothing. They go beside the page, with [`area`](Self::area) in its tree.
+    pub fn buttons(self, height: Option<f32>) -> Template {
+        let height = self.area(height).height;
+        match self {
+            Self::MacOs => lights(height),
+            Self::Windows => controls(Value::new(Shown { height, ..Default::default() }), Rc::new(|_| ())),
+        }
+    }
+}
+
 /// The edge or corner to resize a window without a frame by.
 pub fn edge(p: Point, (width, height): (f32, f32)) -> Option<ResizeDirection> {
     use ResizeDirection::*;
@@ -156,7 +242,7 @@ mod mac {
     use objc2_app_kit::{NSView, NSWindowButton};
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    use super::{HEIGHT, TitlebarArea, Window};
+    use super::{HEIGHT, TitlebarArea, Window, lights_area, lights_margin};
 
     pub fn arrange(window: &Window, height: Option<f32>, fullscreen: bool) -> TitlebarArea {
         let plain = TitlebarArea { height: height.unwrap_or(HEIGHT), left: 0.0, right: 0.0 };
@@ -190,8 +276,7 @@ mod mac {
             around.setFrame(strip);
         }
         let (size, start) = (first.frame().size, first.frame().origin.x);
-        // As far from the left as from the top, as in Apple's own windows with a high bar.
-        let margin = ((height as f64 - size.height) / 2.0).clamp(7.0, 20.0);
+        let margin = f64::from(lights_margin(height, size.height as f32));
         for button in &buttons {
             let mut origin = button.frame().origin;
             origin.x += margin - start;
@@ -201,13 +286,20 @@ mod mac {
             }
         }
         let end = last.frame().origin.x + last.frame().size.width;
-        TitlebarArea { height, left: (end + margin.max(12.0)) as f32, right: 0.0 }
+        lights_area(height, end as f32, margin as f32)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Measured in a window of macOS 26.
+    #[test]
+    fn the_drawn_buttons_of_macos_take_what_its_own_do() {
+        assert_eq!(System::MacOs.area(None), TitlebarArea { height: 32.0, left: 81.0, right: 0.0 });
+        assert_eq!(System::MacOs.area(Some(52.0)), TitlebarArea { height: 52.0, left: 98.0, right: 0.0 });
+    }
 
     #[test]
     fn a_window_is_resized_by_its_edges_and_corners() {

@@ -107,7 +107,7 @@ stories! {
 /// Everything real except the file.
 #[story]
 pub fn whole_app() -> Story<TodoApp> {
-    Story::real::<TestOutside>().size(760.0, 480.0)
+    Story::real::<TestOutside>().size(760.0, 480.0).without_titlebar()
 }
 
 /// The window over made-up todos, in a state that one would have to wait or click for.
@@ -144,6 +144,7 @@ fn screen(filter: Filter, todos: &[(&str, bool)], loaded: Op<()>, editing: Optio
             ..Default::default()
         })
         .size(760.0, 480.0)
+        .without_titlebar()
 }
 
 const SOME: &[(&str, bool)] = &[("Buy milk", false), ("Water the plants", true), ("Write to Alex", false)];

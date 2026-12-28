@@ -28,6 +28,16 @@ stories! {
 
 Stories in no row come last.
 
+## Whole windows
+
+The switch between Desktop and Phone makes the stories as wide as a phone. On a desktop another one says whose window it is, that of macOS or of Windows. It is about stories that are a whole window without a title bar, which say so as the app's `Window` does:
+
+```rust
+Story::real::<TestOutside>().size(760.0, 480.0).without_titlebar() // or .titlebar_height(46.0)
+```
+
+They then have the round buttons of macOS or the three of Windows over them, and `env(titlebar-height)` and the insets are what they are there. The buttons do nothing. Stories of a part of the window say nothing and have none.
+
 ## Changes to the source
 
 A gallery that runs from `cargo run` in a debug build follows its source.

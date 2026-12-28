@@ -14,7 +14,7 @@ use crate::{
     search::parts,
     stage::{Choice, MARGIN, ROW_LABEL, SET_PADDING, StageViewModel},
     theme::token,
-    vm::{CanvasRow, GalleryViewModel, Look, StoryRef},
+    vm::{CanvasRow, GalleryViewModel, Look, Platform, StoryRef},
 };
 
 const SHORTCUTS: [(&[&str], &str); 17] = [
@@ -231,12 +231,12 @@ impl Gallery {
             <box style={BAR_AT}><box style={BAR} ref={this.bar} role="group" label="Gallery" on:resize={|_| this.look_at(&*stage)}>
                 <button style={LOGO} label="All canvases" on:click={|_| vm.go(None)}><icon src={icons::mark()} style={MARK} /></button>
                 <box style={KEPT}><Select
-                    label="Canvas" choices={canvases.clone()} value={vm.title()} width={if vm.kits().is_empty() { 240.0_f32 } else { 180.0_f32 }}
+                    label="Canvas" choices={canvases.clone()} value={vm.title()} width={180.0_f32}
                     on:pick={|title: String| vm.go(Some(title.clone()).filter(|t| !t.is_empty()))}
                 /></box>
                 {vm.canvas().map(|_| view! {
                     <box style={KEPT}><Select
-                        label="Story" choices={stage.choices()} width={if vm.kits().is_empty() { 320.0_f32 } else { 220.0_f32 }}
+                        label="Story" choices={stage.choices()} width={200.0_f32}
                         value={stage.selected().map(|s| s.0.name.to_owned()).unwrap_or_default()}
                         on:pick={|name: String| stage.pick(&name)}
                     /></box>
@@ -256,8 +256,8 @@ impl Gallery {
                         .into_iter().map(|(look, name, icon)| view! {
                             <button
                                 style={[PILL, if vm.look().get() == look { CHOSEN } else { Style::NONE }]}
-                                checked={vm.look().get() == look} on:click={|_| vm.look().set(look)}
-                            ><icon src={icon.clone()} style={[SMALL, if vm.look().get() == look { INK } else { Style::NONE }]} />{name}</button>
+                                label={name} checked={vm.look().get() == look} on:click={|_| vm.look().set(look)}
+                            ><icon src={icon.clone()} style={[SMALL, if vm.look().get() == look { INK } else { Style::NONE }]} /></button>
                         }).collect::<Vec<_>>()}
                 </box>
                 <box style={PILLS} role="group" label="Width">
@@ -268,6 +268,17 @@ impl Gallery {
                         >{name}</button>
                     }).collect::<Vec<_>>()}
                 </box>
+                {(!vm.narrow().get()).then(|| view! {
+                    <box style={PILLS} role="group" label="Platform">
+                        {Platform::ALL.into_iter().map(|platform| view! {
+                            <button
+                                style={[PILL, if vm.platform().get() == platform { CHOSEN } else { Style::NONE }]}
+                                label={format!("Window of {}", platform.name())}
+                                checked={vm.platform().get() == platform} on:click={|_| vm.platform().set(platform)}
+                            >{platform.name()}</button>
+                        }).collect::<Vec<_>>()}
+                    </box>
+                })}
             </box></box>
         }
     }
