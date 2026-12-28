@@ -167,4 +167,4 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` 
 
 ## Licence
 
-MIT or Apache-2.0, as you like. [`THIRD-PARTY.md`](THIRD-PARTY.md) names what is from others; [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to help.
+[MIT](LICENSE-MIT). [`THIRD-PARTY.md`](THIRD-PARTY.md) names what is from others; [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to help.

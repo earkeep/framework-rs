@@ -18,6 +18,8 @@ Icons in `crates/earkeep-framework-gallery`, `crates/earkeep-framework-kit`, `cr
 - `earkeep-framework-fluent` uses colours and sizes that Microsoft publishes in [WinUI](https://github.com/microsoft/microsoft-ui-xaml) (MIT, Copyright (c) Microsoft Corporation).
 - `earkeep-framework-apple` uses values chosen to look at home on macOS. It has no code, fonts, icons or images of Apple.
 
+The text of Apache-2.0, for what is from Google and The Android Open Source Project above, is in [`THIRD-PARTY-APACHE-2.0.txt`](THIRD-PARTY-APACHE-2.0.txt). This project itself is under MIT only.
+
 No kit contains a font or an icon of the company whose platform it follows. Apple, macOS, Google, Material Design, Microsoft, Windows and Fluent are names of their owners, who have nothing to do with this project and do not endorse it.
 
 ## Benchmarks

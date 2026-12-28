@@ -16,6 +16,6 @@ All three have to pass; CI runs them on macOS, Windows and Linux.
 - A claim that something is fast comes with numbers from `benchmarks`.
 - Comments say why, in plain words. Headings are in sentence case.
 
-What you contribute is licensed under both MIT and Apache-2.0, as the rest is, without further terms.
+What you contribute is licensed under MIT, as the rest is, without further terms.
 
 `RELEASING.md` says how a version is published.

@@ -19,6 +19,8 @@ Icons in `crates/earkeep-framework-gallery`, `crates/earkeep-framework-kit`, `cr
 - `earkeep-framework-shadcn` uses colours, sizes and shadows of [shadcn/ui](https://github.com/shadcn-ui/ui), whose licence is below, and through it colours of [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) (MIT, Copyright (c) Tailwind Labs, Inc.).
 - `earkeep-framework-apple` uses values chosen to look at home on macOS. It has no code, fonts, icons or images of Apple.
 
+The text of Apache-2.0, for what is from Google and The Android Open Source Project above, is in [`THIRD-PARTY-APACHE-2.0.txt`](THIRD-PARTY-APACHE-2.0.txt). This project itself is under MIT only.
+
 No kit contains a font or an icon of the company whose platform it follows. Apple, macOS, Google, Material Design, Microsoft, Windows, Fluent, shadcn and Tailwind are names of their owners, who have nothing to do with this project and do not endorse it.
 
 ## shadcn/ui
