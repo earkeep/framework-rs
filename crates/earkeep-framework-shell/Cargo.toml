@@ -48,11 +48,12 @@ block2.workspace = true
 objc2.workspace = true
 objc2-core-foundation = { workspace = true, features = ["CFCGTypes"] }
 objc2-foundation = { workspace = true, features = [
-    "block2", "NSDictionary", "NSNotification", "NSOperation", "NSSet", "NSString", "NSURL", "NSValue",
+    "block2", "NSDictionary", "NSNotification", "NSOperation", "NSRange", "NSSet", "NSString", "NSURL", "NSValue",
 ] }
 objc2-ui-kit = { workspace = true, features = [
-    "block2", "objc2-core-foundation", "UIAccessibility", "UIApplication", "UIGeometry", "UIInterface", "UIPasteboard",
-    "UIResponder", "UIScene", "UITraitCollection", "UIView", "UIWindow", "UIWindowScene",
+    "block2", "objc2-core-foundation", "UIAccessibility", "UIApplication", "UIColor", "UIEditMenuInteraction", "UIEvent",
+    "UIGeometry", "UIInteraction", "UIInterface", "UIPasteboard", "UIResponder", "UIScene", "UIScrollView", "UITextInput",
+    "UITextInputTraits", "UITextView", "UITraitCollection", "UIView", "UIWindow", "UIWindowScene",
 ] }
 
 [lints]

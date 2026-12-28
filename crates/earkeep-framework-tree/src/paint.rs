@@ -360,7 +360,7 @@ impl Inner {
         // One line sits in the middle however high the input is.
         let above = if node.tag == Tag::Input { ((content.h - editor.size().1) / 2.0).max(0.0) } else { 0.0 };
         let at = Point::new(content.x - node.scroll.x, content.y + above - node.scroll.y);
-        if editor.text().is_empty() && !node.attrs.placeholder.is_empty() {
+        if editor.is_blank() && !node.attrs.placeholder.is_empty() {
             let text = node.attrs.placeholder.to_string();
             let paragraph = node.paragraph.get_or_insert_with(|| {
                 Paragraph::new(vec![Span { text, style }], node.tag == Tag::TextArea, TextAlign::Start)

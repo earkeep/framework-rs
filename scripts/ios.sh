@@ -6,6 +6,7 @@
 #   scripts/ios.sh build -p kits --release              only the app, whose path is printed last
 #
 #   --title "My app"   the name under the icon; --id com.example.app   what iOS knows it by
+#   --icon icon.svg   a square SVG or PNG without round corners; `icon.svg` or `icon.png` beside its Cargo.toml if not said
 #   --on "iPad Air"    the simulator to start it in, by name or UDID; the one that runs, or a new iPhone, if not said
 #   --target aarch64-apple-ios   for an iPhone, only with `build`: the app is not signed, which an iPhone asks for
 #
@@ -18,13 +19,14 @@ fail() { echo "$1" >&2; exit 1; }
 
 what=${1:-}; shift || true
 [[ $what == run || $what == build ]] || fail "It is: scripts/ios.sh run|build -p package [--bin program] [--release]"
-package='' program='' title='' id='' on='' target=aarch64-apple-ios-sim profile=debug
+package='' program='' title='' id='' icon='' on='' target=aarch64-apple-ios-sim profile=debug
 while (($#)); do
     case $1 in
         -p | --package) package=$2; shift ;;
         --bin) program=$2; shift ;;
         --title) title=$2; shift ;;
         --id) id=$2; shift ;;
+        --icon) icon=$2; shift ;;
         --on) on=$2; shift ;;
         --target) target=$2; shift ;;
         --release) profile=release ;;
@@ -36,6 +38,14 @@ done
 program=${program:-$package}
 id=${id:-com.earkeep.examples.$program}
 title=${title:-$program}
+if [[ ! $icon ]]; then
+    # It is `path+file:///folder#name@version`.
+    folder=$(cargo pkgid -p "$package") folder=${folder#*file://} folder=${folder%%#*}
+    for file in "$folder/icon.svg" "$folder/icon.png"; do
+        [[ $icon || ! -f $file ]] || icon=$file
+    done
+fi
+[[ ! $icon || -f $icon ]] || fail "$icon is not there"
 case $target in
     aarch64-apple-ios-sim | x86_64-apple-ios) sdk=iphonesimulator platform=iPhoneSimulator ;;
     aarch64-apple-ios) sdk=iphoneos platform=iPhoneOS ;;
@@ -64,6 +74,21 @@ cp "${CARGO_TARGET_DIR:-target}/$target/$profile/examples/$program-ios" "$app/$p
 escape() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/[\\&|]/\\&/g'; }
 sed -e "s|@ID@|$id|" -e "s|@PROGRAM@|$program|" -e "s|@TITLE@|$(escape "$title")|" -e "s|@LEAST@|$least|" \
     -e "s|@PLATFORM@|$platform|" scripts/ios/Info.plist > "$app/Info.plist"
+if [[ $icon ]]; then
+    made=$out/$program-icon
+    set=$made/Icon.xcassets/AppIcon.appiconset
+    rm -rf "$made"
+    mkdir -p "$set"
+    # iOS takes no icon that something could shine through, and JPEG has nothing of the kind.
+    sips -s format jpeg -s formatOptions best -z 1024 1024 "$icon" --out "$made/icon.jpg" >/dev/null
+    sips -s format png "$made/icon.jpg" --out "$set/icon.png" >/dev/null
+    echo '{"info":{"author":"earkeep","version":1}}' > "$made/Icon.xcassets/Contents.json"
+    echo '{"images":[{"idiom":"universal","platform":"ios","size":"1024x1024","filename":"icon.png"}],"info":{"author":"earkeep","version":1}}' > "$set/Contents.json"
+    xcrun actool "$made/Icon.xcassets" --compile "$app" --platform "$sdk" --minimum-deployment-target "$least" \
+        --app-icon AppIcon --target-device iphone --target-device ipad --output-partial-info-plist "$made/Info.plist" \
+        --errors --warnings --output-format human-readable-text > "$made/log" || { cat "$made/log" >&2; fail "The icon could not be made"; }
+    /usr/libexec/PlistBuddy -c "Merge $made/Info.plist" "$app/Info.plist" >/dev/null
+fi
 plutil -lint -s "$app/Info.plist"
 [[ $sdk == iphonesimulator ]] && codesign --force --sign - --timestamp=none "$app"
 

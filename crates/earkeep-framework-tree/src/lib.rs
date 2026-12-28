@@ -20,6 +20,7 @@ mod tree;
 
 pub use event::{Button, Event, EventKind, Handler, KeyPress, Modifiers, On};
 pub use frame::{Frame, Next};
+pub use input::Written;
 pub use motion::Playing;
 pub use node::Sort;
 pub use node::{Attr, AttrKind, Draw, NodeId, Origin, Tag};

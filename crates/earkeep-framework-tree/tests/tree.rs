@@ -496,6 +496,33 @@ fn an_input_method_writes_to_what_is_no_input() {
 }
 
 #[test]
+fn a_field_of_the_system_writes_into_an_input() {
+    let p = Page::new();
+    let (input, other) = (p.el(p.0.root(), Tag::Input, ""), p.el(p.0.root(), Tag::Input, ""));
+    assert!(p.0.written().is_none(), "nothing has the focus");
+    p.0.focus(Some(input));
+    let (log, say) = log();
+    p.on(input, EventKind::Input, move |e| say(&e.value()));
+    p.0.write(input, "teh", (3, 3));
+    // It corrects a word that is already there, and the caret is not at the end of it.
+    p.0.write(input, "the 😀", (4, 5));
+    let written = p.0.written().unwrap();
+    assert_eq!((written.id, &*written.text, written.caret), (input, "the 😀", (4, 5)));
+    p.0.frame();
+    let [first, both] = [(0, 1), (0, 3)].map(|range| p.0.place_of_written(range).unwrap());
+    assert!(first.x == both.x && 0.0 < first.w && first.w < both.w, "{first:?} {both:?}");
+    // What moves only the caret says nothing.
+    p.0.write(input, "the 😀", (0, 0));
+    assert_eq!(*log.borrow(), ["teh", "the 😀"]);
+    p.key_with("z", Modifiers::CMD);
+    assert_eq!(p.0.written().unwrap().text, "teh");
+    // It came too late.
+    p.0.focus(Some(other));
+    p.0.write(input, "late", (4, 4));
+    assert_eq!(p.0.written().unwrap().text, "");
+}
+
+#[test]
 fn an_element_hears_of_its_new_size() {
     let p = Page::new();
     let a = p.el(p.0.root(), Tag::Box, "height: 20px");

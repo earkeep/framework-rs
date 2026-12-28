@@ -6,6 +6,8 @@ mod access;
 pub mod android;
 mod app;
 mod desktop;
+#[cfg(target_os = "ios")]
+mod field;
 mod film;
 #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 mod hotkeys;
@@ -32,6 +34,8 @@ pub mod titlebar;
 mod touch;
 #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 mod tray;
+#[cfg(any(target_os = "ios", test))]
+mod typed;
 mod windows;
 
 pub use app::{App, Window};

@@ -741,7 +741,10 @@ impl Running {
         // The first picture is there when the window appears.
         open.draw(self.gpu.as_ref().expect("made with the surface"));
         #[cfg(target_os = "ios")]
-        crate::ios::show(&open.window);
+        {
+            crate::ios::show(&open.window);
+            open.update_ime();
+        }
         #[cfg(target_os = "macos")]
         if open.is_hidden {
             // The app is hidden and not the window, so that a click in the Dock shows it.
@@ -984,6 +987,13 @@ impl Open {
         self.update_cursor();
     }
 
+    #[cfg(target_os = "ios")]
+    fn update_ime(&mut self) {
+        if self.editing || self.tree.caret_area().is_some() {
+            self.follow_field();
+        }
+    }
+    #[cfg(not(target_os = "ios"))]
     fn update_ime(&mut self) {
         let area = self.tree.caret_area();
         if area.is_some() != self.editing {
@@ -1044,8 +1054,16 @@ impl Open {
                         self.show_keyboard();
                     }
                     #[cfg(target_os = "ios")]
-                    if self.editing && tree.caret_area().is_some() {
-                        self.window.set_ime_allowed(true);
+                    {
+                        if let Some(field) = crate::ios::field(&self.window) {
+                            field.forget();
+                        }
+                        // The person may have closed the keyboard.
+                        self.follow_field();
+                        let has_selected = tree.written().is_some_and(|w| w.caret.0 != w.caret.1);
+                        if has_selected && tree.wants_text_menu(at) {
+                            self.show_text_menu(at);
+                        }
                     }
                 }
                 Act::Cancel => tree.pointer_cancelled(),
@@ -1060,12 +1078,83 @@ impl Open {
                     tree.wheel(at, zooming(by), Modifiers { ctrl: true, ..none });
                     tree.pointer_left();
                 }
+                #[cfg(target_os = "ios")]
+                Act::Menu(at) if tree.wants_text_menu(at) => {
+                    // What is selected stays, since the menu is about it.
+                    if tree.written().is_none_or(|w| w.caret.0 == w.caret.1) {
+                        tree.pointer_pressed(at, Button::Left, none);
+                        tree.pointer_released(at, Button::Left, none);
+                        tree.pointer_left();
+                    }
+                    self.follow_field();
+                    self.show_text_menu(at);
+                }
                 Act::Menu(at) => {
                     tree.pointer_pressed(at, Button::Right, none);
                     tree.pointer_released(at, Button::Right, none);
                     tree.pointer_left();
                 }
             }
+        }
+    }
+
+    /// Has the field of iOS hold what the input with the focus does.
+    #[cfg(target_os = "ios")]
+    fn follow_field(&mut self) {
+        let Some(field) = crate::ios::field(&self.window) else { return };
+        let area = self.tree.caret_area();
+        self.editing = area.is_some();
+        match area {
+            Some(area) => {
+                let (page, _) = page_of(&self.window, self.titlebar, self.is_under_keyboard);
+                let area = Rect::new(page.x + area.x, page.y + area.y, area.w, area.h);
+                let tree = self.tree.clone();
+                let places = move |range| {
+                    let at = tree.place_of_written(range)?;
+                    Some(Rect::new(page.x + at.x, page.y + at.y, at.w, at.h))
+                };
+                crate::ios::follow(&self.window, self.tree.written(), area, places);
+            }
+            None => field.leave(),
+        }
+    }
+    #[cfg(target_os = "ios")]
+    fn show_text_menu(&self, at: Point) {
+        let (page, _) = page_of(&self.window, self.titlebar, self.is_under_keyboard);
+        if let Some(field) = crate::ios::field(&self.window) {
+            field.show_menu(Point::new(page.x + at.x, page.y + at.y));
+        }
+    }
+    #[cfg(target_os = "ios")]
+    fn hear(&mut self, said: crate::ios::Said) {
+        use crate::ios::Said;
+        let tree = self.tree.clone();
+        let press = |key: &str| {
+            tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), ..Default::default() });
+        };
+        match said {
+            Said::Scene => {
+                crate::ios::show(&self.window);
+                self.window.request_redraw();
+                return self.uncover();
+            }
+            Said::Cover => return self.uncover(),
+            Said::Typed(id, typed) => {
+                tree.write(id, &typed.text, typed.caret);
+                if let Some((text, caret)) = typed.composed.filter(|_| tree.written().is_some_and(|w| w.id == id)) {
+                    tree.compose(&text, Some((caret, caret)));
+                }
+            }
+            Said::Written(gone, new) => {
+                (0..gone).for_each(|_| press("Backspace"));
+                if !new.is_empty() {
+                    tree.commit(&new);
+                }
+            }
+            Said::Key(key) => press(key),
+        }
+        if let Some(field) = crate::ios::field(&self.window) {
+            field.heard();
         }
     }
 
@@ -1291,16 +1380,7 @@ impl ApplicationHandler<Wake> for Running {
             Wake::Android(said) => return self.hear(events, said),
             Wake::Close(window) => return self.leave(window),
             #[cfg(target_os = "ios")]
-            Wake::Ios(said) => {
-                for open in &mut self.open {
-                    if let crate::ios::Said::Scene = said {
-                        crate::ios::show(&open.window);
-                        open.window.request_redraw();
-                    }
-                    open.uncover();
-                }
-                return;
-            }
+            Wake::Ios(said) => return self.open.iter_mut().for_each(|open| open.hear(said.clone())),
             Wake::Quit => return self.close(events),
             Wake::Pilot(request) => return self.asked(request),
             Wake::Tray => return self.desktop.clicked().into_iter().for_each(|act| act()),
@@ -1438,7 +1518,10 @@ impl ApplicationHandler<Wake> for Running {
                 let (page, _) = page_of(&open.window, open.titlebar, open.is_under_keyboard);
                 let (at, now) = (Point::new(at.x - page.x, at.y - page.y), clock::now());
                 let acts = match touch.phase {
-                    TouchPhase::Started => open.touch.down(touch.id, at, now, || tree.scrolls_by_touch(at)),
+                    // A finger that rests on a text asks for its menu, also where nothing scrolls.
+                    TouchPhase::Started => open.touch.down(touch.id, at, now, || {
+                        tree.scrolls_by_touch(at) || cfg!(target_os = "ios") && tree.wants_text_menu(at)
+                    }),
                     TouchPhase::Moved => open.touch.moved(touch.id, at, now),
                     TouchPhase::Ended => open.touch.up(touch.id, at, now),
                     TouchPhase::Cancelled => open.touch.cancelled(),

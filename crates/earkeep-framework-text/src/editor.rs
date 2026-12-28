@@ -1,6 +1,6 @@
 use earkeep_framework_scene::{GlyphRun, Rect};
 use earkeep_framework_style::Color;
-use parley::{PlainEditor, PlainEditorDriver, StyleProperty, TextWrapMode};
+use parley::{Affinity, Cursor, PlainEditor, PlainEditorDriver, Selection, StyleProperty, TextWrapMode};
 
 use crate::paragraph::{CARET_WIDTH, SpanIndex, TextStyle, rect, runs, with_fonts};
 
@@ -67,6 +67,11 @@ impl Editor {
         self.inner.text().to_string()
     }
 
+    /// Whether nothing is seen, not even something that is being composed.
+    pub fn is_blank(&self) -> bool {
+        self.inner.raw_text().is_empty()
+    }
+
     /// As for a password: dots are shown, nothing can be copied out, and words are not told apart.
     pub fn set_masked(&mut self, on: bool) {
         if on == self.secret.is_some() {
@@ -90,8 +95,8 @@ impl Editor {
         }
     }
 
-    /// Anchor and focus, counted in characters.
-    fn caret_chars(&self) -> (usize, usize) {
+    /// Anchor and focus of the selection, counted in characters.
+    pub fn caret_chars(&self) -> (usize, usize) {
         let text = self.inner.raw_text();
         let chars = |byte: usize| text.get(..byte).map_or(0, |t| t.chars().count());
         let selection = self.inner.raw_selection();
@@ -181,6 +186,23 @@ impl Editor {
             None => text,
         };
         self.drive(|d| d.insert_or_replace_selection(&shown));
+    }
+
+    /// Takes over what became of the text elsewhere, such as in a field of the system that corrects words, with the anchor
+    /// and focus there. It can be undone as if it was typed here.
+    pub fn take_over(&mut self, text: &str, caret: (usize, usize)) {
+        self.drive(|d| d.clear_compose());
+        let (now, text) = (self.text(), self.clean(text));
+        if now != text {
+            let (old, new): (Vec<char>, Vec<char>) = (now.chars().collect(), text.chars().collect());
+            let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+            let end = old[start..].iter().rev().zip(new[start..].iter().rev()).take_while(|(a, b)| a == b).count();
+            self.select_chars((start, old.len() - end));
+            self.insert(&new[start..new.len() - end].iter().collect::<String>());
+        } else if caret != self.caret_chars() {
+            self.typing = false;
+        }
+        self.select_chars(caret);
     }
 
     /// Deletes the selection, or up to where `to` would go.
@@ -297,6 +319,16 @@ impl Editor {
     pub fn selection(&mut self) -> Vec<Rect> {
         self.drive(|d| d.refresh_layout());
         self.inner.selection_geometry().into_iter().map(|(b, _)| rect(b)).collect()
+    }
+
+    /// Where some of the text is, counted in characters, in its first line.
+    pub fn place_of(&mut self, (start, end): (usize, usize)) -> Option<Rect> {
+        let text = self.inner.raw_text().to_owned();
+        self.drive(|d| {
+            let layout = d.layout();
+            let at = |n| Cursor::from_byte_index(layout, byte_at(&text, n), Affinity::Downstream);
+            Selection::new(at(start), at(end)).geometry(layout).first().map(|(place, _)| rect(*place))
+        })
     }
 
     pub fn first_baseline(&mut self) -> f32 {

@@ -3,9 +3,16 @@
 //! Touches, text and the window come through winit. What the system's bars and the keyboard cover, dark mode, the
 //! clipboard and the browser are asked for here. All of it is for the main thread, on which the event loop runs.
 
-use std::{cell::Cell, path::PathBuf, ptr::NonNull, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    path::PathBuf,
+    ptr::NonNull,
+    rc::Rc,
+};
 
 use block2::RcBlock;
+use earkeep_framework_scene::Rect;
+use earkeep_framework_tree::{NodeId, Written};
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, rc::Retained, runtime::NSObjectProtocol};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSDictionary, NSNotification, NSNotificationCenter, NSString, NSURL, NSValue};
@@ -20,9 +27,15 @@ use winit::{
     window::Window,
 };
 
+use crate::{
+    field::{self, Field},
+    typed::Typed,
+};
+
 thread_local! {
     /// Where the keyboard is or is going to, on the screen. It is below the screen when it is not shown.
     static KEYBOARD: Cell<CGRect> = const { Cell::new(CGRect::ZERO) };
+    static LISTENER: RefCell<Option<Rc<dyn Fn(Said)>>> = const { RefCell::new(None) };
 }
 
 define_class!(
@@ -59,17 +72,30 @@ pub fn start(main: fn()) {
 }
 
 /// What the system says beside what winit hears.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum Said {
     /// There is a scene that windows can be shown in. It may come after winit has said that the app is active.
     Scene,
     /// The keyboard comes, goes or changes its size.
     Cover,
+    /// What became of the text of an input.
+    Typed(NodeId, Typed),
+    /// So many characters before the caret go away, and others come, in what is no input.
+    Written(usize, String),
+    /// A key of the keyboard on the screen that the page decides about.
+    Key(&'static str),
+}
+
+pub fn say(said: Said) {
+    if let Some(listener) = LISTENER.with_borrow(Clone::clone) {
+        listener(said);
+    }
 }
 
 /// Calls `listener` with what the system says, for as long as the app runs.
 pub fn listen(listener: impl Fn(Said) + 'static) {
-    let listener = Rc::new(listener);
+    let listener: Rc<dyn Fn(Said)> = Rc::new(listener);
+    LISTENER.set(Some(listener.clone()));
     let hears = listener.clone();
     let active = RcBlock::new(move |_: NonNull<NSNotification>| hears(Said::Scene));
     let moved = RcBlock::new(move |notification: NonNull<NSNotification>| {
@@ -95,6 +121,22 @@ pub fn listen(listener: impl Fn(Said) + 'static) {
             &moved,
         );
     }
+}
+
+/// Has iOS write in the input with the focus, which is `written`.
+pub fn follow(
+    window: &Window,
+    written: Option<Written>,
+    caret: Rect,
+    places: impl Fn((usize, usize)) -> Option<Rect> + 'static,
+) {
+    if let Some(view) = view(window) {
+        field::follow(&view, written, caret, places);
+    }
+}
+/// What iOS writes in.
+pub fn field(window: &Window) -> Option<Retained<Field>> {
+    field::of(&*view(window)?)
 }
 
 fn view(window: &Window) -> Option<Retained<UIView>> {

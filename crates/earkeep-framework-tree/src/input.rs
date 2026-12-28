@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use earkeep_framework_lifecycle::clock;
-use earkeep_framework_scene::{Affine, Point};
+use earkeep_framework_scene::{Affine, Point, Rect};
 use earkeep_framework_style::{AppRegion, State};
 use earkeep_framework_text::{Editor, Move};
 
@@ -13,6 +13,17 @@ use crate::{
 };
 
 const MULTI_CLICK: Duration = Duration::from_millis(400);
+
+/// The text of the input that has the focus, and its selection.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Written {
+    pub id: NodeId,
+    pub text: String,
+    /// The anchor and the focus, in characters.
+    pub caret: (usize, usize),
+    pub is_masked: bool,
+    pub is_multiline: bool,
+}
 
 impl Tree {
     fn pointer_event(&self, kind: EventKind, target: NodeId, p: Point, button: Button, modifiers: Modifiers) -> Event {
@@ -616,6 +627,64 @@ impl Tree {
                 s.show_caret = true;
             });
         }
+    }
+
+    /// The input that has the focus, for a system that writes in a field of its own.
+    pub fn written(&self) -> Option<Written> {
+        let id = self.focused()?;
+        if let Some((inner, _)) = self.embedded(id, Point::default()) {
+            return inner.written();
+        }
+        self.read(|s| {
+            let node = &s.nodes[id];
+            let editor = node.editor.as_ref().filter(|_| !node.attrs.read_only)?;
+            let (is_masked, is_multiline) = (node.attrs.masked, node.tag == Tag::TextArea);
+            Some(Written { id, text: editor.text(), caret: editor.caret_chars(), is_masked, is_multiline })
+        })
+    }
+
+    /// Where some of the text of the input with the focus is, counted in characters, in its first line.
+    pub fn place_of_written(&self, range: (usize, usize)) -> Option<Rect> {
+        let focused = self.focused()?;
+        if let Some((inner, zero)) = self.embedded(focused, Point::default()) {
+            let place = inner.place_of_written(range)?;
+            return Some(Rect::new(place.x - zero.x, place.y - zero.y, place.w, place.h));
+        }
+        let mut state = self.0.state.borrow_mut();
+        let node = &mut state.nodes[focused];
+        let content = node.content_rect();
+        let editor = node.editor.as_mut()?;
+        // As it is painted.
+        let above = if node.tag == Tag::Input { ((content.h - editor.size().1) / 2.0).max(0.0) } else { 0.0 };
+        let place = editor.place_of(range)?;
+        let (x, y) = (content.x - node.scroll.x + place.x, content.y + above - node.scroll.y + place.y);
+        Some(node.placed.transform.bounds(Rect::new(x, y, place.w, place.h)))
+    }
+
+    /// Takes over what the system made of [`written`](Self::written), unless another input has the focus by now.
+    pub fn write(&self, id: NodeId, text: &str, caret: (usize, usize)) {
+        let Some(focused) = self.focused() else { return };
+        if let Some((inner, _)) = self.embedded(focused, Point::default()) {
+            return inner.write(id, text, caret);
+        }
+        if focused == id && self.written().is_some() {
+            self.edit_text(id, |editor| editor.take_over(text, caret));
+        }
+    }
+
+    /// Whether here is an input for which the page has no menu of its own, so that the system's is wanted.
+    pub fn wants_text_menu(&self, p: Point) -> bool {
+        let Some(hit) = self.hit_test(p) else { return false };
+        if let Some((inner, p)) = self.embedded(hit, p) {
+            return inner.wants_text_menu(p);
+        }
+        self.read(|s| {
+            let path = s.path(hit);
+            let has_own = |h: &Handler| !h.on.window && h.on.kind == EventKind::ContextMenu;
+            let mut nodes = path.iter().map(|id| &s.nodes[*id]);
+            nodes.clone().any(|n| n.editor.is_some() && !n.attrs.disabled)
+                && !nodes.any(|n| n.handlers.iter().any(has_own))
+        })
     }
 
     /// Text an input method has finished.
