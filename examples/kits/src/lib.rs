@@ -7,6 +7,7 @@ mod catalog;
 mod docs;
 pub mod gallery;
 pub mod icons;
+pub mod links;
 #[path = "material/mod.rs"]
 mod material_components;
 pub mod page;

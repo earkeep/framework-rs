@@ -15,7 +15,9 @@ use earkeep_framework::{
 use crate::{
     apple,
     docs::{self, EXAMPLES, GROUPS, Page},
-    fluent, icons, material,
+    fluent, icons,
+    links::{Link, SITES, links},
+    material,
     page::{MAIN, WINDOW},
     settings::{KITS, Settings},
     shadcn,
@@ -277,6 +279,14 @@ impl View for Explained {
                     <text style={SMALL}>{format!("{} · {}", KITS[kit], doc.group)}</text>
                     <text role="heading" style={TITLE}>{doc.name}</text>
                     <text style={WHAT}>{plain(doc.what)}</text>
+                    <box role="group" label="Documentation" style={LINKS}>
+                        <text style={SMALL}>{format!("{}:", SITES[kit].title)}</text>
+                        {repeat(pages_about(kit, doc.name), |l| l.url, |l| view! {
+                            <button role="link" style={LINKED} on:click={|e| e.open(l.url)}>
+                                {l.title}<icon src={icons::outside()} style={LINK_ICON} />
+                            </button>
+                        })}
+                    </box>
                 </box>
                 {(!doc.when.is_empty()).then(|| view! {
                     <box style={ABOUT}><text role="heading" style={HEADING}>{if is_example { "Good to know" } else { "When to use it" }}</text><text style={BODY}>{plain(doc.when)}</text></box>
@@ -309,6 +319,14 @@ impl View for Explained {
                 </box>
             </box>
         }
+    }
+}
+
+/// Where the original is described, or else what there is instead.
+fn pages_about(kit: usize, component: &str) -> Vec<Link> {
+    match links(kit, component) {
+        [] => vec![Link { title: "All components", ..SITES[kit] }],
+        all => all.to_vec(),
     }
 }
 
@@ -610,6 +628,12 @@ const SCROLL: Style = css! {
 /// The window can be moved by it, as there is no bar above it on macOS.
 const HEAD: Style =
     css! { display: flex; flex-direction: column; flex-shrink: 0; gap: 6px; padding-top: 20px; app-region: drag; };
+const LINKS: Style = css! { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; };
+const LINKED: Style = css! {
+    display: flex; align-items: center; gap: 2px; height: 24px; border-radius: 4px; font-family: $sans; font-size: 13px; color: $ink;
+    text-decoration: underline; cursor: pointer; &:hover { color: $text-2; } &:focus-visible { outline: 2px solid $accent; outline-offset: 2px; }
+};
+const LINK_ICON: Style = css! { width: 14px; height: 14px; color: $text-2; };
 const ABOUT: Style = css! { display: flex; flex-direction: column; flex-shrink: 0; gap: 8px; };
 const TITLE: Style = css! { font-family: $sans; font-size: 28px; font-weight: 700; color: $ink; };
 const WHAT: Style = css! { max-width: 680px; font-family: $sans; font-size: 16px; line-height: 24px; color: $ink; };

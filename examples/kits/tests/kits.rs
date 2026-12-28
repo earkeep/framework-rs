@@ -351,6 +351,45 @@ fn a_component_stays_when_the_kit_changes() {
     }
 }
 
+/// Only these have no original, which the page then says with a link to all components.
+const WITHOUT_ORIGINAL: [(usize, &str); 4] = [(0, "Banner"), (0, "Badge"), (1, "Banner"), (2, "Card")];
+
+#[test]
+fn every_component_links_to_the_documentation_of_its_original() {
+    use std::cell::RefCell;
+    #[derive(Default)]
+    struct Browser(RefCell<Vec<String>>);
+    impl earkeep_framework::tree::Host for Browser {
+        fn open(&self, url: &str) {
+            self.0.borrow_mut().push(url.to_owned());
+        }
+    }
+    let (ui, settings) = window();
+    let browser = Rc::new(Browser::default());
+    ui.tree().set_host(browser.clone());
+    for kit in 0..4 {
+        settings.kit.set(kit);
+        ui.settle();
+        let mut names = Vec::new();
+        ui.semantics().walk(&mut |s| {
+            if s.role == Role::Navigation {
+                s.walk(&mut |s| names.extend((s.role == Role::Button).then(|| s.name.clone())));
+            }
+        });
+        assert!(names.len() > 30);
+        for name in names {
+            let has_none = kits::links::links(kit, &name).is_empty();
+            let is_example = ["Controls together", "A form", "Messages", "Settings"].contains(&&*name);
+            let is_expected = is_example || WITHOUT_ORIGINAL.contains(&(kit, &*name));
+            assert_eq!(has_none, is_expected, "{}: {name}", kits::settings::KITS[kit]);
+        }
+        ui.by_role(Role::Button, "Slider").click();
+        ui.settle();
+        ui.by_role(Role::Link, kits::links::links(kit, "Slider")[0].title).click();
+        assert_eq!(browser.0.borrow().last().unwrap(), kits::links::links(kit, "Slider")[0].url);
+    }
+}
+
 #[test]
 fn the_keyboard_of_a_phone_lies_over_the_settings_in_the_menu() {
     use earkeep_framework::{

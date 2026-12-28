@@ -26,4 +26,4 @@ The first version.
 - `Event::open` shows a page of the web in the person's browser.
 - The gallery shows stories of whole windows with the buttons of macOS or of Windows: `Story::without_titlebar()` and `Story::titlebar_height()` say which stories those are.
 - Lists of the Apple and Material kits that are longer than their place can be scrolled. They were cut off.
-- Examples: todos, a timer in the tray, a markdown editor, a disk map, and a browser of the kits: each component on a page with what it is for, its states, its variants and their code.
+- Examples: todos, a timer in the tray, a markdown editor, a disk map, and a browser of the kits: each component on a page with what it is for, its states, its variants and their code, and links to the documentation of its original.
