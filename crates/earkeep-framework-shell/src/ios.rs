@@ -16,7 +16,6 @@ use objc2_ui_kit::{
     UIWindowSceneDelegate,
 };
 use winit::{
-    platform::ios::{StatusBarStyle, WindowExtIOS},
     raw_window_handle::{HasWindowHandle, RawWindowHandle},
     window::Window,
 };
@@ -108,9 +107,7 @@ fn view(window: &Window) -> Option<Retained<UIView>> {
 /// without one a window is not shown. iOS may also take the scene of an app in the background, and make another.
 pub fn show(window: &Window) {
     let window = view(window).and_then(|view| view.window());
-    let (Some(window), Some(main)) = (window, MainThreadMarker::new()) else { return };
-    let scenes = UIApplication::sharedApplication(main).connectedScenes();
-    let scene = scenes.iter().find_map(|scene| scene.downcast::<UIWindowScene>().ok());
+    let (Some(window), scene) = (window, scene()) else { return };
     if scene.is_some() && window.windowScene() != scene {
         window.setWindowScene(scene.as_deref());
         window.makeKeyAndVisible();
@@ -131,18 +128,29 @@ pub fn covered(window: &Window) -> [f32; 5] {
     [top, right, bottom, left, keyboard]
 }
 
-pub fn is_dark(window: &Window) -> bool {
-    // SAFETY: it only reads a setting.
-    view(window)
-        .is_some_and(|view| unsafe { view.traitCollection().userInterfaceStyle() } == UIUserInterfaceStyle::Dark)
+/// The scene that iOS has made for the app.
+fn scene() -> Option<Retained<UIWindowScene>> {
+    let scenes = UIApplication::sharedApplication(MainThreadMarker::new()?).connectedScenes();
+    scenes.iter().find_map(|scene| scene.downcast::<UIWindowScene>().ok())
 }
-/// Dark text in the status bar, for a light page.
+
+/// What the person has chosen for the system. The window may have been told otherwise, by [`set_light`], and only knows
+/// that.
+pub fn is_dark(window: &Window) -> bool {
+    // SAFETY: they only read a setting.
+    let style = unsafe {
+        match scene() {
+            Some(scene) => Some(scene.traitCollection().userInterfaceStyle()),
+            None => view(window).map(|view| view.traitCollection().userInterfaceStyle()),
+        }
+    };
+    style == Some(UIUserInterfaceStyle::Dark)
+}
+/// Whether the page is light, whatever the system is. The status bar has dark text then, and the keyboard is light.
 pub fn set_light(window: &Window, is_light: bool) {
-    window.set_preferred_status_bar_style(if is_light {
-        StatusBarStyle::DarkContent
-    } else {
-        StatusBarStyle::LightContent
-    });
+    let Some(window) = view(window).and_then(|view| view.window()) else { return };
+    let style = if is_light { UIUserInterfaceStyle::Light } else { UIUserInterfaceStyle::Dark };
+    window.setOverrideUserInterfaceStyle(style);
 }
 /// Whether the person wants less motion.
 pub fn is_still() -> bool {
