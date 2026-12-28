@@ -92,7 +92,7 @@ impl View for TodoList {
                         label="New todo" bare placeholder="What is there to do?" style={FIELD}
                         bind={vm.draft().clone()} autofocus shortcut="cmd+n"
                     />
-                    <Button kind={Kind::Primary} disabled={vm.draft().get().trim().is_empty()} on:click={vm.add}>"Add"</Button>
+                    <Button kind={Kind::Primary} style={ADD} disabled={vm.draft().get().trim().is_empty()} on:click={vm.add}>"Add"</Button>
                 </form>
                 {match vm.loaded() {
                     Op::Idle | Op::Running => view! {
@@ -119,19 +119,28 @@ impl View for TodoList {
 
 const MAIN: Style = css! {
     display: flex; flex-direction: column; gap: 14px; padding: 0 24px 14px; min-width: 0; min-height: 0;
+    padding-top: env(safe-area-inset-top); padding-right: max(24px, env(safe-area-inset-right));
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    // Below it is the bar with the filters, which leaves the room.
+    @media (max-width: 560px) { grid-row: 1; padding-bottom: 14px; }
 };
 const HEAD: Style = css! {
     display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding-top: 20px; app-region: drag;
-    // Beside the buttons of the window; when it is narrow, they are above.
+    // Beside the buttons of the window, and below them when it is narrow.
     @media (min-width: 561px) { padding-right: env(titlebar-inset-right); }
+    @media (max-width: 560px) { padding-top: max(20px, env(titlebar-height)); }
 };
 const TITLE: Style = css! { font-family: $sans; font-size: 24px; font-weight: 700; letter-spacing: -0.2px; };
 const FORM: Style = css! { display: flex; align-items: center; gap: 8px; };
 const FIELD: Style = css! { flex: 1; min-width: 0; };
+/// As high as the field, which differs between the kits.
+const ADD: Style = css! { align-self: stretch; height: auto; };
 const ROWS: Style = css! {
     display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto;
     // Room for the focus ring, which the list would cut off.
     margin: -4px; padding: 4px;
+    // The keyboard lies over what is below, and over the end of the list.
+    padding-bottom: max(4px, env(keyboard-inset-height));
 };
 const WAIT: Style = css! { display: flex; flex-direction: column; align-items: center; flex: 1; padding-top: 40px; };
 const EMPTY: Style =

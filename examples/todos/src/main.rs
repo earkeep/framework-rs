@@ -13,7 +13,7 @@ pub fn main() {
     let (light, dark) = (appearance.clone(), appearance.clone());
     let storage = Rc::new(FileStorage::in_home());
     App::new(Outside { storage, appearance })
-        .window(Window::titled("Todos").size(860.0, 620.0).min_size(420.0, 320.0).without_titlebar())
+        .window(Window::titled("Todos").size(860.0, 620.0).min_size(420.0, 320.0).without_titlebar().under_keyboard())
         .themes(move || light.theme(false), move || dark.theme(true))
         .tokens(token::find)
         .run::<TodoApp>();

@@ -38,8 +38,8 @@ type Listener = Box<dyn Fn(Said) + Send>;
 
 static APP: OnceLock<AndroidApp> = OnceLock::new();
 static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
-/// In physical pixels: top, right, bottom, left.
-static COVERED: Mutex<[i32; 4]> = Mutex::new([0; 4]);
+/// In physical pixels: top, right, bottom and left by the bars, and the keyboard.
+static COVERED: Mutex<[i32; 5]> = Mutex::new([0; 5]);
 static HAS_ENDED: OnceLock<()> = OnceLock::new();
 
 /// Runs `main` as the app. For [`android_main!`](../../earkeep_framework/macro.android_main.html).
@@ -90,8 +90,8 @@ fn say(said: Said) {
     }
 }
 
-/// What is covered at the top, right, bottom and left, in physical pixels.
-pub fn covered() -> [i32; 4] {
+/// What the bars cover at the top, right, bottom and left, and the keyboard from the bottom, in physical pixels.
+pub fn covered() -> [i32; 5] {
     *COVERED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -183,8 +183,9 @@ extern "system" fn Java_com_earkeep_framework_EarkeepActivity_cover(
     right: jint,
     bottom: jint,
     left: jint,
+    keyboard: jint,
 ) {
-    *COVERED.lock().unwrap_or_else(PoisonError::into_inner) = [top, right, bottom, left];
+    *COVERED.lock().unwrap_or_else(PoisonError::into_inner) = [top, right, bottom, left, keyboard];
     say(Said::Cover);
 }
 #[unsafe(no_mangle)]

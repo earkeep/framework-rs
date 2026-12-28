@@ -74,6 +74,17 @@ pub struct TitlebarArea {
     pub right: f32,
 }
 
+/// What the system lays over the edges of the page: `env(safe-area-inset-top)` and the like in styles.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Covered {
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub left: f32,
+    /// From the bottom edge, with the bar that is there.
+    pub keyboard: f32,
+}
+
 pub(crate) struct Inner {
     pub nodes: SlotMap<NodeId, Node>,
     pub root: NodeId,
@@ -83,6 +94,7 @@ pub(crate) struct Inner {
     pub size: (f32, f32),
     pub scale: f32,
     pub titlebar: TitlebarArea,
+    pub covered: Covered,
     pub theme: Theme,
     pub reduced_motion: bool,
     pub reduced_transparency: bool,
@@ -150,6 +162,7 @@ impl Tree {
                 size,
                 scale,
                 titlebar: TitlebarArea::default(),
+                covered: Covered::default(),
                 theme: Theme::light(),
                 reduced_motion: false,
                 reduced_transparency: false,
@@ -247,6 +260,15 @@ impl Tree {
         if self.read(|s| s.titlebar != area) {
             self.edit(|s| {
                 s.titlebar = area;
+                s.restyle_all = true;
+                s.reflow = true;
+            });
+        }
+    }
+    pub fn set_covered(&self, covered: Covered) {
+        if self.read(|s| s.covered != covered) {
+            self.edit(|s| {
+                s.covered = covered;
                 s.restyle_all = true;
                 s.reflow = true;
             });

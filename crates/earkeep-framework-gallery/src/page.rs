@@ -261,7 +261,7 @@ impl Gallery {
                         }).collect::<Vec<_>>()}
                 </box>
                 <box style={PILLS} role="group" label="Width">
-                    {[(false, "Full"), (true, "Narrow")].into_iter().map(|(narrow, name)| view! {
+                    {[(false, "Desktop"), (true, "Phone")].into_iter().map(|(narrow, name)| view! {
                         <button
                             style={[PILL, if vm.narrow().get() == narrow { CHOSEN } else { Style::NONE }]}
                             checked={vm.narrow().get() == narrow} on:click={|_| vm.narrow().set(narrow)}
@@ -453,6 +453,7 @@ fn index(vm: &Vm) -> Template {
     };
     view! {
         <box style={INDEX} role="main" label="All canvases">
+            <box style={UNDER_BAR} />
             {repeat(groups(), |g| g.0.clone(), |g| view! {
                 <box>
                     <text style={INDEX_GROUP} role="heading">{g.0.to_uppercase()}</text>
@@ -494,7 +495,7 @@ const PAGE: Style = css! { position: relative; height: 100%; background: $ground
 const VIEWPORT: Style = css! { position: absolute; inset: 0; overflow: clip; cursor: grab; };
 /// Beside and behind the bar. The canvas still hears the wheel here.
 const NEWS: Style = css! {
-    position: absolute; left: 16px; bottom: 16px; z-index: 20; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px;
+    position: absolute; left: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 20; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px;
     background: $paper; border: 1px solid $border; border-radius: 12px; box-shadow: 0 6px 20px $shadow;
 };
 const NEWS_TEXT: Style = css! { font-size: 13px; color: $text-2; };
@@ -534,7 +535,7 @@ const SET_NAME: Style = css! {
 /* The tools are on its right. */
 const BAR_AT: Style = css! {
     position: absolute; top: 8px; left: max(16px, env(titlebar-inset-left)); right: 144px; z-index: 10; display: flex;
-    padding-right: env(titlebar-inset-right); pointer-events: none;
+    padding-right: env(titlebar-inset-right); padding-top: env(safe-area-inset-top); pointer-events: none;
     // On a phone it is one line, all across, and the tools are below.
     @media (max-width: 560px) { right: 16px; }
 };
@@ -564,7 +565,7 @@ const INK: Style = css! { color: $ink; };
 const TOOLS: Style = css! {
     position: absolute; top: 8px; right: max(16px, env(titlebar-inset-right)); z-index: 10; display: flex; flex-direction: column;
     align-items: flex-end;
-    gap: 8px;
+    gap: 8px; padding-top: env(safe-area-inset-top);
     @media (max-width: 560px) { top: 58px; }
 };
 const TOOLS_ROW: Style = css! { display: flex; align-items: center; gap: 8px; };
@@ -606,7 +607,7 @@ const KEY: Style = css! {
 const WHAT: Style = css! { font-size: 13px; color: $text-2; };
 
 const HUD: Style = css! {
-    position: absolute; right: 16px; bottom: 16px; z-index: 10; display: flex; align-items: center; gap: 4px; padding: 4px;
+    position: absolute; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 10; display: flex; align-items: center; gap: 4px; padding: 4px;
     background: $paper; border: 1px solid $border; border-radius: 12px;
 };
 const HUD_BUTTON: Style = css! {
@@ -616,7 +617,8 @@ const HUD_BUTTON: Style = css! {
 const ZOOM: Style = css! { min-width: 44px; font-size: 12px; color: $text-3; text-align: center; };
 
 const SEARCH_AT: Style = css! {
-    position: absolute; left: 0; right: 0; z-index: 30; display: flex; justify-content: center; padding: 0 16px; pointer-events: none;
+    position: absolute; left: 0; right: 0; z-index: 30; display: flex; justify-content: center; padding: 0 16px;
+    padding-top: env(safe-area-inset-top); pointer-events: none;
 };
 const SEARCH: Style = css! {
     display: flex; flex-direction: column; width: 640px; min-width: 0; max-height: 560px; padding: 4px;
@@ -628,6 +630,8 @@ const INDEX: Style = css! {
     overflow-y: auto; app-region: drag;
     @media (max-width: 560px) { padding: 72px 16px 24px; }
 };
+/// The room of a phone's bar above the first group, without the gap after it.
+const UNDER_BAR: Style = css! { flex-shrink: 0; height: env(safe-area-inset-top); margin-bottom: -40px; };
 const INDEX_GROUP: Style = css! {
     margin-bottom: 16px; font-size: 12px; font-weight: 700; letter-spacing: 0.7px; color: $text-3;
 };

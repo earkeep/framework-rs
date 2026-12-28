@@ -301,7 +301,7 @@ pub static ROW: RowLook = RowLook {
 
 pub static DIALOG: DialogLook = DialogLook {
     backdrop: css! {
-        display: flex; align-items: center; justify-content: center; padding: 24px; background: $smoke;
+        display: flex; align-items: center; justify-content: center; padding: 24px; background: $smoke; padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: max(24px, env(keyboard-inset-height));
         transition: opacity 83ms linear; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     panel: css! {

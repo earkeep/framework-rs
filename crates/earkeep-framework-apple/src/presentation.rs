@@ -61,7 +61,7 @@ impl View for Alert {
     }
 }
 const BACKDROP: Style = css! {
-    display: flex; align-items: center; justify-content: center; padding: 20px; background: $scrim;
+    display: flex; align-items: center; justify-content: center; padding: 20px; background: $scrim; padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: max(20px, env(keyboard-inset-height));
     transition: opacity 140ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
 };
 const ALERT: Style = css! {

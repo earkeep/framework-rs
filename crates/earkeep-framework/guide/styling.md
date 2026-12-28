@@ -163,3 +163,5 @@ const TOOLBAR: Style = css! {
 ```
 
 All three are 0 in a window with a title bar, in full screen the insets are, and in tests until `ui.set_titlebar(52.0, 84.0, 0.0)`. Buttons, fields and whatever listens to the pointer work as usual inside `app-region: drag`; `no-drag` takes out anything else. `max()` takes pixels and one `env()`, nothing more.
+
+On Android such a page also goes under the bars of the system. Leave them room too: `padding-top: env(safe-area-inset-top)`, and so on with `-right`, `-bottom` and `-left`. With `Window::under_keyboard()` the keyboard on the screen lies over the page, and `env(keyboard-inset-height)` is how much it covers. All of these are 0 on a desktop, and in tests until `ui.set_covered(…)`.

@@ -22,7 +22,7 @@ use earkeep_framework_reactive as reactive;
 use earkeep_framework_scene::{Image, Point, Scene};
 use earkeep_framework_stories::AnyStory;
 use earkeep_framework_style::Theme;
-use earkeep_framework_tree::{Button, KeyPress, Modifiers, NodeId, Role, Semantics, TitlebarArea, Tree};
+use earkeep_framework_tree::{Button, Covered, KeyPress, Modifiers, NodeId, Role, Semantics, TitlebarArea, Tree};
 use earkeep_framework_view::{Root, Template, View, component};
 
 /// A page under test.
@@ -128,6 +128,11 @@ impl Ui {
     /// the left and on the right.
     pub fn set_titlebar(&self, height: f32, left: f32, right: f32) {
         self.tree.set_titlebar(TitlebarArea { height, left, right });
+        self.settle();
+    }
+    /// As on a phone, whose bars and keyboard lie over the page.
+    pub fn set_covered(&self, covered: Covered) {
+        self.tree.set_covered(covered);
         self.settle();
     }
     pub fn set_theme(&self, theme: Theme) {

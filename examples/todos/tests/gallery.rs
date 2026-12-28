@@ -187,7 +187,7 @@ fn search_goes_to_a_story_of_another_canvas() {
 fn looks_widths_and_the_help() {
     let (ui, _) = open("All");
     let wide = frame(&ui, "With items").w / zoom(&ui);
-    ui.by_role(Role::Button, "Narrow").click();
+    ui.by_role(Role::Button, "Phone").click();
     settle(&ui);
     let narrow = frame(&ui, "With items").w / zoom(&ui);
     assert!(narrow < 330.0 && wide > 400.0, "{narrow} {wide}");
@@ -319,7 +319,7 @@ fn it_opens_where_it_was_left() {
     ui.set_theme(light());
     ui.resize(1180.0, 800.0);
     settle(&ui);
-    assert!(ui.has_role(Role::Heading, "All") && ui.by_role(Role::Button, "Narrow").is_checked());
+    assert!(ui.has_role(Role::Heading, "All") && ui.by_role(Role::Button, "Phone").is_checked());
     assert_eq!(zoom(&ui), 0.8);
     ui.press("]");
     settle(&ui);

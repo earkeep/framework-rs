@@ -345,7 +345,12 @@ pub fn small(f: impl Fn() -> Template + 'static, height: f32) -> Story<Framed> {
     framed(f, height).size(500.0, height)
 }
 
-pub const WINDOW: Style = css! { display: flex; height: 100%; background: $paper; };
+/// Its ground goes on under the bars of a phone.
+pub const WINDOW: Style = css! {
+    display: flex; height: 100%; background: $paper;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+};
 /// The window has no title bar, and macOS puts its buttons here.
 pub const UNDER_BUTTONS: Style = css! { padding-top: max(8px, env(titlebar-height)); app-region: drag; };
 pub const MAIN: Style = css! { display: flex; flex-direction: column; flex: 1; min-width: 0; };

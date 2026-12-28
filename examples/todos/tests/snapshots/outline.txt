@@ -1,10 +1,9 @@
 window
-  heading "Todos"
   navigation "Lists"
     button "All, 3" (checked)
     button "Open, 2"
     button "Done, 1"
-  button "Use dark colours"
+  button "Settings"
   main "Everything"
     heading "Everything"
     button "Clear done"

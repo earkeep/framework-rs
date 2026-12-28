@@ -6,6 +6,7 @@ use earkeep_framework_kit::Kind;
 use crate::{Button, IconButton, macros::component, theme::token};
 
 const WINDOW: Style = css! { display: flex; flex-direction: column; width: 100%; height: 100%; background: $surface;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(keyboard-inset-height);
     transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0), opacity 150ms ease; @starting { opacity: 0; transform: translate(0px, 56px); }
     @leaving { opacity: 0; transform: translate(0px, 56px); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
 };
@@ -15,8 +16,7 @@ const TITLE: Style = css! {
     flex: 1; min-width: 0; padding: 0 12px; font-family: $brand; font-size: $title-size; line-height: 28px; color: $ink;
     white-space: nowrap;
 };
-const BODY: Style =
-    css! { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; gap: 16px; padding: 24px; };
+const BODY: Style = css! { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; gap: 16px; padding: 24px; padding-bottom: max(24px, env(safe-area-inset-bottom)); };
 const SEARCH_HEADER: Style = css! {
     display: flex; flex-shrink: 0; align-items: center; gap: 4px; height: 72px; padding: 0 4px; border-bottom: 1px solid $outline;
 };

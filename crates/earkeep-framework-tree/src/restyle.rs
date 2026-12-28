@@ -11,7 +11,7 @@ use earkeep_framework_text::TextStyle;
 use taffy::prelude::{FromLength, FromPercent, TaffyAuto, TaffyMaxContent, TaffyMinContent, TaffyZero};
 
 use crate::{
-    NodeId, Tag, TitlebarArea,
+    Covered, NodeId, Tag, TitlebarArea,
     animate::Look,
     motion::{Owner, Styled},
     pose::{Flow, Font, Leading, Pose},
@@ -71,6 +71,7 @@ pub(crate) struct Units<'a> {
     pub theme: &'a Theme,
     pub window: (f32, f32),
     pub titlebar: TitlebarArea,
+    pub covered: Covered,
     pub font_size: f32,
     /// The system or the theme asks for less transparency.
     pub opaque: bool,
@@ -88,6 +89,11 @@ impl Units<'_> {
                 Env::TitlebarHeight => self.titlebar.height,
                 Env::TitlebarInsetLeft => self.titlebar.left,
                 Env::TitlebarInsetRight => self.titlebar.right,
+                Env::SafeAreaInsetTop => self.covered.top,
+                Env::SafeAreaInsetRight => self.covered.right,
+                Env::SafeAreaInsetBottom => self.covered.bottom,
+                Env::SafeAreaInsetLeft => self.covered.left,
+                Env::KeyboardInsetHeight => self.covered.keyboard,
             }),
             Length::Token(t) => self.theme.length(t),
             _ => return None,
@@ -328,7 +334,14 @@ fn layout_style(s: &Sheet, tag: Tag, u: &Units) -> taffy::Style {
 impl Inner {
     pub fn units(&self, font_size: f32) -> Units<'_> {
         let opaque = self.reduced_transparency || self.theme.reduced_transparency;
-        Units { theme: &self.theme, window: self.size, titlebar: self.titlebar, font_size, opaque }
+        Units {
+            theme: &self.theme,
+            window: self.size,
+            titlebar: self.titlebar,
+            covered: self.covered,
+            font_size,
+            opaque,
+        }
     }
 
     pub fn text_style(&self, id: NodeId) -> TextStyle {

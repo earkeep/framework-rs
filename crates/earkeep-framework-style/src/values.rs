@@ -101,7 +101,7 @@ data! {
         Em(v: f32),
         Vw(v: f32),
         Vh(v: f32),
-        /// What the system's title bar takes, `env(titlebar-height)`, or this many pixels if they are
+        /// What the system takes, such as `env(titlebar-height)`, or this many pixels if they are
         /// more: `max(16px, env(titlebar-inset-left))`.
         Env(of: Env, least: f32),
         Token(t: LengthToken),
@@ -153,6 +153,13 @@ keywords! {
         TitlebarInsetLeft = "titlebar-inset-left",
         /// The room of the buttons on Windows and Linux.
         TitlebarInsetRight = "titlebar-inset-right",
+        /// What the bars of Android and the cutout cover.
+        SafeAreaInsetTop = "safe-area-inset-top",
+        SafeAreaInsetRight = "safe-area-inset-right",
+        SafeAreaInsetBottom = "safe-area-inset-bottom",
+        SafeAreaInsetLeft = "safe-area-inset-left",
+        /// What the keyboard on the screen covers, if the window lets it lie over the page.
+        KeyboardInsetHeight = "keyboard-inset-height",
     }
     ObjectFit { Fill = "fill", Contain = "contain", Cover = "cover" }
     ContainerType { Normal = "normal", InlineSize = "inline-size", Size = "size" }

@@ -30,7 +30,7 @@ public final class EarkeepActivity extends NativeActivity {
 
     private static native void erase(int before, int after);
 
-    private static native void cover(int top, int right, int bottom, int left);
+    private static native void cover(int top, int right, int bottom, int left, int keyboard);
 
     private static native void end();
 
@@ -45,9 +45,9 @@ public final class EarkeepActivity extends NativeActivity {
         typing = new Typing();
         addContentView(typing, new ViewGroup.LayoutParams(1, 1));
         getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
-            int kinds = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime();
-            Insets covered = insets.getInsets(kinds);
-            cover(covered.top, covered.right, covered.bottom, covered.left);
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
+            cover(bars.top, bars.right, bars.bottom, bars.left, keyboard);
             return insets;
         });
     }

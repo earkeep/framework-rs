@@ -261,7 +261,7 @@ pub static ROW: RowLook = RowLook {
 
 pub static DIALOG: DialogLook = DialogLook {
     backdrop: css! {
-        display: flex; align-items: center; justify-content: center; padding: 24px; background: $scrim;
+        display: flex; align-items: center; justify-content: center; padding: 24px; background: $scrim; padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: max(24px, env(keyboard-inset-height));
         transition: opacity 200ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     panel: css! {
@@ -336,7 +336,7 @@ pub static TOOLTIP: TooltipLook = TooltipLook {
 
 /// The snackbar.
 pub static SNACKBAR: ToastLook = ToastLook {
-    area: css! { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; padding: 16px; },
+    area: css! { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); },
     toast: css! {
         display: flex; align-items: center; gap: 4px; width: 344px; max-width: 100%; min-height: 48px; padding: 0 4px 0 16px;
         border-radius: $radius-field; background: $inverse-surface; box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow;
@@ -418,19 +418,19 @@ pub static DRAWER: DrawerLook = DrawerLook {
     backdrop: css! { display: flex; background: $scrim; transition: opacity 200ms ease; @starting { opacity: 0; } @leaving { opacity: 0; } },
     panels: [
         css! {
-            display: flex; flex-direction: column; width: 360px; max-width: 80%; height: 100%; overflow-y: auto;
+            display: flex; flex-direction: column; width: 360px; max-width: 80%; height: 100%; overflow-y: auto; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
             background: $surface-low; border-top-right-radius: $radius-large; border-bottom-right-radius: $radius-large;
             box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow;
             transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(-100%, 0px); } @leaving { transform: translate(-100%, 0px); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
         },
         css! {
-            display: flex; flex-direction: column; width: 400px; max-width: 80%; height: 100%; margin-left: auto; overflow-y: auto;
+            display: flex; flex-direction: column; width: 400px; max-width: 80%; height: 100%; margin-left: auto; overflow-y: auto; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
             background: $surface-low; border-top-left-radius: $radius-large; border-bottom-left-radius: $radius-large;
             box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow;
             transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(100%, 0px); } @leaving { transform: translate(100%, 0px); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }
         },
         css! {
-            display: flex; flex-direction: column; width: 640px; max-width: 100%; max-height: 90%; margin: auto auto 0 auto;
+            display: flex; flex-direction: column; width: 640px; max-width: 100%; max-height: 90%; margin: auto auto 0 auto; padding-bottom: env(safe-area-inset-bottom);
             overflow-y: auto; background: $surface-low; border-top-left-radius: $radius-extra-large;
             border-top-right-radius: $radius-extra-large; box-shadow: 0 1px 3px $shadow-strong, 0 4px 8px 3px $shadow;
             transition: transform 500ms cubic-bezier(0.38, 1.21, 0.22, 1.0); @starting { transform: translate(0px, 100%); } @leaving { transform: translate(0px, 100%); transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15); }

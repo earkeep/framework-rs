@@ -516,3 +516,31 @@ fn a_date_is_typed_instead_of_picked() {
     later(&ui);
     assert_eq!(date.get(), Some(Date::new(2026, 12, 24)));
 }
+
+#[test]
+fn the_text_of_a_field_is_clear_of_its_label_and_in_the_middle_without_one() {
+    let ui = mount(|| {
+        view! {
+            <TextField label="Notes" multiline bind={Value::new("Two litres.".to_owned())} />
+            <TextField label="New todo" bare bind={Value::new("Milk".to_owned())} />
+        }
+    });
+    later(&ui);
+    let field = ui.by_role(Role::TextBox, "Notes");
+    field.click();
+    ui.press("Home");
+    later(&ui);
+    // The label that has moved up is a line of 16 pixels, 7 below the top.
+    let caret = ui.tree().caret_area().unwrap();
+    assert!(caret.y >= field.semantics().bounds.y + 23.0, "{caret:?} {:?}", field.semantics().bounds);
+
+    // Where the text is drawn: the first and the last row with something dark in it, above the line at the bottom.
+    let at = ui.by_role(Role::TextBox, "New todo").semantics().bounds;
+    let image = ui.screenshot();
+    let is_dark = |x: usize, y: usize| image.rgba()[(y * image.width() as usize + x) * 4] < 90;
+    let (across, down) =
+        ((at.x as usize + 16) * 2..(at.x as usize + 60) * 2, at.y as usize * 2 + 8..at.bottom() as usize * 2 - 8);
+    let rows: Vec<_> = down.filter(|y| across.clone().any(|x| is_dark(x, *y))).collect();
+    let middle = (rows[0] + rows[rows.len() - 1]) as f32 / 4.0;
+    assert!((middle - at.center().y).abs() <= 2.0, "{middle} in {at:?}");
+}

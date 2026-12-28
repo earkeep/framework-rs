@@ -236,7 +236,8 @@ pub struct DatePickerDialogProps {
 }
 
 const BACKDROP: Style = css! {
-    display: flex; align-items: center; justify-content: center; background: $scrim; transition: opacity 200ms ease-out;
+    display: flex; align-items: center; justify-content: center; background: $scrim;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(keyboard-inset-height); transition: opacity 200ms ease-out;
     @starting { opacity: 0; } @leaving { opacity: 0; }
 };
 const PANEL: Style = css! {

@@ -12,7 +12,7 @@ use earkeep_framework_reactive as reactive;
 use earkeep_framework_render::{Gpu, WindowSurface};
 use earkeep_framework_scene::{Point, Rect, Scene, Svg};
 use earkeep_framework_style::{AnyToken, Cursor, Theme, token};
-use earkeep_framework_tree::{Button, Host, Modifiers, Next, NodeId, Tag, Tree};
+use earkeep_framework_tree::{Button, Covered, Host, Modifiers, Next, NodeId, Tag, Tree};
 use earkeep_framework_view::{Root, Template, View, component};
 use winit::{
     application::ApplicationHandler,
@@ -43,6 +43,7 @@ pub struct Window {
     size: (f32, f32),
     min_size: Option<(f32, f32)>,
     titlebar: Titlebar,
+    is_under_keyboard: bool,
     icon: Option<Svg>,
     hides_when_closed: bool,
     starts_hidden: bool,
@@ -54,6 +55,7 @@ impl Window {
             size: (800.0, 600.0),
             min_size: None,
             titlebar: Titlebar::System,
+            is_under_keyboard: false,
             icon: None,
             hides_when_closed: false,
             starts_hidden: false,
@@ -89,6 +91,9 @@ impl Window {
     /// In styles, `env(titlebar-height)`, `env(titlebar-inset-left)` and `env(titlebar-inset-right)`
     /// say what they take, and `app-region: drag` makes a part of the page move the window. Without
     /// one, the window cannot be moved with the pointer.
+    ///
+    /// On Android the page goes on under the system's bars and the cutout, which
+    /// `env(safe-area-inset-top)`, `-right`, `-bottom` and `-left` leave room for. They are 0 elsewhere.
     pub fn without_titlebar(mut self) -> Self {
         self.titlebar = Titlebar::Page(None);
         self
@@ -97,6 +102,15 @@ impl Window {
     /// this height, such as that of the app's own toolbar.
     pub fn titlebar_height(mut self, height: f32) -> Self {
         self.titlebar = Titlebar::Page(Some(height));
+        self
+    }
+    /// The keyboard on the screen lies over the page, as over a bar at its bottom. Otherwise the page gets lower,
+    /// and all of it stays in sight.
+    ///
+    /// `env(keyboard-inset-height)` is what it covers, for the end of what scrolls. It is for a page with the whole
+    /// window: see [`without_titlebar`](Self::without_titlebar).
+    pub fn under_keyboard(mut self) -> Self {
+        self.is_under_keyboard = true;
         self
     }
 }
@@ -318,6 +332,7 @@ struct Open {
     cursor: Cursor,
     editing: bool,
     titlebar: Titlebar,
+    is_under_keyboard: bool,
     shown: reactive::Value<Shown>,
     /// The last press on a part that moves the window.
     last_drag: Option<(Duration, Point)>,
@@ -437,15 +452,28 @@ fn is_dark(window: &winit::window::Window) -> bool {
     is_dark || window.theme() == Some(winit::window::Theme::Dark)
 }
 
-/// Where the page is in the window, in logical pixels: all of it, but for what the bars and the keyboard of Android
-/// cover.
-fn page_of(window: &winit::window::Window) -> Rect {
+/// Where the page is in the window, in logical pixels, and what of it is covered.
+fn page_of(window: &winit::window::Window, titlebar: Titlebar, is_under_keyboard: bool) -> (Rect, Covered) {
     let (size, scale) = (window.inner_size(), window.scale_factor() as f32);
     let all = Rect::new(0.0, 0.0, size.width as f32 / scale, size.height as f32 / scale);
     #[cfg(target_os = "android")]
-    return all.inset(crate::android::covered().map(|side| side as f32 / scale));
+    let [top, right, bottom, left, keyboard] = crate::android::covered().map(|side| side as f32 / scale);
     #[cfg(not(target_os = "android"))]
-    all
+    let [top, right, bottom, left, keyboard] = [0.0; 5];
+    laid_out(all, Covered { top, right, bottom, left, keyboard }, titlebar, is_under_keyboard)
+}
+
+/// A page with the whole window goes on under the bars, and is told of them. Another is where they leave room. The
+/// keyboard makes both lower, unless it is to lie over the page.
+fn laid_out(all: Rect, by: Covered, titlebar: Titlebar, is_under_keyboard: bool) -> (Rect, Covered) {
+    if titlebar == Titlebar::System {
+        return (all.inset([by.top, by.right, by.bottom.max(by.keyboard), by.left]), Covered::default());
+    }
+    if is_under_keyboard {
+        return (all, by);
+    }
+    let bottom = if by.keyboard > 0.0 { 0.0 } else { by.bottom };
+    (all.inset([0.0, 0.0, by.keyboard, 0.0]), Covered { bottom, keyboard: 0.0, ..by })
 }
 
 impl Running {
@@ -477,8 +505,9 @@ impl Running {
         let surface = WindowSurface::new(&mut self.gpu, window.clone(), (physical.width, physical.height))?;
 
         let scale = window.scale_factor() as f32;
-        let page = page_of(&window);
+        let (page, covered) = page_of(&window, titlebar, self.window.is_under_keyboard);
         let tree = Tree::new((page.w, page.h), scale);
+        tree.set_covered(covered);
         let dark = reactive::Value::new(is_dark(&window));
         let theme = {
             let (tree, dark, themes) = (tree.clone(), dark.clone(), self.themes.clone());
@@ -523,6 +552,7 @@ impl Running {
             cursor: Cursor::Default,
             editing: false,
             titlebar,
+            is_under_keyboard: self.window.is_under_keyboard,
             shown,
             last_drag: None,
             edge: None,
@@ -705,7 +735,7 @@ impl Open {
         if cfg!(target_os = "android") {
             let (all, scale) = (self.window.inner_size(), frame.scene.scale);
             (width, height) = (all.width, all.height);
-            let at = page_of(&self.window);
+            let (at, _) = page_of(&self.window, self.titlebar, self.is_under_keyboard);
             frame.scene = frame.scene.set_in(at.x, at.y, (width as f32 / scale, height as f32 / scale));
         }
         surface.resize(gpu, (width, height));
@@ -753,7 +783,9 @@ impl Open {
     }
 
     fn resized(&mut self) {
-        let (page, scale) = (page_of(&self.window), self.window.scale_factor() as f32);
+        let (page, covered) = page_of(&self.window, self.titlebar, self.is_under_keyboard);
+        let scale = self.window.scale_factor() as f32;
+        self.tree.set_covered(covered);
         if page.w > 0.0 && page.h > 0.0 {
             self.tree.resize((page.w, page.h), scale);
         }
@@ -1099,7 +1131,7 @@ impl ApplicationHandler<Wake> for Running {
             }
             WindowEvent::Touch(touch) => {
                 let at = touch.location.to_logical::<f32>(open.window.scale_factor());
-                let page = page_of(&open.window);
+                let (page, _) = page_of(&open.window, open.titlebar, open.is_under_keyboard);
                 let (at, now) = (Point::new(at.x - page.x, at.y - page.y), clock::now());
                 let acts = match touch.phase {
                     TouchPhase::Started => open.touch.down(touch.id, at, now, || tree.scrolls_by_touch(at)),
@@ -1171,5 +1203,24 @@ impl ApplicationHandler<Wake> for Running {
             Some(time) => ControlFlow::WaitUntil(Instant::now() + time.saturating_sub(now)),
             None => ControlFlow::Wait,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_goes_under_the_bars_of_a_phone_if_it_has_the_whole_window() {
+        let all = Rect::new(0.0, 0.0, 400.0, 900.0);
+        let bars = Covered { top: 50.0, bottom: 24.0, ..Default::default() };
+        let typing = Covered { keyboard: 330.0, ..bars };
+        let whole = Titlebar::Page(None);
+        assert_eq!(laid_out(all, bars, Titlebar::System, false).0, Rect::new(0.0, 50.0, 400.0, 826.0));
+        assert_eq!(laid_out(all, typing, Titlebar::System, false).0, Rect::new(0.0, 50.0, 400.0, 520.0));
+        assert_eq!(laid_out(all, bars, whole, false), (all, bars));
+        let above = Covered { top: 50.0, ..Default::default() };
+        assert_eq!(laid_out(all, typing, whole, false), (Rect::new(0.0, 0.0, 400.0, 570.0), above));
+        assert_eq!(laid_out(all, typing, whole, true), (all, typing));
     }
 }

@@ -40,7 +40,8 @@ crate-type = ["cdylib"]
 ## What is different there
 
 - `HOME` and the current folder are the app's own folder. Comments left in a gallery stay on the phone.
-- The page is laid out in what the system's bars, the cutout and the keyboard leave free. The background goes on under them; a dialog's shade does not.
+- A window `without_titlebar()`, or with a `titlebar_height`, has the whole screen, also under the system's bars and the cutout. `env(safe-area-inset-top)`, `-right`, `-bottom` and `-left` say what they cover. In another window the page is laid out in what they leave free, and only its background goes on under them.
+- The keyboard makes the page lower. With `under_keyboard()` it lies over the page instead, and `env(keyboard-inset-height)` is the room to leave at the end of what scrolls.
 - A finger scrolls, and goes on after a swipe. A long press is the right button. Two fingers zoom as the wheel with Ctrl does. What hears both `on:pointerdown` and `on:pointermove`, such as a slider, follows the finger instead.
 - Back closes the keyboard, then what lies over the page. Then the page gets the key `BrowserBack`, and what does not take it leaves the app.
 - A tray, hotkeys, the main menu and the Dock are not there; an app that has them still compiles.

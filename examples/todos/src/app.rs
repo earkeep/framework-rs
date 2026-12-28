@@ -91,7 +91,8 @@ const SHELL: Style = css! {
     grid-template-rows: minmax(0, 1fr);
     @media (max-width: 560px) {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr);
+        // The list, and the bar with the filters below it.
+        grid-template-rows: minmax(0, 1fr) auto;
     }
 };
 

@@ -25,4 +25,4 @@ pub use node::Sort;
 pub use node::{Attr, AttrKind, Draw, NodeId, Origin, Tag};
 pub use paint::Painter;
 pub use semantics::{Range, Role, Semantics};
-pub use tree::{ElementRef, Host, TitlebarArea, Tree};
+pub use tree::{Covered, ElementRef, Host, TitlebarArea, Tree};

@@ -356,7 +356,7 @@ pub static ROW: RowLook = RowLook {
 
 pub static DIALOG: DialogLook = DialogLook {
     backdrop: css! {
-        display: flex; align-items: center; justify-content: center; padding: 20px; background: $scrim;
+        display: flex; align-items: center; justify-content: center; padding: 20px; background: $scrim; padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: max(20px, env(keyboard-inset-height));
         transition: opacity 140ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     panel: css! {
@@ -414,7 +414,7 @@ pub static TOOLTIP: TooltipLook = TooltipLook {
 
 pub static SHEET: SheetLook = SheetLook {
     backdrop: css! {
-        display: flex; align-items: center; justify-content: center; padding: 24px; background: $scrim;
+        display: flex; align-items: center; justify-content: center; padding: 24px; background: $scrim; padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: max(24px, env(keyboard-inset-height));
         transition: opacity 160ms ease-out; @starting { opacity: 0; } @leaving { opacity: 0; }
     },
     panel: css! {

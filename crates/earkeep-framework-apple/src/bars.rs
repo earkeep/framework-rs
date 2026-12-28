@@ -57,7 +57,7 @@ impl View for Toolbar {
 }
 const TOOLBAR: Style = css! {
     display: flex; flex-shrink: 0; align-items: center; gap: 8px; min-height: max(52px, env(titlebar-height));
-    padding: 8px 12px; padding-left: max(12px, env(titlebar-inset-left));
+    padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); padding-left: max(12px, env(titlebar-inset-left));
     padding-right: max(12px, env(titlebar-inset-right)); app-region: drag;
 };
 const TITLES: Style = css! { display: flex; flex-direction: column; min-width: 0; };

@@ -356,6 +356,8 @@ fn below(props: &Props<TextFieldProps>) -> String {
     props.error().unwrap_or_else(|| props.hint().to_string())
 }
 
+/// Above and below the text of a field with several lines.
+const LINES_PAD: f32 = 8.0;
 const LINES: Style = css! { height: 96px; padding-top: 8px; padding-bottom: 8px; };
 const PASSWORD: Style = css! { display: flex; flex-direction: column; position: relative; min-width: 0; };
 const BEFORE_EYE: Style = css! { padding-right: 40px; };
@@ -438,6 +440,23 @@ fn drop_of(input: &Style) -> f32 {
     (top - bottom) / 2.0
 }
 
+/// How far the text is moved down for the label above it. Without a label it is in the middle.
+fn drop_in(props: &Props<TextFieldProps>, look: &FieldLook) -> f32 {
+    if look.is_label_inside && props.bare() { 0.0 } else { drop_of(&look.input) }
+}
+
+/// Keeps the text below a label inside the field, and in the middle if there is none.
+fn upright(props: &Props<TextFieldProps>, look: &FieldLook) -> Style {
+    if !look.is_label_inside {
+        return Style::NONE;
+    }
+    match (props.multiline(), props.bare()) {
+        (true, false) => css! { padding-top: {LINES_PAD + 2.0 * drop_of(&look.input)}px; },
+        (false, true) => css! { padding-top: 0; padding-bottom: 0; },
+        _ => Style::NONE,
+    }
+}
+
 /// Room for what is inside the field besides the text.
 fn room(props: &Props<TextFieldProps>, beside: &Beside, inside: &Inside) -> Style {
     let (pad, start) = (inside.pad, if props.leading().is_some() { inside.leading } else { 0.0 });
@@ -495,7 +514,7 @@ fn adorned(
     let also_shown = shown.clone();
     let end = if props.trailing().is_none() { pad } else { inside.trailing };
     let (icon, trailing) = (props.leading(), props.clone());
-    let low = drop_of(&look.input) - 10.0;
+    let low = drop_in(props, look) - 10.0;
     let (prefix, suffix) = (props.prefix(), props.suffix());
     view! {
         <box style={ADORNED}>
@@ -564,7 +583,7 @@ fn field(props: Props<TextFieldProps>, look: &'static FieldLook, inside: &'stati
                     <textarea
                         label={props.label()} placeholder={placeholder(&props, &has_focus, look)} disabled={props.disabled()} bind={props.bind()}
                         autofocus={props.autofocus()} shortcut={props.shortcut()}
-                        style={[look.input.clone(), LINES, when(props.error().is_some(), &look.input_error), room(&props, &beside, inside)]}
+                        style={[look.input.clone(), LINES, upright(&props, look), when(props.error().is_some(), &look.input_error), room(&props, &beside, inside)]}
                         on:focus={|_| has_focus.set(true)} on:blur={|_| has_focus.set(false)}
                         on:change={|e| props.on_change().call(e.value())}
                     />
@@ -575,7 +594,7 @@ fn field(props: Props<TextFieldProps>, look: &'static FieldLook, inside: &'stati
                         <input
                             label={props.label()} placeholder={placeholder(&props, &has_focus, look)} disabled={props.disabled()} bind={props.bind()}
                             autofocus={props.autofocus()} shortcut={props.shortcut()} masked={!props.shown().get()}
-                            style={[look.input.clone(), when(props.error().is_some(), &look.input_error), room(&props, &beside, inside), BEFORE_EYE]}
+                            style={[look.input.clone(), upright(&props, look), when(props.error().is_some(), &look.input_error), room(&props, &beside, inside), BEFORE_EYE]}
                             on:focus={|_| has_focus.set(true)} on:blur={|_| has_focus.set(false)}
                             on:change={|e| props.on_change().call(e.value())}
                         />
@@ -592,7 +611,7 @@ fn field(props: Props<TextFieldProps>, look: &'static FieldLook, inside: &'stati
                     <input
                         label={props.label()} placeholder={placeholder(&props, &has_focus, look)} disabled={props.disabled()} bind={props.bind()}
                         autofocus={props.autofocus()} shortcut={props.shortcut()}
-                        style={[look.input.clone(), when(props.error().is_some(), &look.input_error), room(&props, &beside, inside)]}
+                        style={[look.input.clone(), upright(&props, look), when(props.error().is_some(), &look.input_error), room(&props, &beside, inside)]}
                         on:focus={|_| has_focus.set(true)} on:blur={|_| has_focus.set(false)}
                         on:change={|e| props.on_change().call(e.value())}
                     />

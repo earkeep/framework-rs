@@ -298,8 +298,8 @@ fn area(props: Props<ToasterProps>, look: &'static ToastLook) -> Template {
 }
 
 /// The messages are at the bottom of the window.
-const OVER: Style =
-    css! { display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; z-index: 10; };
+const OVER: Style = css! { display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; z-index: 10;
+padding-top: env(safe-area-inset-top); padding-bottom: env(keyboard-inset-height); };
 
 /// Over the window, or where the toaster stands.
 fn placed(props: Props<ToasterProps>, look: &'static ToastLook) -> Template {
