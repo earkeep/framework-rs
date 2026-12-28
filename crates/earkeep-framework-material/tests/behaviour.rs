@@ -301,6 +301,23 @@ fn a_search_bar_offers_and_searches() {
     assert_eq!((text.get().as_str(), found.borrow().as_str()), ("Meetings", "Meetings"));
 }
 
+/// An empty one leaves Escape to what it is in.
+#[test]
+fn escape_in_a_search_bar_empties_it_and_then_closes_the_drawer() {
+    let (text, open) = (Value::new("me".to_owned()), Value::new(true));
+    let (a, b) = (text.clone(), open.clone());
+    let ui = mount(move || {
+        view! {
+            <Drawer label="Mail" open={b.clone()}><SearchBar label="Find" bind={a.clone()} /></Drawer>
+        }
+    });
+    ui.by_role(Role::TextBox, "Find").click();
+    ui.press("Escape");
+    assert!(text.with(String::is_empty) && open.get());
+    ui.press("Escape");
+    assert!(!open.get());
+}
+
 #[test]
 fn a_carousel_moves_along() {
     let at = Value::new(0);

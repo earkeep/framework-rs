@@ -33,6 +33,9 @@ pub struct SuggestProps {
     pub none: Str,
     #[prop(default = "".into())]
     pub placeholder: Str,
+    /// The label is only told, not shown: the place or the placeholder says it already.
+    #[prop(default)]
+    pub bare: bool,
     #[prop(default)]
     pub disabled: bool,
     /// Whether the list is down.
@@ -302,7 +305,7 @@ pub fn suggest(props: Props<SuggestProps>, look: &'static SuggestLook) -> Templa
     };
     view! {
         <box style={[look.column.clone(), props.style()]}>
-            <text decorative style={look.label.clone()}>{props.label()}</text>
+            {(!props.bare()).then(|| view! { <text decorative style={look.label.clone()}>{props.label()}</text> })}
             <box ref={anchor} style={look.row.clone()} on:resize={|_| measured.update(|n| *n += 1)}>
                 <input
                     ref={at.clone()} role="combobox" label={input_name()} placeholder={props.placeholder()}

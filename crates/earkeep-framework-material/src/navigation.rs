@@ -520,8 +520,10 @@ component! {
                         let value = at.get().and_then(|i| found.get(i).cloned()).unwrap_or_else(|| props.bind().get());
                         choose(&props, &open, &at, value);
                     }
-                    "Escape" if open.get() => open.set(false),
-                    "Escape" => props.bind().set(String::new()),
+                    "Escape" if open.get() && count > 0 => open.set(false),
+                    "Escape" if !props.bind().with(String::is_empty) => props.bind().set(String::new()),
+                    // There is nothing to do with it here. It may close what the bar is in.
+                    "Escape" => return,
                     _ => {
                         at.set(None);
                         return open.set(true);
