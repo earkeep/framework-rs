@@ -241,6 +241,7 @@ impl<B: Boundary> App<B> {
             led: None,
             has_started: false,
             is_over: false,
+            is_resumed: false,
             live: LiveStyles::new(self.tokens),
             asked: None,
             left,
@@ -332,6 +333,8 @@ struct Running {
     led: Option<u64>,
     /// Whether there has been a window.
     has_started: bool,
+    /// Whether the system has said that the app is resumed, and not that it is suspended since.
+    is_resumed: bool,
     is_over: bool,
     live: LiveStyles,
     asked: Option<Asked>,
@@ -611,6 +614,10 @@ impl Running {
                 continue;
             }
             let Some(new) = wanted.iter().copied().find(|id| self.index(*id).is_none()) else { break };
+            // Android has no window to draw on before it says that the app is resumed, nor after it is suspended.
+            if cfg!(target_os = "android") && !self.is_resumed {
+                return;
+            }
             match self.open(events, new) {
                 Ok(open) => self.open.push(open),
                 Err(error) => {
@@ -1335,6 +1342,7 @@ impl Running {
 
 impl ApplicationHandler<Wake> for Running {
     fn resumed(&mut self, events: &ActiveEventLoop) {
+        self.is_resumed = true;
         #[cfg(target_os = "macos")]
         {
             // The bar with the tabs would lie over a page that has the whole window.
@@ -1365,6 +1373,7 @@ impl ApplicationHandler<Wake> for Running {
     /// Only phones do this. On Android the window is gone, and the app and its page stay. On iOS something of the system
     /// lies over it.
     fn suspended(&mut self, _: &ActiveEventLoop) {
+        self.is_resumed = false;
         for open in &mut self.open {
             let acts = open.touch.cancelled();
             open.act(acts);
