@@ -673,10 +673,10 @@ const MATERIAL: &[Doc] = &[
     doc(
         "Actions",
         "Button group",
-        "Buttons in a row. A connected group is one of a few.",
-        "For actions that belong together. The connected one is what `Segmented` is in this kit.",
+        "Buttons in a row.",
+        "For actions that belong together. To choose one of a few, use a connected button group.",
         "",
-        &["button_group", "connected_group"],
+        &["button_group"],
     ),
     doc(
         "Actions",
@@ -708,6 +708,15 @@ const MATERIAL: &[Doc] = &[
     more("Switch", &["-switch", "switches", "switch_icons"]),
     more("Checkbox", &["-checkbox", "checkboxes"]),
     more("Radio group", &["-radio_group", "radio_buttons"]),
+    more("Segmented", &["segmented_buttons"]),
+    doc(
+        "Choices",
+        "Connected button group",
+        "One of a few with short names, each a button of its own. The chosen one gets round.",
+        "For what `Segmented` is for: Material 3 Expressive has it in place of that. Use one of the two in an app.",
+        ARROWS,
+        &["connected_group"],
+    ),
     more("Select", &["select_open"]),
     more("Slider", &["-slider", "sliders", "range_slider", "slider_sizes", "slider_centered", "slider_vertical"]),
     doc(

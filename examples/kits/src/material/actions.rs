@@ -23,7 +23,7 @@ stories! {
         "Buttons": [buttons, buttons_with_icons, buttons_disabled, button_sizes, buttons_square],
         "Toggle buttons": [toggle_buttons],
         "Icon buttons": [icon_buttons, icon_buttons_chosen, icon_button_sizes],
-        "Button groups": [button_group, connected_group],
+        "Button groups": [button_group, connected_group, segmented_buttons],
         "Split buttons": [split_buttons],
         "Floating action buttons": [fabs, fab_colours, extended_fabs],
         "FAB menu": [fab_menu_closed, fab_menu_open],
@@ -206,6 +206,21 @@ fn button_group() -> Story<Framed> {
 
 #[story]
 fn connected_group() -> Story<Framed> {
+    small(
+        || {
+            view! {
+                <box style={ROW}>
+                    <ConnectedButtonGroup label="View" options={texts(["Day", "Week", "Month"])} bind={Value::new(1)} style={WIDE} />
+                    <ConnectedButtonGroup label="Off" options={texts(["One", "Two"])} bind={Value::new(0)} style={WIDE} disabled />
+                </box>
+            }
+        },
+        130.0,
+    )
+}
+
+#[story]
+fn segmented_buttons() -> Story<Framed> {
     small(
         || {
             view! {

@@ -80,7 +80,7 @@ fn a_toggle_button_and_chips_stay_chosen() {
 }
 
 #[test]
-fn radios_and_connected_groups_follow_the_arrows() {
+fn radios_and_segments_follow_the_arrows() {
     let (size, view_) = (Value::new(0), Value::new(0));
     let (a, b) = (size.clone(), view_.clone());
     let ui = mount(move || {
@@ -99,6 +99,33 @@ fn radios_and_connected_groups_follow_the_arrows() {
     ui.press("ArrowRight");
     assert_eq!(view_.get(), 1);
     assert!(ui.by_role(Role::Radio, "Week").is_focused());
+}
+
+/// Whether each option is round on its left and on its right.
+fn rounds(ui: &Ui) -> [[bool; 2]; 3] {
+    ui.settle();
+    let picture = ui.screenshot();
+    // 4 px in from a corner is outside of a round one and inside of the others.
+    ["Day", "Week", "Month"].map(|name| {
+        let at = ui.by_role(Role::Radio, name).semantics().bounds;
+        let color = |x: f32| picture.pixel((x * 2.0) as u32, ((at.y + 4.0) * 2.0) as u32);
+        let middle = color(at.x + at.w / 2.0);
+        [color(at.x + 4.0) != middle, color(at.x + at.w - 4.0) != middle]
+    })
+}
+
+#[test]
+fn segmented_buttons_are_round_at_the_ends_and_a_connected_group_where_it_is_chosen() {
+    let options = || ["Day", "Week", "Month"].map(str::to_owned).to_vec();
+    for (chosen, expected) in [[true, false], [false, false], [false, true]].into_iter().enumerate() {
+        // Only the chosen one is filled, so that its shape shows.
+        let segmented =
+            mount(move || view! { <Segmented label="View" options={options()} bind={Value::new(chosen)} /> });
+        assert_eq!(rounds(&segmented)[chosen], expected, "{chosen} is chosen");
+    }
+    let connected =
+        mount(move || view! { <ConnectedButtonGroup label="View" options={options()} bind={Value::new(1)} /> });
+    assert_eq!(rounds(&connected), [[true, false], [true, true], [false, true]]);
 }
 
 #[test]

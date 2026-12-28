@@ -1,4 +1,4 @@
-//! Common buttons, icon buttons, toggle and connected groups, split buttons and floating action
+//! Common buttons, icon buttons, toggle buttons, button groups, segmented buttons, split buttons and floating action
 //! buttons.
 
 use earkeep_framework::{prelude::*, reactive, style::Str};
@@ -402,72 +402,128 @@ component! {
     };
 }
 
-const CONNECTED: Style = css! { display: flex; gap: 2px; };
-const SEGMENT: Style = css! {
-    flex: 1; height: 40px; padding: 0 16px; gap: 8px; border-radius: $radius; font-family: $sans; font-size: $text-size; font-weight: 500;
-    &:active { border-radius: $radius-extra-small; }
-};
-const SEGMENT_FIRST: Style = css! { border-top-left-radius: 20px; border-bottom-left-radius: 20px; };
-const SEGMENT_LAST: Style = css! { border-top-right-radius: 20px; border-bottom-right-radius: 20px; };
-const SEGMENT_ON: Style = css! { border-radius: 20px; &:active { border-radius: 20px; } };
-
-component! {
-    /// A connected button group, which Material 3 Expressive has in place of segmented buttons:
-    /// one of a few, side by side.
-    Segmented(ChoiceProps) => |props| {
-        let refs: Rc<std::cell::RefCell<Vec<ElementRef>>> = Rc::default();
-        let at = move |i: usize| {
-            let mut all = refs.borrow_mut();
-            while all.len() <= i {
-                all.push(ElementRef::default());
-            }
-            all[i].clone()
-        };
-        let choose = {
-            let props = props.clone();
-            move |i: usize| {
-                props.bind().set(i);
-                props.on_change().call(i);
-            }
-        };
-        let keys = {
-            let (props, at, choose) = (props.clone(), at.clone(), choose.clone());
-            move |event: &Event| {
-                let (now, count) = (props.bind().get(), props.options().len());
-                if count == 0 {
-                    return;
-                }
-                let to = match &*event.key.key {
-                    "ArrowDown" | "ArrowRight" => (now + 1) % count,
-                    "ArrowUp" | "ArrowLeft" => (now + count - 1) % count,
-                    "Home" => 0,
-                    "End" => count - 1,
-                    _ => return,
-                };
-                event.prevent_default();
-                choose(to);
-                // Only the chosen one takes the focus, and it has to know that it is.
-                reactive::flush();
-                at(to).focus();
-            }
-        };
-        let options = {
-            let props = props.clone();
-            move || props.options().into_iter().enumerate().collect::<Vec<_>>()
-        };
-        let segment = {
-            let (props, at, choose) = (props.clone(), at.clone(), choose.clone());
-            move |(i, text): (usize, String)| segment(props.clone(), i, text, at(i), Rc::new(choose.clone()))
-        };
-        view! {
-            <box role="radiogroup" label={props.label()} style={[CONNECTED, props.style()]} on:keydown={|e| keys(e)}>
-                {repeat(options(), |o| o.clone(), segment.clone())}
-            </box>
-        }
-    };
+/// One of a few side by side: what the two designs that Material has for it differ in.
+struct Segments {
+    group: Style,
+    group_disabled: Style,
+    item: Style,
+    first: Style,
+    /// Any but the first.
+    next: Style,
+    last: Style,
+    on: Style,
+    paint: Paint,
+    paint_on: Paint,
+    has_check: bool,
 }
 
-fn segment(props: Props<ChoiceProps>, i: usize, text: String, at: ElementRef, choose: Rc<dyn Fn(usize)>) -> Template {
+static SEGMENTED: Segments = Segments {
+    group: css! { display: flex; height: 40px; border: 1px solid $outline; border-radius: 20px; },
+    group_disabled: css! { border-color: color-mix(in srgb, transparent, $ink 12%); },
+    item: css! {
+        flex: 1; height: 38px; padding: 0 12px; gap: 8px; font-family: $sans; font-size: $text-size; font-weight: 500; letter-spacing: 0.1px;
+        /* The ring is over the neighbours. */
+        &:focus-visible { z-index: 1; }
+    },
+    first: css! { border-top-left-radius: 19px; border-bottom-left-radius: 19px; },
+    next: css! { border-left: 1px solid $outline; &:disabled { border-left-color: color-mix(in srgb, transparent, $ink 32%); } },
+    last: css! { border-top-right-radius: 19px; border-bottom-right-radius: 19px; },
+    on: Style::NONE,
+    paint: Paint {
+        base: css! {
+            background: transparent; color: $ink; &:hover { background: color-mix(in srgb, transparent, $ink 8%); }
+            &:active { background: color-mix(in srgb, transparent, $ink 10%); } &:disabled { opacity: 0.38; background: transparent; }
+        },
+        content: css! { color: $ink; },
+    },
+    paint_on: TONAL,
+    has_check: true,
+};
+
+static CONNECTED: Segments = Segments {
+    group: css! { display: flex; gap: 2px; },
+    group_disabled: Style::NONE,
+    item: css! {
+        flex: 1; height: 40px; padding: 0 16px; gap: 8px; border-radius: $radius; font-family: $sans; font-size: $text-size; font-weight: 500;
+        &:active { border-radius: $radius-extra-small; } &:focus-visible { z-index: 1; }
+    },
+    first: css! { border-top-left-radius: 20px; border-bottom-left-radius: 20px; },
+    next: Style::NONE,
+    last: css! { border-top-right-radius: 20px; border-bottom-right-radius: 20px; },
+    on: css! { border-radius: 20px; &:active { border-radius: 20px; } },
+    paint: PLAIN_UNSELECTED,
+    paint_on: FILLED,
+    has_check: false,
+};
+
+component! {
+    /// Segmented buttons: one of a few side by side, in one outline, with a check at the chosen one.
+    Segmented(ChoiceProps) => |props| segments(props, &SEGMENTED);
+    /// A connected button group: one of a few side by side, each a button of its own. The chosen one gets round.
+    /// Material 3 Expressive has it in place of [`Segmented`].
+    ConnectedButtonGroup(ChoiceProps) => |props| segments(props, &CONNECTED);
+}
+
+fn segments(props: Props<ChoiceProps>, look: &'static Segments) -> Template {
+    let refs: Rc<std::cell::RefCell<Vec<ElementRef>>> = Rc::default();
+    let at = move |i: usize| {
+        let mut all = refs.borrow_mut();
+        while all.len() <= i {
+            all.push(ElementRef::default());
+        }
+        all[i].clone()
+    };
+    let choose = {
+        let props = props.clone();
+        move |i: usize| {
+            props.bind().set(i);
+            props.on_change().call(i);
+        }
+    };
+    let keys = {
+        let (props, at, choose) = (props.clone(), at.clone(), choose.clone());
+        move |event: &Event| {
+            let (now, count) = (props.bind().get(), props.options().len());
+            if count == 0 {
+                return;
+            }
+            let to = match &*event.key.key {
+                "ArrowDown" | "ArrowRight" => (now + 1) % count,
+                "ArrowUp" | "ArrowLeft" => (now + count - 1) % count,
+                "Home" => 0,
+                "End" => count - 1,
+                _ => return,
+            };
+            event.prevent_default();
+            choose(to);
+            // Only the chosen one takes the focus, and it has to know that it is.
+            reactive::flush();
+            at(to).focus();
+        }
+    };
+    let options = {
+        let props = props.clone();
+        move || props.options().into_iter().enumerate().collect::<Vec<_>>()
+    };
+    let segment = {
+        let (props, at, choose) = (props.clone(), at.clone(), choose.clone());
+        move |(i, text): (usize, String)| segment(props.clone(), look, i, text, at(i), Rc::new(choose.clone()))
+    };
+    view! {
+        <box role="radiogroup" label={props.label()} style={[look.group.clone(), when(props.disabled(), &look.group_disabled), props.style()]} on:keydown={|e| keys(e)}>
+            {repeat(options(), |o| o.clone(), segment.clone())}
+        </box>
+    }
+}
+
+fn segment(
+    props: Props<ChoiceProps>,
+    look: &'static Segments,
+    i: usize,
+    text: String,
+    at: ElementRef,
+    choose: Rc<dyn Fn(usize)>,
+) -> Template {
     let ripple = Ripple::new();
     let (down, up, leave, layer) = (ripple.clone(), ripple.clone(), ripple.clone(), ripple);
     let is_on = {
@@ -476,7 +532,7 @@ fn segment(props: Props<ChoiceProps>, i: usize, text: String, at: ElementRef, ch
     };
     let paint = {
         let is_on = is_on.clone();
-        move || if is_on() { FILLED } else { PLAIN_UNSELECTED }
+        move || if is_on() { &look.paint_on } else { &look.paint }
     };
     let style = {
         let (props, is_on, paint) = (props.clone(), is_on.clone(), paint.clone());
@@ -484,16 +540,17 @@ fn segment(props: Props<ChoiceProps>, i: usize, text: String, at: ElementRef, ch
             let paint = paint();
             [
                 BASE,
-                SEGMENT,
-                when(i == 0, &SEGMENT_FIRST),
-                when(i + 1 == props.options().len(), &SEGMENT_LAST),
-                when(is_on(), &SEGMENT_ON),
-                paint.base,
+                look.item.clone(),
+                when(i == 0, &look.first),
+                when(i > 0, &look.next),
+                when(i + 1 == props.options().len(), &look.last),
+                when(is_on(), &look.on),
+                paint.base.clone(),
             ]
         }
     };
-    let color = move || paint().content;
-    let (checked, focusable) = (is_on.clone(), is_on);
+    let color = move || paint().content.clone();
+    let (checked, focusable, has_check) = (is_on.clone(), is_on.clone(), move || look.has_check && is_on());
     view! {
         <button
             ref={at} role="radio" checked={checked()} disabled={props.disabled()} focusable={focusable()}
@@ -501,10 +558,12 @@ fn segment(props: Props<ChoiceProps>, i: usize, text: String, at: ElementRef, ch
             on:pointerup={|_| up.release()} on:pointerleave={|_| leave.release()}
         >
             {layer.layer(color())}
+            {has_check().then(|| view! { <icon path={paths::CHECK} stroke={2.0} style={SEGMENT_CHECK} /> })}
             {text.clone()}
         </button>
     }
 }
+const SEGMENT_CHECK: Style = css! { width: 18px; height: 18px; flex-shrink: 0; };
 
 // The half of a split button that opens the menu is a menu button with these looks: round
 // outside, nearly square towards the other half.
