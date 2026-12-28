@@ -26,6 +26,8 @@ Nor does it have to be started in a special way. A debug build joins the agents 
 
 If several apps run, `app` says which one a tool is for. Otherwise it is the one used last.
 
+If an app has several windows, `snapshot` starts with their numbers, and `window` says which one a tool is for. Otherwise it is the one used last. Each window has refs of its own.
+
 Actions wait for background work, up to two seconds, and answer with what changed:
 
 ```text

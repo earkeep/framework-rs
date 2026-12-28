@@ -1,6 +1,5 @@
-#[cfg(not(target_os = "android"))]
-use std::cell::RefCell;
 use std::{
+    cell::RefCell,
     rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
@@ -13,10 +12,10 @@ use earkeep_framework_render::{Gpu, WindowSurface};
 use earkeep_framework_scene::{Point, Rect, Scene, Svg};
 use earkeep_framework_style::{AnyToken, Cursor, Theme, token};
 use earkeep_framework_tree::{Button, Covered, Host, Modifiers, Next, NodeId, Tag, Tree};
-use earkeep_framework_view::{Root, Template, View, component};
+use earkeep_framework_view::{Root, Template, View};
 use winit::{
     application::ApplicationHandler,
-    dpi::{LogicalPosition, LogicalSize},
+    dpi::{LogicalPosition, LogicalSize, PhysicalPosition},
     event::{ElementState, Ime, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     window::{ResizeDirection, WindowId},
@@ -34,9 +33,10 @@ use crate::{
     titlebar::{self, Control, Shown, Titlebar},
     touch::{Act, Touch},
     tray::Tray,
+    windows::{Pages, Wanted as WantedWindows, Windows},
 };
 
-/// The first window of an app.
+/// A window of an app.
 #[derive(Clone, Debug)]
 pub struct Window {
     title: String,
@@ -75,7 +75,7 @@ impl Window {
         self
     }
     /// Closing the window only hides it, and the app goes on until [`quit`](crate::quit). Something has to bring the
-    /// window back: a [`Tray`], a [`Hotkey`], or on macOS the Dock.
+    /// window back: a [`Tray`], a [`Hotkey`], or on macOS the Dock. Of several windows only the last one stays so.
     pub fn hides_when_closed(mut self) -> Self {
         self.hides_when_closed = true;
         self
@@ -173,11 +173,26 @@ impl<B: Boundary> App<B> {
 
     /// Opens the window with the view `V`, and returns when it is closed.
     pub fn run<V: View<Props = ()> + MountIn<B>>(self) {
-        self.run_template(|| component::<V>(()));
+        let window = self.window.clone();
+        self.run_windows::<V, ()>(Windows::new([()]), move |()| (window.clone(), ()));
     }
 
-    #[doc(hidden)]
-    pub fn run_template(self, template: impl FnOnce() -> Template + 'static) {
+    /// Opens a window with the view `V` for each of `windows`, and follows as they come and go. Returns when the last one
+    /// is closed.
+    ///
+    /// `each` says how the window is and what its view gets. When a [`Value`](earkeep_framework_reactive::Value) that it
+    /// read has changed, it is asked again for the title; the rest stays as it was when the window opened. What
+    /// [`window`](Self::window) says is not used.
+    ///
+    /// All windows share what the app gets from outside. A container of the view is made for each window anew.
+    ///
+    /// Android shows one at a time, the one opened last.
+    pub fn run_windows<V: View + MountIn<B>, T: Clone + PartialEq + 'static>(
+        self,
+        windows: Windows<T>,
+        each: impl Fn(&T) -> (Window, V::Props) + 'static,
+    ) {
+        let windows: Rc<dyn WantedWindows> = Rc::new(Pages::<V, T>::new(windows, each));
         let left = restart::Place::left();
         let mut events = EventLoop::<Wake>::with_user_event();
         #[cfg(target_os = "android")]
@@ -188,7 +203,7 @@ impl<B: Boundary> App<B> {
             winit::platform::macos::EventLoopBuilderExtMacOS::with_activate_ignoring_other_apps(&mut events, false);
         }
         #[cfg(target_os = "macos")]
-        if self.window.starts_hidden {
+        if windows.all().first().and_then(|id| windows.window(*id)).is_some_and(|w| w.starts_hidden) {
             winit::platform::macos::EventLoopBuilderExtMacOS::with_activate_ignoring_other_apps(&mut events, false);
         }
         #[cfg(target_os = "macos")]
@@ -217,12 +232,15 @@ impl<B: Boundary> App<B> {
         let mut running = Running {
             desktop,
             store: self.boundary.into_store(),
-            window: self.window,
+            windows,
             themes: self.themes,
-            template: Some(Box::new(template)),
             proxy,
             gpu: None,
-            open: None,
+            open: Vec::new(),
+            front: None,
+            led: None,
+            has_started: false,
+            is_over: false,
             live: LiveStyles::new(self.tokens),
             asked: None,
             left,
@@ -242,7 +260,7 @@ pub enum Wake {
     Work,
     Access(accesskit_winit::Event),
     /// The app's own close button.
-    Close,
+    Close(WindowId),
     Quit,
     /// An entry of a menu that the system draws.
     Menu(String),
@@ -296,12 +314,18 @@ fn listen(proxy: &EventLoopProxy<Wake>) {
 struct Running {
     desktop: Desktop,
     store: Rc<Store>,
-    window: Window,
+    windows: Rc<dyn WantedWindows>,
     themes: Themes,
-    template: Option<Box<dyn FnOnce() -> Template>>,
     proxy: EventLoopProxy<Wake>,
     gpu: Option<Gpu>,
-    open: Option<Open>,
+    open: Vec<Open>,
+    /// The window that had the focus last.
+    front: Option<u64>,
+    /// The window that an agent uses.
+    led: Option<u64>,
+    /// Whether there has been a window.
+    has_started: bool,
+    is_over: bool,
     live: LiveStyles,
     asked: Option<Asked>,
     /// Where the window of the program before this one was.
@@ -312,12 +336,15 @@ struct Running {
 
 /// What an agent did, to be answered once the page has followed.
 struct Asked {
+    window: u64,
     reply: std::sync::mpsc::Sender<pilot::Answer>,
     before: String,
     deadline: Duration,
 }
 
 struct Open {
+    /// Its number among the windows of the app.
+    id: u64,
     window: Arc<winit::window::Window>,
     /// Android takes it away while the app is not seen.
     surface: Option<WindowSurface>,
@@ -325,6 +352,7 @@ struct Open {
     tree: Tree,
     dark: reactive::Value<bool>,
     _theme: reactive::Effect,
+    _title: reactive::Effect,
     _root: Root,
     modifiers: Modifiers,
     pointer: Point,
@@ -338,6 +366,7 @@ struct Open {
     last_drag: Option<(Duration, Point)>,
     /// The edge under the pointer.
     edge: Option<ResizeDirection>,
+    hides_when_closed: bool,
     is_hidden: bool,
     recording: Option<Recording>,
     touch: Touch,
@@ -479,6 +508,21 @@ fn is_dark(window: &winit::window::Window) -> bool {
     is_dark || window.theme() == Some(winit::window::Theme::Dark)
 }
 
+/// A little below and to the right of another window, so that both are seen. `None` leaves it to the system.
+fn beside(window: &winit::window::Window) -> Option<PhysicalPosition<i32>> {
+    const STEP: f64 = 28.0;
+    if window.is_maximized() || window.fullscreen().is_some() {
+        return None;
+    }
+    let (at, size, screen) = (window.outer_position().ok()?, window.outer_size(), window.current_monitor()?);
+    let by = (STEP * window.scale_factor()).round() as i32;
+    let at = PhysicalPosition::new(at.x + by, at.y + by);
+    let end = |start: i32, length: u32| i64::from(start) + i64::from(length);
+    let fits = end(at.x, size.width) <= end(screen.position().x, screen.size().width)
+        && end(at.y, size.height) <= end(screen.position().y, screen.size().height);
+    fits.then_some(at)
+}
+
 /// Where the page is in the window, in logical pixels, and what of it is covered.
 fn page_of(window: &winit::window::Window, titlebar: Titlebar, is_under_keyboard: bool) -> (Rect, Covered) {
     let (size, scale) = (window.inner_size(), window.scale_factor() as f32);
@@ -504,35 +548,88 @@ fn laid_out(all: Rect, by: Covered, titlebar: Titlebar, is_under_keyboard: bool)
 }
 
 impl Running {
-    fn open(&mut self, events: &ActiveEventLoop) -> Result<Open, Box<dyn std::error::Error>> {
+    fn index(&self, id: u64) -> Option<usize> {
+        self.open.iter().position(|o| o.id == id)
+    }
+    fn index_of(&self, window: WindowId) -> Option<usize> {
+        self.open.iter().position(|o| o.window.id() == window)
+    }
+    /// The window with the focus, or the one that had it last.
+    fn front(&self) -> Option<usize> {
+        self.front.and_then(|id| self.index(id)).or_else(|| self.open.len().checked_sub(1))
+    }
+
+    /// Opens and closes windows until there are those that the app wants. Without any it ends.
+    fn arrange(&mut self, events: &ActiveEventLoop) {
+        if self.is_over {
+            return;
+        }
+        // A page that opens or closes may ask for more. The limit keeps the app alive whatever it does.
+        for _ in 0..100 {
+            let mut wanted = self.windows.all();
+            if cfg!(target_os = "android") {
+                wanted.drain(..wanted.len().saturating_sub(1));
+            }
+            if let Some(gone) = self.open.iter().position(|o| !wanted.contains(&o.id)) {
+                self.open.remove(gone).end();
+                work();
+                continue;
+            }
+            let Some(new) = wanted.iter().copied().find(|id| self.index(*id).is_none()) else { break };
+            match self.open(events, new) {
+                Ok(open) => self.open.push(open),
+                Err(error) => {
+                    eprintln!("the window cannot be opened: {error}");
+                    self.windows.closed(new);
+                }
+            }
+        }
+        if self.open.is_empty() {
+            return self.close(events);
+        }
+        // A new window is in front by itself.
+        let front = self.windows.front().and_then(|id| self.index(id));
+        if let (Some(at), Some(gpu)) = (front, &self.gpu)
+            && !self.open[at].window.has_focus()
+        {
+            self.open[at].show(gpu);
+        }
+    }
+
+    fn open(&mut self, events: &ActiveEventLoop, id: u64) -> Result<Open, Box<dyn std::error::Error>> {
+        let (wanted, template) = self.windows.page(id).ok_or("it was closed")?;
         let size = |(w, h): (f32, f32)| LogicalSize::new(w as f64, h as f64);
         let mut attributes = winit::window::Window::default_attributes()
-            .with_title(&self.window.title)
-            .with_inner_size(size(self.window.size))
+            .with_title(&wanted.title)
+            .with_inner_size(size(wanted.size))
             // Accessibility has to be there before anyone sees the window.
             .with_visible(false)
             .with_active(!line::is_launched());
-        if let Some(left) = self.left {
+        if let Some(beside) = self.front().and_then(|front| beside(&self.open[front].window)) {
+            attributes = attributes.with_position(beside);
+        }
+        // Only the first window takes the place of the one before.
+        if let Some(left) = self.left.take() {
             attributes =
                 attributes.with_active(left.has_focus).with_maximized(left.is_maximized).with_inner_size(left.size);
             if let Some(at) = left.at {
                 attributes = attributes.with_position(at);
             }
         }
-        if let Some(min) = self.window.min_size {
+        if let Some(min) = wanted.min_size {
             attributes = attributes.with_min_inner_size(size(min));
         }
-        if let Some(icon) = &self.window.icon {
+        if let Some(icon) = &wanted.icon {
             attributes = crate::icon::set(icon, attributes);
         }
-        let titlebar = self.window.titlebar;
+        let titlebar = wanted.titlebar;
         let window = Arc::new(events.create_window(titlebar.prepare(attributes))?);
         let access = accesskit_winit::Adapter::with_event_loop_proxy(events, &window, self.proxy.clone());
         let physical = window.inner_size();
         let surface = WindowSurface::new(&mut self.gpu, window.clone(), (physical.width, physical.height))?;
 
         let scale = window.scale_factor() as f32;
-        let (page, covered) = page_of(&window, titlebar, self.window.is_under_keyboard);
+        let (page, covered) = page_of(&window, titlebar, wanted.is_under_keyboard);
         let tree = Tree::new((page.w, page.h), scale);
         tree.set_covered(covered);
         let dark = reactive::Value::new(is_dark(&window));
@@ -546,32 +643,42 @@ impl Running {
             clipboard: RefCell::new(None),
         };
         tree.set_host(Rc::new(system));
-        let template = self.template.take().ok_or("the window was closed")?;
         let (area, now) = titlebar.arrange(&window);
         tree.set_titlebar(area);
         tree.set_reduced_transparency(reduced_transparency());
         tree.set_reduced_motion(reduced_motion());
         earkeep_framework_view::set_reduced_motion(reduced_motion());
         let shown = reactive::Value::new(now);
-        let mut template = template();
+        let mut template = template;
         if titlebar::DRAWN && titlebar != Titlebar::System {
             let (window, proxy) = (window.clone(), self.proxy.clone());
             let act = move |control| match control {
                 Control::Minimize => window.set_minimized(true),
                 Control::Maximize => window.set_maximized(!window.is_maximized()),
-                Control::Close => drop(proxy.send_event(Wake::Close)),
+                Control::Close => drop(proxy.send_event(Wake::Close(window.id()))),
             };
             template = Template::Fragment(vec![template, titlebar::controls(shown.clone(), Rc::new(act))]);
         }
         let root = Root::new(&tree, &self.store, template);
         work();
+        let title = {
+            let (window, windows, last) = (window.clone(), self.windows.clone(), RefCell::new(wanted.title.clone()));
+            reactive::effect(move || {
+                let Some(wanted) = windows.window(id) else { return };
+                if last.replace(wanted.title.clone()) != wanted.title {
+                    window.set_title(&wanted.title);
+                }
+            })
+        };
         let mut open = Open {
+            id,
             window,
             surface: Some(surface),
             access,
             tree,
             dark,
             _theme: theme,
+            _title: title,
             _root: root,
             modifiers: Modifiers::NONE,
             pointer: Point::default(),
@@ -579,12 +686,13 @@ impl Running {
             cursor: Cursor::Default,
             editing: false,
             titlebar,
-            is_under_keyboard: self.window.is_under_keyboard,
+            is_under_keyboard: wanted.is_under_keyboard,
             shown,
             last_drag: None,
             edge: None,
+            hides_when_closed: wanted.hides_when_closed,
             // A phone has nothing else to show it from.
-            is_hidden: self.window.starts_hidden && !cfg!(target_os = "android"),
+            is_hidden: wanted.starts_hidden && !cfg!(target_os = "android"),
             recording: None,
             touch: Touch::default(),
             #[cfg(target_os = "android")]
@@ -601,6 +709,10 @@ impl Running {
         if !open.is_hidden {
             open.window.set_visible(true);
         }
+        if self.has_started {
+            return Ok(open);
+        }
+        self.has_started = true;
         // Both only fail when the event loop has ended.
         let (ask, end) = (self.proxy.clone(), self.proxy.clone());
         let ask = move |request| ask.send_event(Wake::Pilot(request)).is_ok();
@@ -610,7 +722,18 @@ impl Running {
 
     fn asked(&mut self, request: pilot::Request) {
         let pilot::Request { mut body, reply } = request;
-        let (Some(open), Some(gpu)) = (&mut self.open, &self.gpu) else { return };
+        let at = match body["window"].as_u64() {
+            Some(id) => self.index(id),
+            // The refs that an agent has are of this one.
+            None => self.led.and_then(|id| self.index(id)).or_else(|| self.front()),
+        };
+        let Some(at) = at else {
+            let all = self.list(None).unwrap_or_else(|| "there is only one".into());
+            return drop(reply.send(Err(format!("no window {}. {all}", body["window"]))));
+        };
+        self.led = Some(self.open[at].id);
+        let list = self.list(self.led);
+        let (open, Some(gpu)) = (&mut self.open[at], &self.gpu) else { return };
         let tree = open.tree.clone();
         work();
         open.draw(gpu);
@@ -633,6 +756,7 @@ impl Running {
         let done = match body["do"].as_str() {
             Some("snapshot") => {
                 let page = pilot::outline(&tree, body["source"] == true, body["bounds"] == true);
+                let page = list.map_or(page.clone(), |list| format!("{list}\n{page}"));
                 return drop(reply.send(Ok(page.into())));
             }
             Some("screenshot") => return drop(reply.send(pilot::picture(&tree, &body, &mut turn))),
@@ -668,25 +792,53 @@ impl Running {
             }
         };
         match done {
-            Ok(()) => self.asked = Some(Asked { reply, before, deadline: clock::now() + Duration::from_secs(2) }),
+            Ok(()) => {
+                self.asked = Some(Asked {
+                    window: open.id,
+                    reply,
+                    before: before + &list.unwrap_or_default(),
+                    deadline: clock::now() + Duration::from_secs(2),
+                })
+            }
             Err(error) => drop(reply.send(Err(error))),
         }
+    }
+
+    /// The windows, for an agent, if there are several.
+    fn list(&self, used: Option<u64>) -> Option<String> {
+        let one = |o: &Open| {
+            let title = self.windows.window(o.id).map(|w| w.title).unwrap_or_default();
+            format!("{} {title:?}{}", o.id, if used == Some(o.id) { " (this one)" } else { "" })
+        };
+        let all: Vec<_> = self.open.iter().map(one).collect();
+        (all.len() > 1).then(|| format!("Windows: {}", all.join(", ")))
     }
 
     /// Answers once nothing runs in the background, or after two seconds if something goes on.
     fn answer(&mut self) {
         let is_due = |a: &mut Asked| executor::in_background() == 0 || clock::now() >= a.deadline;
         let Some(asked) = self.asked.take_if(is_due) else { return };
-        let (Some(open), Some(gpu)) = (&mut self.open, &self.gpu) else { return };
+        let list = self.list(Some(asked.window)).unwrap_or_default();
+        let Some(at) = self.index(asked.window) else {
+            return drop(asked.reply.send(Ok(format!("Done. The window is closed. {list}").into())));
+        };
+        let (open, Some(gpu)) = (&mut self.open[at], &self.gpu) else { return };
         open.draw(gpu);
         work();
         open.draw(gpu);
-        let answer = pilot::difference(&asked.before, &pilot::outline(&open.tree, false, false));
+        let after = pilot::outline(&open.tree, false, false) + &list;
+        let answer = pilot::difference(&asked.before, &after);
         drop(asked.reply.send(Ok(answer.into())));
     }
 }
 
 impl Open {
+    /// Closes it: the end of a video is kept, and the views say goodbye.
+    fn end(mut self) {
+        if let Some(recording) = self.recording.take() {
+            recording.recorder.finish(clock::now());
+        }
+    }
     fn is_hidden(&self) -> bool {
         #[cfg(target_os = "macos")]
         if desktop::is_app_hidden() {
@@ -891,6 +1043,30 @@ impl Open {
         }
     }
 
+    /// Asks for the next picture if it is due, and says when to look again.
+    fn wait(&mut self) -> [Option<Duration>; 2] {
+        let now = clock::now();
+        if self.touch.next().is_some_and(|at| at <= now) {
+            let acts = self.touch.pass(now);
+            self.act(acts);
+        }
+        if self.next == Next::Idle && (clock::wants_frames() || self.touch.is_flung()) {
+            self.next = Next::Now;
+        }
+        let due = match self.next {
+            // Nobody sees it, and there is nothing to draw on.
+            _ if self.is_hidden() => None,
+            Next::At(time) if time > now => Some(time),
+            Next::Idle => None,
+            Next::Now | Next::At(_) => {
+                self.next = Next::Idle;
+                self.window.request_redraw();
+                None
+            }
+        };
+        [due, self.touch.next()]
+    }
+
     /// Returns whether the press was for the window and not for the page.
     fn press_window(&mut self, button: Button) -> bool {
         const AGAIN: Duration = Duration::from_millis(400);
@@ -923,24 +1099,32 @@ impl Open {
 
 impl Running {
     /// What the button to close the window does.
-    fn leave(&mut self, events: &ActiveEventLoop) {
-        match &mut self.open {
-            Some(open) if self.window.hides_when_closed => open.hide(),
-            _ => self.close(events),
+    fn leave(&mut self, window: WindowId) {
+        let Some(at) = self.index_of(window) else { return };
+        if self.open[at].hides_when_closed && self.open.len() == 1 {
+            self.open[at].hide();
+        } else {
+            self.windows.closed(self.open[at].id);
         }
     }
     /// Returns whether the app goes on.
     fn obey(&mut self, events: &ActiveEventLoop) -> bool {
         for ask in desktop::asked() {
-            let (Some(open), Some(gpu)) = (&mut self.open, &self.gpu) else { return false };
+            let (Some(front), Some(gpu)) = (self.front(), &self.gpu) else { return false };
+            let is_seen = self.open[front].window.has_focus() && !self.open[front].is_hidden();
             match ask {
-                Ask::Show => open.show(gpu),
-                Ask::Hide => open.hide(),
-                Ask::Toggle if open.window.has_focus() && !open.is_hidden() => open.hide(),
-                Ask::Toggle => open.show(gpu),
                 Ask::Quit => {
                     self.close(events);
                     return false;
+                }
+                Ask::Hide => self.open.iter_mut().for_each(Open::hide),
+                Ask::Toggle if is_seen => self.open.iter_mut().for_each(Open::hide),
+                Ask::Show | Ask::Toggle => {
+                    // The one that was in front comes last, and has the focus.
+                    let hidden = (0..self.open.len()).filter(|at| *at != front && self.open[*at].is_hidden);
+                    for at in hidden.chain([front]).collect::<Vec<_>>() {
+                        self.open[at].show(gpu);
+                    }
                 }
             }
         }
@@ -948,7 +1132,7 @@ impl Running {
     }
     /// Lets the tray and the rest follow the values they read, and what they call change values again.
     fn follow(&mut self) {
-        let is_dark = self.open.as_ref().is_some_and(|o| is_dark(&o.window));
+        let is_dark = self.open.first().is_some_and(|o| is_dark(&o.window));
         for _ in 0..10 {
             if !self.desktop.follow(is_dark) {
                 break;
@@ -960,7 +1144,7 @@ impl Running {
     #[cfg(target_os = "android")]
     fn hear(&mut self, events: &ActiveEventLoop, said: crate::android::Said) {
         use crate::android::Said;
-        let Some(open) = &mut self.open else {
+        let Some(open) = self.open.first_mut() else {
             if said == Said::End {
                 self.close(events);
             }
@@ -992,11 +1176,9 @@ impl Running {
     }
 
     fn close(&mut self, events: &ActiveEventLoop) {
-        if let Some(recording) = self.open.as_mut().and_then(|o| o.recording.take()) {
-            recording.recorder.finish(clock::now());
-        }
+        self.is_over = true;
         // Views first, then services: each may still use what is below it.
-        self.open = None;
+        self.open.drain(..).for_each(Open::end);
         self.desktop = Desktop::new(Wanted::default());
         self.store.end();
         events.exit();
@@ -1005,7 +1187,13 @@ impl Running {
 
 impl ApplicationHandler<Wake> for Running {
     fn resumed(&mut self, events: &ActiveEventLoop) {
-        if let Some(open) = self.open.as_mut().filter(|o| o.surface.is_none()) {
+        #[cfg(target_os = "macos")]
+        {
+            // The bar with the tabs would lie over a page that has the whole window.
+            use winit::platform::macos::ActiveEventLoopExtMacOS;
+            events.set_allows_automatic_window_tabbing(false);
+        }
+        for open in self.open.iter_mut().filter(|o| o.surface.is_none()) {
             let size = open.window.inner_size();
             match WindowSurface::new(&mut self.gpu, open.window.clone(), (size.width, size.height)) {
                 Ok(surface) => open.surface = Some(surface),
@@ -1017,20 +1205,12 @@ impl ApplicationHandler<Wake> for Running {
             open.resized();
             open.window.request_redraw();
         }
-        if self.open.is_none() {
-            match self.open(events) {
-                Ok(open) => self.open = Some(open),
-                Err(error) => {
-                    eprintln!("the window cannot be opened: {error}");
-                    events.exit();
-                }
-            }
-        }
+        self.arrange(events);
     }
 
     /// Only Android does this: the window is gone, and the app and its page stay.
     fn suspended(&mut self, _: &ActiveEventLoop) {
-        if let Some(open) = &mut self.open {
+        for open in &mut self.open {
             let acts = open.touch.cancelled();
             open.act(acts);
             open.surface = None;
@@ -1041,13 +1221,13 @@ impl ApplicationHandler<Wake> for Running {
         let wake = match wake {
             #[cfg(target_os = "android")]
             Wake::Android(said) => return self.hear(events, said),
-            Wake::Close => return self.leave(events),
+            Wake::Close(window) => return self.leave(window),
             Wake::Quit => return self.close(events),
             Wake::Pilot(request) => return self.asked(request),
             Wake::Tray => return self.desktop.clicked().into_iter().for_each(|act| act()),
             Wake::Hotkey(id) => return self.desktop.pressed(id).into_iter().for_each(|act| act()),
             Wake::Menu(id) => {
-                return match (self.desktop.chosen(&id), &self.open) {
+                return match (self.desktop.chosen(&id), self.front().map(|at| &self.open[at])) {
                     (Some(menus::Act::Run(act)), _) => act(),
                     (Some(menus::Act::Press(keys)), Some(open)) => {
                         open.tree.key_pressed(keys.clone());
@@ -1058,7 +1238,10 @@ impl ApplicationHandler<Wake> for Running {
             }
             other => other,
         };
-        if let (Wake::Access(event), Some(open)) = (wake, &mut self.open) {
+        if let Wake::Access(event) = wake
+            && let Some(at) = self.index_of(event.window_id)
+        {
+            let open = &mut self.open[at];
             match event.window_event {
                 accesskit_winit::WindowEvent::InitialTreeRequested => {
                     let tree = &open.tree;
@@ -1070,8 +1253,13 @@ impl ApplicationHandler<Wake> for Running {
         }
     }
 
-    fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
-        let (Some(open), Some(gpu)) = (&mut self.open, &self.gpu) else { return };
+    #[cfg_attr(not(target_os = "android"), allow(unused_variables))]
+    fn window_event(&mut self, events: &ActiveEventLoop, window: WindowId, event: WindowEvent) {
+        let Some(at) = self.index_of(window) else { return };
+        if matches!(event, WindowEvent::Focused(true)) {
+            self.front = Some(self.open[at].id);
+        }
+        let (open, Some(gpu)) = (&mut self.open[at], &self.gpu) else { return };
         open.access.process_event(&open.window, &event);
         let (tree, modifiers) = (open.tree.clone(), open.modifiers);
         if open.recording.is_some()
@@ -1084,7 +1272,7 @@ impl ApplicationHandler<Wake> for Running {
             open.window.request_redraw();
         }
         match event {
-            WindowEvent::CloseRequested => self.leave(events),
+            WindowEvent::CloseRequested => self.leave(window),
             WindowEvent::RedrawRequested => {
                 clock::run_frame();
                 if open.touch.is_flung() {
@@ -1189,44 +1377,24 @@ impl ApplicationHandler<Wake> for Running {
             return;
         }
         self.answer();
-        if let (Some(program), Some(open)) = (restart::asked(), &self.open) {
-            self.next = Some((program, restart::Place::of(&open.window)));
+        if let (Some(program), Some(front)) = (restart::asked(), self.front()) {
+            self.next = Some((program, restart::Place::of(&self.open[front].window)));
             return self.close(events);
         }
-        let Some(open) = &mut self.open else { return };
-        if self.live.poll() {
-            open.tree.restyle_all();
+        self.arrange(events);
+        let has_new_styles = self.live.poll();
+        let mut wakes = vec![self.live.interval().map(|i| clock::now() + i), self.asked.as_ref().map(|a| a.deadline)];
+        for open in &mut self.open {
+            if has_new_styles {
+                open.tree.restyle_all();
+            }
+            #[cfg(target_os = "android")]
+            open.dark.set(is_dark(&open.window));
+            wakes.extend(open.wait());
         }
-        #[cfg(target_os = "android")]
-        open.dark.set(is_dark(&open.window));
+        wakes.push(clock::next_deadline());
         let now = clock::now();
-        if open.touch.next().is_some_and(|at| at <= now) {
-            let acts = open.touch.pass(now);
-            open.act(acts);
-        }
-        if open.next == Next::Idle && (clock::wants_frames() || open.touch.is_flung()) {
-            open.next = Next::Now;
-        }
-        let due = match open.next {
-            // Nobody sees it, and there is nothing to draw on.
-            _ if open.is_hidden() => None,
-            Next::Now => {
-                open.next = Next::Idle;
-                open.window.request_redraw();
-                None
-            }
-            Next::At(time) if time <= now => {
-                open.next = Next::Idle;
-                open.window.request_redraw();
-                None
-            }
-            Next::At(time) => Some(time),
-            Next::Idle => None,
-        };
-        let live = self.live.interval().map(|i| now + i);
-        let asked = self.asked.as_ref().map(|a| a.deadline);
-        let wake = [due, clock::next_deadline(), live, asked, open.touch.next()].into_iter().flatten().min();
-        events.set_control_flow(match wake {
+        events.set_control_flow(match wakes.into_iter().flatten().min() {
             Some(time) => ControlFlow::WaitUntil(Instant::now() + time.saturating_sub(now)),
             None => ControlFlow::Wait,
         });

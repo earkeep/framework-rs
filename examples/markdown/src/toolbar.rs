@@ -170,18 +170,36 @@ const FORMATS: [(Inline, &str, fn() -> Svg, &str); 4] = [
     (Inline::Code, "Code", code, "cmd+e"),
 ];
 
+/// What is at the left end of the toolbar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Start {
+    /// The buttons of the window, where the system has them on the left.
+    #[default]
+    Window,
+    /// The same, and then the button that brings the sidebar back.
+    Toggle,
+    /// Another part of the window.
+    Sidebar,
+}
+
+#[derive(Props)]
+pub struct ToolbarProps {
+    #[prop(default)]
+    pub start: Start,
+}
 #[derive(Default)]
 pub struct Toolbar;
 
 #[view]
 impl View for Toolbar {
     type Vm = dyn ToolbarViewModel;
+    type Props = ToolbarProps;
 
-    fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
+    fn render(self: Rc<Self>, vm: Rc<Self::Vm>, props: Props<ToolbarProps>) -> Template {
         template! {
             // The window is also moved by the room around a bar that floats.
             <box style={AROUND}>
-                <box style={BAR.then(&floating())} role="toolbar" label="Formatting" on:keydown$window={|e| {
+                <box style={BAR.then(&beside(props.start())).then(&floating())} role="toolbar" label="Formatting" on:keydown$window={|e| {
                     let with = Modifiers { alt: true, ..Modifiers::CMD };
                     let wanted = MODES.into_iter().find(|(.., key)| e.modifiers == with && *e.key.key == **key);
                     if let Some((mode, ..)) = wanted {
@@ -189,6 +207,7 @@ impl View for Toolbar {
                         vm.set_mode(mode);
                     }
                 }}>
+                    {(props.start() == Start::Toggle).then(|| template! { <box style={UNDER_TOGGLE} /> })}
                     {if vm.mode() == Mode::View {
                         template! { <text style={NAME} role="heading">{vm.name()}</text> }
                     } else if vm.linking() {
@@ -207,6 +226,10 @@ impl View for Toolbar {
             </box>
         }
     }
+}
+
+fn beside(start: Start) -> Style {
+    if start == Start::Sidebar { AFTER_SIDEBAR } else { Style::NONE }
 }
 
 fn mode_name(mode: Mode) -> &'static str {
@@ -306,6 +329,9 @@ const BAR: Style = css! {
     @media (max-width: 640px) { padding: 0 12px; padding-top: env(titlebar-height); }
     border-bottom: 1px solid $border; background: $card;
 };
+/// The button itself is the window's, above this.
+const UNDER_TOGGLE: Style = css! { width: 34px; flex-shrink: 0; @media (max-width: 640px) { display: none; } };
+const AFTER_SIDEBAR: Style = css! { padding-left: 12px; };
 const TOOLS: Style = css! { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; };
 const NAME: Style = css! { padding: 0 6px; font-family: $sans; font-size: $text-size; font-weight: 600; };
 const SPACE: Style = css! { flex: 1; };
@@ -322,7 +348,7 @@ const FIELD: Style = css! { flex: 1; min-width: 0; };
 stories! { title: "Components/All", rows: { "Toolbar": [with_words_selected, no_comment_in_code, making_a_link, viewing] } }
 
 fn story(stub: ToolbarStub) -> Story<Toolbar> {
-    Story::of(stub).size(720.0, 60.0)
+    Story::of(stub).props(ToolbarProps { start: Start::Window }).size(720.0, 60.0)
 }
 #[story]
 fn with_words_selected() -> Story<Toolbar> {

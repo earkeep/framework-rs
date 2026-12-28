@@ -27,6 +27,13 @@ const APP: Param = (
     "Which one, by its name or number in `apps`. Otherwise the one used last, or the only one there is.",
 );
 
+/// For an app with several windows. Each has refs of its own.
+const WINDOW: Param = (
+    "window",
+    "number",
+    "Which one, by its number in `snapshot`, if the app has several windows. Otherwise the one used last.",
+);
+
 const TOOLS: &[(&str, &str, &[Param], &[&str])] = &[
     (
         "apps",
@@ -167,7 +174,7 @@ pub fn list() -> Value {
             };
             (name.to_string(), schema)
         };
-        let app = (!ALONE.contains(name)).then_some(&APP);
+        let app = (!ALONE.contains(name)).then_some([&APP, &WINDOW]).into_iter().flatten();
         let properties: Map<_, _> = params.iter().chain(app).map(one).collect();
         let looks = ["apps", "snapshot", "screenshot", "wait_for", "logs"].contains(name);
         json!({
@@ -338,7 +345,7 @@ impl Tools {
             let (wanted, gone) = (input["text"].as_str().ok_or("`text` is missing")?, input["gone"] == true);
             let (start, patience) = (Instant::now(), seconds(input, 5.0, 120.0));
             loop {
-                let page = match self.ask(&app, &json!({ "do": "snapshot" })) {
+                let page = match self.ask(&app, &json!({ "do": "snapshot", "window": input["window"] })) {
                     // A gallery with a new build is what one may well wait for.
                     Err(_) if self.current == Some(app.pid) && start.elapsed() < patience => {
                         app = self.choose(None)?;

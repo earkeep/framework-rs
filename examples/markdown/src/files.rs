@@ -128,6 +128,7 @@ impl Files for Disk {
 
 /// A file in memory, for stories and tests.
 pub struct FakeFiles {
+    pub name: String,
     pub text: RefCell<String>,
     pub writes: RefCell<Vec<String>>,
     pub fails: Cell<bool>,
@@ -147,9 +148,14 @@ thread_local! {
 impl FakeFiles {
     #[allow(clippy::new_without_default, reason = "the container makes it")]
     pub fn new() -> Self {
-        let text = NEXT.take().unwrap_or_else(|| include_str!("../sample.md").to_owned());
+        Self::holding("note.md", &NEXT.take().unwrap_or_else(|| include_str!("../sample.md").to_owned()))
+    }
+}
+impl FakeFiles {
+    pub fn holding(name: &str, text: &str) -> Self {
         Self {
-            text: RefCell::new(text),
+            name: name.to_owned(),
+            text: RefCell::new(text.to_owned()),
             writes: RefCell::default(),
             fails: Cell::default(),
             images: RefCell::default(),
@@ -158,8 +164,6 @@ impl FakeFiles {
             opened: RefCell::default(),
         }
     }
-}
-impl FakeFiles {
     /// Call it before the app is made.
     pub fn next_holds(text: &str) {
         NEXT.set(Some(text.to_owned()));
@@ -167,7 +171,7 @@ impl FakeFiles {
 }
 impl Files for FakeFiles {
     fn name(&self) -> String {
-        "note.md".to_owned()
+        self.name.clone()
     }
     fn read(&self) -> Task<Result<Read, String>> {
         let read = Read::of(&self.text.borrow());

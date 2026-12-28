@@ -1,133 +1,227 @@
-use earkeep_framework::prelude::*;
-use earkeep_framework_native::{Banner, Spinner, Tone};
+//! A window: a folder with one of its files, or the welcome.
+
+use std::path::PathBuf;
+
+use earkeep_framework::{prelude::*, scene::Picture, tree::Modifiers};
+use earkeep_framework_native::{IconButton, Tooltip};
 
 use crate::{
-    files::{FakeFiles, Files},
-    margin::{MarginViewModel, MarginVm},
-    model::DocModel,
-    page::{Page, PageViewModel, PageVm},
-    properties::{PropertiesViewModel, PropertiesVm},
+    document::{Document, titlebar},
+    files::{Files, Read},
+    folders::{FakeFolders, Folders},
+    icons::sidebar,
+    md::flush::Answer,
+    sidebar::{FolderModel, Sidebar, SidebarViewModel, SidebarVm},
     theme::token,
-    toolbar::{Toolbar, ToolbarViewModel, ToolbarVm},
+    toolbar::Start,
+    welcome::{Welcome, WelcomeViewModel, WelcomeVm},
+    workbench::{Place, Workbench},
 };
-
-container! {
-    pub EditorContainer {
-        needs: [dyn Files],
-        provides: [
-            DocModel,
-            AppVm => dyn AppViewModel,
-            PageVm => dyn PageViewModel,
-            MarginVm => dyn MarginViewModel,
-            ToolbarVm => dyn ToolbarViewModel,
-            PropertiesVm => dyn PropertiesViewModel,
-        ],
-    }
-}
 
 /// What the app gets from outside.
 #[derive(Boundary)]
 pub struct Outside {
-    pub files: Rc<dyn Files>,
+    pub folders: Rc<dyn Folders>,
+    pub workbench: Rc<Workbench>,
 }
 
 container! {
     /// The same for stories and tests.
-    pub TestOutside { provides: [FakeFiles => dyn Files] }
+    pub TestOutside { provides: [FakeFolders => dyn Folders, Workbench] }
 }
 
-#[view_model]
-pub trait AppViewModel {
-    fn loaded(&self) -> Op<()>;
-    fn problem(&self) -> Option<String>;
-}
-pub struct AppVm {
-    model: Rc<DocModel>,
-}
-#[service]
-impl AppVm {
-    pub fn new(model: Rc<DocModel>) -> Self {
-        Self { model }
-    }
-}
-impl AppViewModel for AppVm {
-    fn loaded(&self) -> Op<()> {
-        self.model.loaded.get()
-    }
-    #[computed]
-    fn problem(&self) -> Option<String> {
-        let failed = self.model.save_error.get().map(|e| format!("Not saved: {e}"));
-        failed.or_else(|| self.model.read(|e| e.problem()).flatten().map(str::to_owned))
+container! {
+    /// One for each window.
+    pub WindowContainer {
+        needs: [dyn Folders, Workbench],
+        provides: [
+            FolderModel,
+            FolderVm => dyn FolderViewModel,
+            SidebarVm => dyn SidebarViewModel,
+            WelcomeVm => dyn WelcomeViewModel,
+        ],
     }
 }
 
+container! {
+    /// One for each file that is opened.
+    pub FileContainer { needs: [dyn Folders, FolderModel], provides: [OpenFile => dyn Files] }
+}
+
+#[derive(Props)]
+pub struct MarkdownProps {
+    pub place: Place,
+}
 #[derive(Default)]
 pub struct MarkdownApp;
 
-#[view(container = EditorContainer)]
+#[view(container = WindowContainer)]
 impl View for MarkdownApp {
     type Vm = ();
+    type Props = MarkdownProps;
 
-    fn render(self: Rc<Self>, _: Rc<Self::Vm>) -> Template {
-        template! { <Screen /> }
-    }
-}
-
-/// All of the window. The app only adds what it needs, so stories can show it in any state.
-#[derive(Default)]
-pub struct Screen;
-
-#[view(needs(dyn ToolbarViewModel, dyn PageViewModel, dyn MarginViewModel, dyn PropertiesViewModel))]
-impl View for Screen {
-    type Vm = dyn AppViewModel;
-
-    fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        template! {
-            <box style={SHELL}>
-                {match vm.loaded() {
-                    Op::Idle | Op::Running => template! {
-                        <box style={WAIT}><Spinner /><text style={EMPTY}>"Loading…"</text></box>
-                    },
-                    Op::Failed(error) => template! { <box style={WAIT}><Banner title={error} tone={Tone::Danger} /></box> },
-                    Op::Done(()) => template! {
-                        <Toolbar />
-                        {vm.problem().map(|p| template! { <Banner title={p} tone={Tone::Danger} /> })}
-                        <Page />
-                    },
-                }}
-            </box>
+    fn render(self: Rc<Self>, _: Rc<()>, props: Props<MarkdownProps>) -> Template {
+        match props.place() {
+            Place::Welcome => template! { <Welcome /> },
+            Place::Folder { path, file } => template! { <FolderPage path={path} file={file} /> },
         }
     }
 }
 
-const SHELL: Style = css! { display: flex; flex-direction: column; height: 100%; };
-const WAIT: Style = css! {
-    display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 80px 24px; app-region: drag;
+#[derive(Props)]
+pub struct FolderProps {
+    pub path: PathBuf,
+    /// What is open first.
+    pub file: Option<PathBuf>,
+}
+
+#[view_model]
+pub trait FolderViewModel {
+    fn file(&self) -> Option<PathBuf>;
+    fn has_sidebar(&self) -> bool;
+    fn toggle_sidebar(&self);
+}
+pub struct FolderVm {
+    model: Rc<FolderModel>,
+}
+#[service]
+impl FolderVm {
+    pub fn new(model: Rc<FolderModel>, props: Props<FolderProps>) -> Self {
+        model.show(props.path(), props.file());
+        Self { model }
+    }
+}
+impl FolderViewModel for FolderVm {
+    fn file(&self) -> Option<PathBuf> {
+        self.model.file.get()
+    }
+    fn has_sidebar(&self) -> bool {
+        self.model.is_shown.get()
+    }
+    fn toggle_sidebar(&self) {
+        self.model.is_shown.toggle();
+    }
+}
+
+#[derive(Default)]
+pub struct FolderPage;
+
+#[view(needs(dyn SidebarViewModel, dyn Folders, FolderModel))]
+impl View for FolderPage {
+    type Vm = dyn FolderViewModel;
+    type Props = FolderProps;
+
+    fn render(self: Rc<Self>, vm: Rc<Self::Vm>, _: Props<FolderProps>) -> Template {
+        let start = {
+            let vm = vm.clone();
+            move || if vm.has_sidebar() { Start::Sidebar } else { Start::Toggle }
+        };
+        // Another file starts anew. What waits in the one before is written as it goes.
+        let page = move |file: Option<PathBuf>| match file {
+            Some(_) => {
+                let start = start.clone();
+                template! { <OpenPage start={start()} /> }
+            }
+            None => template! { <box style={NOTHING}><text style={HINT}>"Choose a file to open it"</text></box> },
+        };
+        template! {
+            <box style={SHELL}>
+                {vm.has_sidebar().then(|| template! { <Sidebar /> })}
+                {repeat([vm.file()], |f| f.clone(), page.clone())}
+                // At the same place with the sidebar and without it.
+                <box style={TOGGLE} on:pointerdown={|e| e.prevent_default()} on:keydown$window={|e| {
+                    if e.modifiers == (Modifiers { alt: true, ..Modifiers::CMD }) && *e.key.key == *"s" {
+                        e.prevent_default();
+                        vm.toggle_sidebar();
+                    }
+                }}>
+                    <Tooltip text={toggle_name(vm.has_sidebar())}>
+                        <IconButton
+                            style={TOGGLE_BUTTON} icon={sidebar()} label={toggle_name(vm.has_sidebar())}
+                            on:click={vm.toggle_sidebar}
+                        />
+                    </Tooltip>
+                </box>
+            </box>
+        }
+    }
+}
+fn toggle_name(is_shown: bool) -> &'static str {
+    if is_shown { "Hide the sidebar" } else { "Show the sidebar" }
+}
+
+#[derive(Props)]
+pub struct OpenProps {
+    pub start: Start,
+}
+/// The file that is open when this appears.
+#[derive(Default)]
+pub struct OpenPage;
+
+#[view(container = FileContainer)]
+impl View for OpenPage {
+    type Vm = ();
+    type Props = OpenProps;
+
+    fn render(self: Rc<Self>, _: Rc<()>, props: Props<OpenProps>) -> Template {
+        template! { <Document start={props.start()} /> }
+    }
+}
+
+/// It stays the same file when another one is opened, so that this one can still be written.
+pub struct OpenFile(Rc<dyn Files>);
+#[service]
+impl OpenFile {
+    pub fn new(folders: Rc<dyn Folders>, model: Rc<FolderModel>) -> Self {
+        Self(folders.file(&model.file.get().unwrap_or_default()))
+    }
+}
+impl Files for OpenFile {
+    fn name(&self) -> String {
+        self.0.name()
+    }
+    fn read(&self) -> Task<Result<Read, String>> {
+        self.0.read()
+    }
+    fn write(&self, text: &str, hash: &str) -> Result<Answer, String> {
+        self.0.write(text, hash)
+    }
+    fn image(&self, path: &str) -> Option<Picture> {
+        self.0.image(path)
+    }
+    fn pick_image(&self) -> Task<Option<String>> {
+        self.0.pick_image()
+    }
+    fn open(&self, url: &str) {
+        self.0.open(url);
+    }
+}
+
+const SHELL: Style = css! { display: flex; position: relative; height: 100%; min-height: 0; };
+const NOTHING: Style = css! {
+    display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; padding: 24px; app-region: drag;
 };
-const EMPTY: Style = css! { font-family: $sans; color: $text-2; text-align: center; };
+const HINT: Style = css! { font-family: $sans; font-size: $text-size; color: $text-2; };
+const TOGGLE: Style = css! {
+    display: flex; align-items: center; position: absolute; top: 0; left: max(8px, env(titlebar-inset-left)); z-index: 20;
+    height: max(46px, env(titlebar-height)); app-region: no-drag;
+};
+const TOGGLE_BUTTON: Style = css! { width: 32px; height: 32px; };
 
-/// As high as the toolbar, for the buttons of the window.
-pub const TITLEBAR: f32 = 46.0;
+stories! { title: "Screens/Window", rows: { "A window": [with_a_file, with_no_file, after_the_last_one] } }
 
-stories! {
-    title: "Screens/Editor",
-    rows: { "The app": [whole_app], "Without a file": [being_read, cannot_be_read] },
-}
-
-/// Everything real except the file.
-#[story]
-pub fn whole_app() -> Story<MarkdownApp> {
-    Story::real::<TestOutside>().size(1080.0, 760.0).titlebar_height(TITLEBAR)
-}
-
-fn screen(loaded: Op<()>) -> Story<Screen> {
-    Story::of(AppStub { loaded: loaded.into(), ..Default::default() }).size(1080.0, 760.0).titlebar_height(TITLEBAR)
+fn window(place: Place) -> Story<MarkdownApp> {
+    Story::real::<TestOutside>().props(MarkdownProps { place }).size(1080.0, 760.0).titlebar_height(titlebar())
 }
 #[story]
-fn being_read() -> Story<Screen> {
-    screen(Op::Running)
+pub fn with_a_file() -> Story<MarkdownApp> {
+    window(Place::Folder { path: "/work/notes".into(), file: Some("/work/notes/Launch.md".into()) })
 }
 #[story]
-fn cannot_be_read() -> Story<Screen> {
-    screen(Op::Failed("note.md cannot be read: permission denied".to_owned()))
+fn with_no_file() -> Story<MarkdownApp> {
+    window(Place::Folder { path: "/work/notes".into(), file: None })
+}
+#[story]
+fn after_the_last_one() -> Story<MarkdownApp> {
+    window(Place::Welcome)
 }

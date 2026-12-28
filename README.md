@@ -159,7 +159,7 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` 
 
 - iOS. On [Android](docs/android.md) screen readers do not see the page yet. Windows and Linux are supported by the libraries underneath, but nobody has tried them.
 - On Windows, the layouts that appear over the maximise button, in windows without a title bar.
-- More than one window, native context menus, selecting text outside inputs, lists that make only the rows in sight, rows that glide to their new place when a list is sorted.
+- Native context menus, selecting text outside inputs, lists that make only the rows in sight, rows that glide to their new place when a list is sorted.
 - `calc()`, `rem`, dashed borders, filters other than `blur()`, `saturate()` and `brightness()` behind an element. Opacity is applied to each element and not to the group.
 - Live editing of markup and code in an app; there only `css!` blocks without `{…}` holes are live. The gallery builds itself again and reopens, except on Windows.
 - The `cargo earkeep` command and the CSS conformance suite from the design.

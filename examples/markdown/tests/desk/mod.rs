@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use earkeep_framework::{prelude::*, scene::Point, testing::mount, tree::Button};
 use markdown::{
-    app::{MarkdownApp, TestOutside},
+    document::{Document, DocumentProps, TestOutside},
     editor::{Editor, Marker, Mode, Nest, Pos, Row, RowKind, Selection, TextKind, TextRow},
     files::FakeFiles,
     md::{Doc, Id, Kind, Mark, node::ROOT},
@@ -38,7 +38,7 @@ pub struct Desk {
 
 pub fn suggest(text: &str) -> Desk {
     FakeFiles::next_holds(text);
-    let ui = mount::<MarkdownApp, TestOutside>(());
+    let ui = mount::<Document, TestOutside>(DocumentProps { start: Default::default() });
     ui.resize(1080.0, 900.0);
     let (files, model) = (ui.get::<FakeFiles>(), ui.get::<DocModel>());
     let desk = Desk { ui, files, model };

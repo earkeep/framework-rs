@@ -20,10 +20,11 @@ The first version.
 - `earkeep-framework-native`: the components of the kits under one name, with the look of the platform, and `floating()` for a sidebar or toolbar of glass on macOS. The example apps use it.
 - Windows without a title bar: `env(titlebar-…)`, `app-region: drag`, buttons drawn on Windows and Linux.
 - `App::tray`, `hotkeys`, `main_menu` and `dock`: an icon in the tray with a menu, keys that work in other apps, the menus at the top of the screen on macOS, and whether the app is in its Dock. All follow the values they read. The icon can be another one on macOS. A window can hide when closed and start hidden.
+- `App::run_windows` and `Windows`: an app with several windows, opened and closed from anywhere in it. Agents choose one with `window`.
 - `earkeep-framework-mcp`, an MCP server with which an agent uses the debug builds that run, however they were started, records videos of what it does in them, and gets comments in the gallery as events.
 - Android: `android_main!` starts the same app there, and `scripts/android.sh` makes the APK without Gradle. Touch scrolls, flings, pinches and long-presses; the keyboard on the screen, Back, dark mode and rotation work, and the galleries have a layout for phones.
 - A page `without_titlebar()` goes under the bars of Android too: `env(safe-area-inset-top)`, `-right`, `-bottom` and `-left` leave them room. With `Window::under_keyboard()` the keyboard lies over the page, and `env(keyboard-inset-height)` is what it covers.
 - `Event::open` shows a page of the web in the person's browser.
 - The gallery shows stories of whole windows with the buttons of macOS or of Windows: `Story::without_titlebar()` and `Story::titlebar_height()` say which stories those are.
 - Lists of the Apple and Material kits that are longer than their place can be scrolled. They were cut off.
-- Examples: todos, a timer in the tray, a markdown editor, a disk map, and a browser of the kits: each component on a page with what it is for, its states, its variants and their code, and links to the documentation of its original.
+- Examples: todos, a timer in the tray, a markdown editor with a window for each folder, a disk map, and a browser of the kits: each component on a page with what it is for, its states, its variants and their code, and links to the documentation of its original.

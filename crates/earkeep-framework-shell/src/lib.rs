@@ -29,6 +29,7 @@ pub mod titlebar;
 mod touch;
 #[cfg_attr(target_os = "android", allow(dead_code))]
 mod tray;
+mod windows;
 
 pub use app::{App, Window};
 pub use desktop::{hide_window, quit, show_window, toggle_window};
@@ -36,3 +37,4 @@ pub use hotkeys::Hotkey;
 pub use main_menu::MainMenu;
 pub use menus::MenuEntry;
 pub use tray::Tray;
+pub use windows::Windows;

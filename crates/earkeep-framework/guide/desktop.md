@@ -1,6 +1,6 @@
-# The tray, shortcuts and menus of the system
+# Windows, the tray, shortcuts and menus of the system
 
-What an app has outside of its window is said on `App`, in closures. Each is asked again when a `Value` that it read has changed, so there is nothing to update by hand.
+What an app has outside of its windows is said on `App`, in closures. Each is asked again when a `Value` that it read has changed, so there is nothing to update by hand.
 
 ```no_run
 use earkeep_framework::{prelude::*, shell::{quit, show_window, toggle_window}};
@@ -54,6 +54,46 @@ They work while another app is in front, and are named as in a `shortcut` of the
 ## The window
 
 `hides_when_closed` keeps the app running without its window, and `starts_hidden` starts it so. `show_window`, `hide_window`, `toggle_window` and `quit` in `earkeep_framework::shell` can be called from any view, service or task.
+
+## Several windows
+
+`run_windows` opens a window for each item of a `Windows`, such as the folder or document that it shows. Whoever has a handle opens and closes them: a view, a service, a menu.
+
+```no_run
+use earkeep_framework::{prelude::*, shell::Windows};
+
+#[derive(Props)]
+struct NoteProps {
+    name: String,
+}
+#[derive(Default)]
+struct Note;
+#[view]
+impl View for Note {
+    type Props = NoteProps;
+    fn render(&self, props: Props<NoteProps>) -> Template {
+        template! { <text>{props.name()}</text> }
+    }
+}
+
+fn main() {
+    let windows = Windows::new(["Shopping".to_owned()]);
+    let menus = windows.clone();
+    App::new(())
+        .main_menu(move || {
+            let windows = menus.clone();
+            MainMenu::new().menu("File", [MenuEntry::new("Ideas", move || windows.open("Ideas".to_owned()))]).window()
+        })
+        .run_windows::<Note, _>(windows, |name| (Window::titled(name), NoteProps { name: name.clone() }));
+}
+```
+
+- `open` with an item that has a window brings that one to the front.
+- A window that a person closes goes from `Windows`. `all` can be read in views and effects as any `Value`, so an app can open another window when the last one goes. When there is none left, the app ends.
+- Services from `App::new(…)` are shared by all windows. The container of the view is made for each.
+- The title follows the values that the closure reads. `show_window` and `hide_window` are for all windows at once.
+
+`examples/markdown` has a window for each folder.
 
 ## Only on macOS
 
