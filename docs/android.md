@@ -5,7 +5,7 @@ The same app runs on Android 11 and later. `todos`, `kits` and their galleries d
 ```sh
 scripts/android.sh run -p todos                       # builds, installs and starts it
 scripts/android.sh run -p todos --bin todos-gallery   # its gallery
-scripts/android.sh run -p kits --bin kits-gallery     # every component
+scripts/android.sh run -p kits --bin kits-gallery     # its stories
 scripts/android.sh build -p todos --release           # only the APK
 ```
 

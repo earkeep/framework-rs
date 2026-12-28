@@ -53,7 +53,7 @@ The website is [framework.earkeep.com/rust](https://framework.earkeep.com/rust/)
 
 ```sh
 cargo run -p kits                  # every component of the UI kits: states, variants and code
-cargo run -p kits --bin kits-gallery  # every component; switch kits with k
+cargo run -p kits --bin kits-gallery  # the stories of that app; switch kits with k
 cargo run -p todos                 # a small app: start reading at examples/todos/src/app.rs
 cargo run -p todos --bin todos-gallery   # its stories
 cargo run -p markdown              # a markdown editor with suggestions

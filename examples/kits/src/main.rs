@@ -14,7 +14,13 @@ pub fn main() {
         move || settings.theme()
     };
     App::new(Outside { settings })
-        .window(Window::titled("UI kits").size(1340.0, 900.0).min_size(520.0, 400.0).titlebar_height(52.0))
+        .window(
+            Window::titled("UI kits")
+                .size(1340.0, 900.0)
+                .min_size(360.0, 480.0)
+                .titlebar_height(kits::TITLEBAR)
+                .under_keyboard(),
+        )
         .themes(theme.clone(), theme)
         .run::<KitsApp>();
 }

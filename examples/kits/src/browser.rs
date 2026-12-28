@@ -15,7 +15,7 @@ use earkeep_framework::{
 use crate::{
     apple,
     docs::{self, EXAMPLES, GROUPS, Page},
-    fluent, material,
+    fluent, icons, material,
     page::{MAIN, WINDOW},
     settings::{KITS, Settings},
     shadcn,
@@ -31,12 +31,13 @@ pub struct BrowserProps {
     pub settings: Settings,
     /// The name of a component. It stays when the kit changes, if that one has it too.
     pub chosen: Value<String>,
+    /// Whether the navigation is open where there is no room for it beside the page.
+    #[prop(default)]
+    pub menu: Value<bool>,
 }
 
 #[derive(Default)]
-pub struct Browser {
-    query: Value<String>,
-}
+pub struct Browser;
 
 /// The pages whose name, group or explanation has every word.
 fn found(pages: &[Page], query: &str) -> Vec<Page> {
@@ -63,6 +64,9 @@ struct Places {
     refs: Rc<RefCell<Vec<(&'static str, ElementRef)>>>,
 }
 impl Places {
+    fn new(settings: Settings, chosen: Value<String>, query: Value<String>) -> Self {
+        Self { query, settings, chosen, refs: Rc::default() }
+    }
     fn kit(&self) -> usize {
         self.settings.kit.get()
     }
@@ -112,59 +116,44 @@ impl Places {
         self.part(names[to]).focus();
     }
     /// Enter in the field takes the best one.
-    fn take_first(&self, event: &Event) {
+    fn take_first(&self, event: &Event) -> bool {
         if &*event.key.key == "Enter"
             && !self.query.with(|q| q.trim().is_empty())
             && let Some(page) = found(docs::pages(self.kit()), &self.query.get()).first()
         {
             event.prevent_default();
             self.chosen.set(page.doc.name.to_owned());
+            return true;
         }
+        false
     }
 }
 
 #[component]
 impl View for Browser {
     type Props = BrowserProps;
-    fn render(self: Rc<Self>, props: Props<BrowserProps>) -> Template {
-        let places = Places {
-            query: self.query.clone(),
-            settings: untracked(|| props.settings()),
-            chosen: untracked(|| props.chosen()),
-            refs: Rc::default(),
-        };
+    fn render(&self, props: Props<BrowserProps>) -> Template {
+        let places = untracked(|| Places::new(props.settings(), props.chosen(), Value::default()));
+        let menu = untracked(|| props.menu());
         view! {
             <box style={WINDOW}>
-                <box style={SIDE}>
-                    <box style={FIND} on:keydown={|e| places.take_first(e)}>
-                        {match places.kit() {
-                            0 => view! { <apple::Finder bind={places.query.clone()} /> },
-                            1 => view! { <material::Finder bind={places.query.clone()} /> },
-                            2 => view! { <fluent::Finder bind={places.query.clone()} /> },
-                            _ => view! { <shadcn::Finder bind={places.query.clone()} /> },
-                        }}
-                    </box>
-                    <box role="navigation" label="Components" style={LIST} on:keydown={|e| places.move_by(e)}>
-                        {places.names().is_empty().then(|| view! { <text role="status" style={[SMALL, NOTHING]}>"Nothing is called that."</text> })}
-                        {repeat(places.groups(), |g| g.clone(), |(group, names)| view! {
-                            <text style={GROUP}>{group}</text>
-                            {repeat(names.clone(), |n| *n, |own| view! {
-                                <button
-                                    ref={places.part(own)} checked={places.name() == own} focusable={places.takes_focus(own)}
-                                    style={[PLACE, if places.name() == own { HERE } else { Style::NONE }]}
-                                    on:click={|_| places.chosen.set(own.to_owned())}
-                                >{own}</button>
-                            })}
-                        })}
-                    </box>
-                </box>
+                <box style={ASIDE}><Side settings={places.settings.clone()} chosen={places.chosen.clone()} /></box>
+                {menu.get().then(|| view! {
+                    <layer modal label="Components" style={SHADE} on:dismiss={|_| menu.set(false)}>
+                        <box style={DRAWER}>
+                            <Side
+                                settings={places.settings.clone()} chosen={places.chosen.clone()}
+                                is_menu on:choose={|_| menu.set(false)}
+                            />
+                        </box>
+                    </layer>
+                })}
                 <box style={MAIN}>
-                    {match places.kit() {
-                        0 => view! { <apple::Bar settings={places.settings.clone()} /> },
-                        1 => view! { <material::Bar settings={places.settings.clone()} /> },
-                        2 => view! { <fluent::Bar settings={places.settings.clone()} /> },
-                        _ => view! { <shadcn::Bar settings={places.settings.clone()} /> },
-                    }}
+                    <box style={TOP}>
+                        <button label="Components" expanded={menu.get()} style={MENU} on:click={|_| menu.set(true)}>
+                            <icon src={icons::menu()} style={MENU_ICON} />
+                        </button>
+                    </box>
                     // A new one for each component, so that it begins at its top.
                     {repeat([(places.kit(), places.name())], |k| *k, |(kit, _)| view! {
                         <Explained page={places.current()} kit={kit} settings={places.settings.clone()} />
@@ -172,6 +161,76 @@ impl View for Browser {
                 </box>
             </box>
         }
+    }
+}
+
+#[derive(Props)]
+pub struct SideProps {
+    pub settings: Settings,
+    pub chosen: Value<String>,
+    /// What is in the field.
+    #[prop(default)]
+    pub query: Value<String>,
+    /// Told when a component was chosen by a click or with Enter.
+    #[prop(default)]
+    pub on_choose: Callback,
+    /// It has opened over the page, and takes the focus. The field does not, or a phone would bring up its keyboard.
+    #[prop(default)]
+    pub is_menu: bool,
+}
+/// The navigation: every component of the kit in groups, with a field that finds one. Below it is what the window
+/// looks like.
+#[derive(Default)]
+pub struct Side;
+#[component]
+impl View for Side {
+    type Props = SideProps;
+    fn render(&self, props: Props<SideProps>) -> Template {
+        let places = untracked(|| Places::new(props.settings(), props.chosen(), props.query()));
+        view! {
+            <box style={SIDE}>
+                <box style={UNDER_BUTTONS} />
+                <box style={FIND} on:keydown={|e| if places.take_first(e) { props.on_choose().call(()) }}>
+                    {finder(places.kit(), places.query.clone())}
+                </box>
+                <box role="navigation" label="Components" style={LIST} on:keydown={|e| places.move_by(e)}>
+                    {places.names().is_empty().then(|| view! { <text role="status" style={[SMALL, NOTHING]}>"Nothing is called that."</text> })}
+                    {repeat(places.groups(), |g| g.clone(), |(group, names)| view! {
+                        <text style={GROUP}>{group}</text>
+                        {repeat(names.clone(), |n| *n, |own| view! {
+                            <button
+                                ref={places.part(own)} checked={places.name() == own} focusable={places.takes_focus(own)}
+                            autofocus={props.is_menu() && places.takes_focus(own)}
+                                style={[PLACE, if places.name() == own { HERE } else { Style::NONE }]}
+                                on:click={|_| { places.chosen.set(own.to_owned()); props.on_choose().call(()) }}
+                            >{own}</button>
+                        })}
+                    })}
+                </box>
+                {match places.kit() {
+                    0 => view! { <apple::Options settings={places.settings.clone()} /> },
+                    1 => view! { <material::Options settings={places.settings.clone()} /> },
+                    2 => view! { <fluent::Options settings={places.settings.clone()} /> },
+                    _ => view! { <shadcn::Options settings={places.settings.clone()} /> },
+                }}
+            </box>
+        }
+    }
+}
+
+/// The field to search with, as each kit has it. shadcn has none of its own: there it is a field with an icon.
+fn finder(kit: usize, query: Value<String>) -> Template {
+    use earkeep_framework_apple::SearchField;
+    use earkeep_framework_fluent::AutoSuggestBox;
+    use earkeep_framework_material::SearchBar;
+    use earkeep_framework_shadcn::TextField;
+    const FIND: &str = "Find a component";
+    match kit {
+        0 => view! { <SearchField label={FIND} bind={query} /> },
+        1 => view! { <SearchBar label={FIND} placeholder={FIND} bind={query} /> },
+        // What it finds is in the list below, so it suggests nothing itself.
+        2 => view! { <AutoSuggestBox label={FIND} placeholder={FIND} bare bind={query} options={Vec::new()} /> },
+        _ => view! { <TextField label={FIND} placeholder={FIND} bare leading={icons::search()} bind={query} /> },
     }
 }
 
@@ -192,9 +251,9 @@ impl PartialEq for Page {
 
 #[derive(Props)]
 pub struct ExplainedProps {
-    page: Page,
-    kit: usize,
-    settings: Settings,
+    pub page: Page,
+    pub kit: usize,
+    pub settings: Settings,
 }
 
 /// Everything about one component.
@@ -502,13 +561,41 @@ impl View for State {
 }
 
 const SIDE: Style = css! {
-    display: flex; flex-direction: column; flex-shrink: 0; width: 220px; border-right: 1px solid $border; background: $paper;
+    display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; border-right: 1px solid $border; background: $paper;
 };
-/// The window has no title bar, and macOS puts its buttons over this.
-const FIND: Style =
-    css! { flex-shrink: 0; padding: 12px; padding-top: max(12px, env(titlebar-height)); app-region: drag; };
-const LIST: Style =
-    css! { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0 8px 12px; overflow-y: auto; };
+/// Beside a page that is wide enough for the examples, which most are 500 pixels wide. Else it opens over the page.
+const ASIDE: Style = css! { display: flex; flex-shrink: 0; width: 240px; @media (max-width: 800px) { display: none; } };
+/// The navigation over the page, where there is no room beside it.
+const SHADE: Style = css! {
+    display: flex; background: #00000066; transition: opacity 200ms ease; @starting { opacity: 0; } @leaving { opacity: 0; }
+};
+/// Its ground goes on under the bars of a phone.
+const DRAWER: Style = css! {
+    display: flex; width: 280px; max-width: 85%; background: $paper; padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left);
+    transition: transform 250ms ease-out; @starting { transform: translate(-100%, 0px); } @leaving { transform: translate(-100%, 0px); }
+};
+/// Room for the buttons of Windows, which are on this side, in the same way. Where the navigation is in a menu, all
+/// buttons are over this, and its own is beside them.
+const TOP: Style = css! {
+    display: flex; align-items: center; flex-shrink: 0; height: env(titlebar-height); max-height: env(titlebar-inset-right); app-region: drag;
+    @media (max-width: 800px) {
+        max-height: none; height: max(48px, env(titlebar-height)); padding-left: max(8px, env(titlebar-inset-left)); border-bottom: 1px solid $border;
+    }
+};
+const MENU: Style = css! {
+    display: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; cursor: default;
+    &:hover { background: $soft; } &:focus-visible { outline: 2px solid $accent; outline-offset: -2px; }
+    @media (max-width: 800px) { display: flex; }
+};
+const MENU_ICON: Style = css! { width: 20px; height: 20px; color: $ink; };
+/// Room for the buttons of macOS, which are on this side. Those of Windows are on the other one, and take nothing here:
+/// the strip is no higher than what they take on the left is wide.
+const UNDER_BUTTONS: Style =
+    css! { flex-shrink: 0; height: env(titlebar-height); max-height: env(titlebar-inset-left); app-region: drag; };
+const FIND: Style = css! { flex-shrink: 0; padding: 12px; app-region: drag; };
+/// The keyboard of a phone lies over its end and what is below it, so there is room to scroll that much further.
+const LIST: Style = css! { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0 8px; padding-bottom: max(12px, env(keyboard-inset-height)); overflow-y: auto; };
 const GROUP: Style = css! { flex-shrink: 0; padding: 14px 8px 4px; font-family: $sans; font-size: 12px; font-weight: 600; color: $text-2; };
 const PLACE: Style = css! {
     flex-shrink: 0; justify-content: flex-start; height: 28px; padding: 0 8px; border-radius: 6px; font-family: $sans; font-size: 13px;
@@ -517,9 +604,12 @@ const PLACE: Style = css! {
 const HERE: Style = css! { background: $soft; font-weight: 600; };
 const NOTHING: Style = css! { padding: 12px 8px; };
 const SCROLL: Style = css! {
-    display: flex; flex-direction: column; gap: 24px; flex: 1; min-height: 0; padding: 28px 28px 48px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 24px; flex: 1; min-height: 0; padding: 0 28px; padding-bottom: max(48px, env(keyboard-inset-height)); overflow-y: auto;
+    @media (max-width: 560px) { padding-left: 16px; padding-right: 16px; }
 };
-const HEAD: Style = css! { display: flex; flex-direction: column; flex-shrink: 0; gap: 6px; };
+/// The window can be moved by it, as there is no bar above it on macOS.
+const HEAD: Style =
+    css! { display: flex; flex-direction: column; flex-shrink: 0; gap: 6px; padding-top: 20px; app-region: drag; };
 const ABOUT: Style = css! { display: flex; flex-direction: column; flex-shrink: 0; gap: 8px; };
 const TITLE: Style = css! { font-family: $sans; font-size: 28px; font-weight: 700; color: $ink; };
 const WHAT: Style = css! { max-width: 680px; font-family: $sans; font-size: 16px; line-height: 24px; color: $ink; };

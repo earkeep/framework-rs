@@ -5,6 +5,7 @@ mod apple_components;
 mod browser;
 mod catalog;
 mod docs;
+pub mod gallery;
 pub mod icons;
 #[path = "material/mod.rs"]
 mod material_components;
@@ -29,6 +30,9 @@ page::page!(apple, earkeep_framework_apple, "Apple", "Apple/Pages", AppleExtras)
 page::page!(material, earkeep_framework_material, "Material", "Material/Pages", MaterialExtras);
 page::page!(fluent, earkeep_framework_fluent, "Windows", "Windows/Pages", WindowsExtras);
 page::page!(shadcn, earkeep_framework_shadcn, "shadcn", "shadcn/Pages", ShadcnExtras);
+
+/// As high as the bar with the button for the navigation, for the buttons of the window.
+pub const TITLEBAR: f32 = 48.0;
 
 /// For the switch in the gallery.
 pub static KITS: [Kit; 4] = [

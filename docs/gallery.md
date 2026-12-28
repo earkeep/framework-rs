@@ -59,6 +59,8 @@ An agent with [`earkeep-framework-mcp`](../crates/earkeep-framework-mcp) gets ea
 
 ## UI kits
 
-`earkeep_framework_gallery::run_kits(&KITS)` adds a switch between kits, also on the key `k`. A `Kit` is a name and its themes. Its canvases are those in the group of that name: `Apple/Buttons` and `Material/Buttons` are one canvas in two kits. Changing the kit keeps the camera and the selected story, so that the two can be compared. `cargo run -p kits --bin kits-gallery` shows it, with every component of the four kits.
+`earkeep_framework_gallery::run_kits(&KITS)` adds a switch between kits, also on the key `k`. A `Kit` is a name and its themes. Its canvases are those in the group of that name: `Apple/Buttons` and `Material/Buttons` are one canvas in two kits. Changing the kit keeps the camera and the selected story, so that the two can be compared.
 
 An app on `earkeep-framework-native` has the same stories in every kit. `run_kits_with(&KITS, first, chosen)` says which kit to start in and calls `chosen` with the name of the one switched to, and `earkeep_framework_native::kits!(token)` makes the `KITS` from the app's tokens. The galleries of the examples do this.
+
+`run_themes(themes)` takes all of `Themes`, also `shows`, which leaves canvases out by title. `cargo run -p kits --bin kits-gallery` does: the app `kits` has a page for every component, made of their stories, so its gallery is only about the app itself, its navigation and its pages. Its stories hold on to `themes`, so that the switches in them are those of the gallery.

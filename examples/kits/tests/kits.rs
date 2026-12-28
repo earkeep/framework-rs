@@ -352,6 +352,87 @@ fn a_component_stays_when_the_kit_changes() {
 }
 
 #[test]
+fn the_keyboard_of_a_phone_lies_over_the_settings_in_the_menu() {
+    use earkeep_framework::{
+        scene::Point,
+        tree::{Covered, Modifiers},
+    };
+    let (ui, _) = window();
+    ui.resize(400.0, 840.0);
+    let bars = Covered { top: 50.0, bottom: 24.0, ..Default::default() };
+    ui.set_covered(bars);
+    ui.by_role(Role::Button, "Components").click();
+    ui.advance(Duration::from_millis(400));
+    let settings = || ui.by_role(Role::Group, "Settings").semantics().bounds;
+    let before = settings();
+    ui.by_role(Role::TextBox, "Find a component").click();
+    ui.set_covered(Covered { keyboard: 330.0, ..bars });
+    assert_eq!(settings(), before);
+    ui.tree().wheel(Point::new(100.0, 300.0), Point::new(0.0, 9000.0), Modifiers::NONE);
+    ui.settle();
+    // The last component there is.
+    let last = ui.by_role(Role::Button, "Settings").semantics().bounds;
+    assert!(last.bottom() < 840.0 - 330.0, "the end of the list can be seen above it: {last:?}");
+}
+
+/// Those of macOS are over the navigation, those of Windows over the page. The other side begins at the top.
+#[test]
+fn only_the_side_with_the_buttons_leaves_them_room() {
+    use earkeep_framework::shell::titlebar::System;
+    let (ui, _) = window();
+    let tops = || {
+        let find = ui.by_role(Role::TextBox, "Find a component").semantics().bounds;
+        (find.y, ui.all_by_role(Role::Main)[0].semantics().bounds.y)
+    };
+    let (find, page) = tops();
+    assert_eq!(page, 0.0);
+    for (system, left, right) in [(System::MacOs, kits::TITLEBAR, 0.0), (System::Windows, 0.0, kits::TITLEBAR)] {
+        let area = system.area(Some(kits::TITLEBAR));
+        ui.set_titlebar(area.height, area.left, area.right);
+        assert_eq!(tops(), (find + left, page + right), "{system:?}");
+        assert!(ui.tree().drags_window(earkeep_framework::scene::Point::new(600.0, 10.0)), "{system:?}");
+        // With the navigation in a menu, the page is under both.
+        ui.resize(700.0, 600.0);
+        let menu = ui.by_role(Role::Button, "Components").semantics().bounds;
+        assert!(menu.x >= area.left && menu.bottom() <= ui.all_by_role(Role::Main)[0].semantics().bounds.y);
+        ui.resize(1340.0, 860.0);
+    }
+}
+
+/// By the width of the window, on a desktop as on a phone.
+#[test]
+fn the_navigation_is_in_a_menu_where_there_is_no_room_beside_the_page() {
+    let (ui, _) = window();
+    let has = |role: Role, name: &str| ui.has_role(role, name);
+    assert!(has(Role::Navigation, "Components") && has(Role::Group, "Settings"));
+    assert!(!has(Role::Button, "Components"));
+    for (width, height) in [(780.0, 700.0), (360.0, 740.0)] {
+        ui.resize(width, height);
+        assert!(!has(Role::Navigation, "Components") && !has(Role::Group, "Settings"), "{width}");
+        let page = ui.all_by_role(Role::Main)[0].semantics().bounds;
+        assert_eq!((page.x, page.w), (0.0, width), "all of the width is for the page");
+        ui.by_role(Role::Button, "Components").click();
+        ui.advance(Duration::from_millis(400));
+        assert!(has(Role::Group, "Settings"));
+        assert!(ui.by_role(Role::Button, "Button").is_focused(), "and not the field, which brings up a keyboard");
+        shot(&ui, &format!("menu-{width}"));
+        ui.press("Escape");
+        ui.advance(Duration::from_millis(400));
+        assert!(!has(Role::Navigation, "Components"));
+        ui.by_role(Role::Button, "Components").click();
+        ui.advance(Duration::from_millis(400));
+        ui.by_role(Role::Button, "Slider").click();
+        ui.advance(Duration::from_millis(400));
+        assert!(has(Role::Main, "Slider") && !has(Role::Navigation, "Components"), "a choice closes it");
+        shot(&ui, &format!("page-{width}"));
+        ui.by_role(Role::Button, "Components").click();
+        ui.advance(Duration::from_millis(400));
+        ui.by_role(Role::Button, "Button").click();
+        ui.advance(Duration::from_millis(400));
+    }
+}
+
+#[test]
 fn an_example_shows_its_code() {
     let (ui, _) = window();
     ui.by_role(Role::Button, "Switch").click();

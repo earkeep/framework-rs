@@ -12,6 +12,8 @@ macro_rules! icons {
     )+ };
 }
 icons! {
+    menu = "<path d='M4 6h16M4 12h16M4 18h16'/>";
+    search = "<circle cx='11' cy='11' r='7'/><path d='M16.2 16.2L21 21'/>";
     sliders = "<path d='M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4'/>";
     form = "<path d='M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7'/><path d='M18.4 2.6a2.1 2.1 0 0 1 3 3L12.4 14.6l-4 1 1-4Z'/>";
     message = "<path d='M7.9 20A9 9 0 1 0 4 16.1L2 22Z'/>";

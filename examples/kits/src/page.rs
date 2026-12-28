@@ -80,18 +80,30 @@ macro_rules! page {
                 }
             }
 
-            #[derive(Props)]
-            pub struct FinderProps {
-                pub bind: Value<String>,
-            }
-            /// The field over the list of components.
+            /// The same in a narrow place, a line for each.
             #[derive(Default)]
-            pub struct Finder;
+            pub struct Options;
             #[component]
-            impl View for Finder {
-                type Props = FinderProps;
-                fn render(&self, props: Props<FinderProps>) -> Template {
-                    view! { <TextField label="Find a component" bind={props.bind()} /> }
+            impl View for Options {
+                type Props = BarProps;
+                fn render(&self, props: Props<BarProps>) -> Template {
+                    view! {
+                        <box role="group" label="Settings" style={OPTIONS}>
+                            <Select label="Kit" bind={props.settings().kit} options={KITS.map(str::to_owned).to_vec()} />
+                            <Select
+                                label="Brand" bind={props.settings().brand}
+                                options={BRANDS.iter().map(|b| b.name.to_owned()).collect::<Vec<_>>()}
+                            />
+                            <box style={LABELLED}>
+                                <text style={SMALL}>"Roundness"</text>
+                                <Slider label="Roundness" bind={props.settings().roundness} max={2.0} />
+                            </box>
+                            <box style={OPTION}>
+                                <text style={SMALL}>"Dark"</text>
+                                <Switch label="Dark" bind={props.settings().is_dark} />
+                            </box>
+                        </box>
+                    }
                 }
             }
 
@@ -358,6 +370,11 @@ pub const BAR: Style = css! {
     display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 20px; padding: 20px 20px 16px; border-bottom: 1px solid $border;
     padding-right: max(20px, env(titlebar-inset-right)); app-region: drag;
 };
+pub const OPTIONS: Style = css! {
+    display: flex; flex-direction: column; flex-shrink: 0; gap: 12px; padding: 12px 16px 16px; border-top: 1px solid $border;
+};
+pub const OPTION: Style =
+    css! { display: flex; align-items: center; justify-content: space-between; min-height: 24px; };
 /// On one line with the fields that have a label above.
 pub const LOW: Style = css! { align-self: flex-end; };
 pub const LABELLED: Style = css! { display: flex; flex-direction: column; gap: 6px; };
