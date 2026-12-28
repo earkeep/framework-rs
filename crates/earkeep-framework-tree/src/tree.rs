@@ -68,6 +68,8 @@ pub(crate) struct Pointer {
     pub pressed: Option<NodeId>,
     pub captured: Option<NodeId>,
     pub last_press: Option<(Duration, Point, u32)>,
+    /// A finger is down on it, and the focus moves there, or nowhere, when it lifts.
+    pub will_focus: Option<Option<NodeId>>,
     pub scrollbar: Option<(NodeId, bool, f32)>,
 }
 
@@ -188,6 +190,7 @@ impl Tree {
                     captured: None,
                     last_press: None,
                     scrollbar: None,
+                    will_focus: None,
                 },
                 focused: None,
                 by_keyboard: false,

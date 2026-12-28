@@ -84,7 +84,8 @@ impl Tree {
         }
         self.refresh_hover();
         let (captured, pressed) = self.read(|s| (s.pointer.captured, s.pointer.pressed));
-        if let Some(id) = pressed.filter(|id| captured.is_none() && self.read(|s| s.nodes[*id].editor.is_some())) {
+        let selects = |id: &NodeId| self.read(|s| s.nodes[*id].editor.is_some() && s.pointer.will_focus.is_none());
+        if let Some(id) = pressed.filter(|id| captured.is_none() && selects(id)) {
             self.edit(|s| {
                 let at = s.in_text(id, p);
                 if let Some(editor) = &mut s.nodes[id].editor {
@@ -139,6 +140,17 @@ impl Tree {
     }
 
     pub fn pointer_pressed(&self, p: Point, button: Button, modifiers: Modifiers) {
+        self.press(p, button, modifiers, false);
+    }
+
+    /// As [`Tree::pointer_pressed`], by a finger. As in browsers, the focus only moves when it lifts: a keyboard on the
+    /// screen comes and goes with the focus, and what the finger is on would move away from under it.
+    pub fn finger_pressed(&self, p: Point) {
+        self.press(p, Button::Left, Modifiers::NONE, true);
+    }
+
+    fn press(&self, p: Point, button: Button, modifiers: Modifiers, is_finger: bool) {
+        self.0.state.borrow_mut().pointer.will_focus = None;
         self.pointer_moved(p, modifiers);
         let grabbed = (button == Button::Left).then(|| self.read(|s| s.scrollbar_at(p))).flatten();
         if grabbed.is_some() {
@@ -175,19 +187,31 @@ impl Tree {
             return;
         }
         let takes = path.iter().copied().find(|id| self.read(|s| s.nodes[*id].can_focus()));
-        self.focus(takes);
+        let waits = is_finger && takes != self.focused();
+        if waits {
+            self.edit(|s| s.pointer.will_focus = Some(takes));
+        } else {
+            self.focus(takes);
+        }
         if let Some((inner, p)) = self.embedded(target, p) {
-            inner.pointer_pressed(p, button, modifiers);
+            inner.press(p, button, modifiers, is_finger);
         }
-        if let Some(id) = takes.filter(|id| self.exists(*id)) {
-            self.edit(|s| {
-                let at = s.in_text(id, p);
-                s.caret_since = clock::now();
-                if let Some(editor) = &mut s.nodes[id].editor {
-                    editor.press(at.x, at.y, clicks, modifiers.shift);
-                }
-            });
+        if let Some(id) = takes.filter(|_| !waits) {
+            self.place_caret(id, p, clicks, modifiers.shift);
         }
+    }
+
+    fn place_caret(&self, id: NodeId, p: Point, clicks: u32, extends: bool) {
+        if !self.exists(id) {
+            return;
+        }
+        self.edit(|s| {
+            let at = s.in_text(id, p);
+            s.caret_since = clock::now();
+            if let Some(editor) = &mut s.nodes[id].editor {
+                editor.press(at.x, at.y, clicks, extends);
+            }
+        });
     }
 
     pub fn pointer_released(&self, p: Point, button: Button, modifiers: Modifiers) {
@@ -196,12 +220,24 @@ impl Tree {
             self.edit(|s| s.pointer.scrollbar = None);
             return;
         }
-        let (captured, pressed) = self.edit(|s| {
+        let (captured, pressed, will_focus) = self.edit(|s| {
             for id in s.nodes.keys().collect::<Vec<_>>() {
                 s.set_state(id, State::Active, false);
             }
-            (s.pointer.captured.take(), s.pointer.pressed.take())
+            (s.pointer.captured.take(), s.pointer.pressed.take(), s.pointer.will_focus.take())
         });
+        let clicks = self.read(|s| s.pointer.last_press.map_or(1, |(_, _, clicks)| clicks));
+        if let (Some(takes), Some(pressed)) = (will_focus, pressed) {
+            // A finger that has left what it was on was no tap.
+            let on = takes.unwrap_or(pressed);
+            let is_tap = self.hit_test(p).is_some_and(|hit| self.path(hit).contains(&on));
+            if captured.is_some() || is_tap {
+                self.focus(takes);
+                if let Some(id) = takes {
+                    self.place_caret(id, p, clicks, modifiers.shift);
+                }
+            }
+        }
         if let Some((inner, p)) = pressed.and_then(|id| self.embedded(id, p)) {
             inner.pointer_released(p, button, modifiers);
         }
@@ -218,7 +254,6 @@ impl Tree {
         let Some(pressed) = pressed.filter(|id| self.exists(*id)) else { return };
         let above = self.path(pressed);
         let Some(target) = self.path(hit).into_iter().find(|id| above.contains(id)) else { return };
-        let clicks = self.read(|s| s.pointer.last_press.map_or(1, |(_, _, clicks)| clicks));
         self.click_at(target, p, clicks, modifiers);
         if clicks == 2 && self.exists(target) {
             dispatch(self, &self.pointer_event(EventKind::DoubleClick, target, p, button, modifiers));
@@ -233,6 +268,7 @@ impl Tree {
                 s.set_state(id, State::Active, false);
             }
             s.pointer.scrollbar = None;
+            s.pointer.will_focus = None;
             let (captured, pressed) = (s.pointer.captured.take(), s.pointer.pressed.take());
             (captured.or(pressed), s.pointer.position.unwrap_or_default())
         });

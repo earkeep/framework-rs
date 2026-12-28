@@ -1042,7 +1042,7 @@ impl Open {
         let (tree, none) = (self.tree.clone(), Modifiers::NONE);
         for act in acts {
             match act {
-                Act::Press(at) => tree.pointer_pressed(at, Button::Left, none),
+                Act::Press(at) => tree.finger_pressed(at),
                 Act::Move(at) => tree.pointer_moved(at, none),
                 Act::Release(at) => {
                     tree.pointer_released(at, Button::Left, none);

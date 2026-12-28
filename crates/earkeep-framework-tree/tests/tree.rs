@@ -650,6 +650,16 @@ fn what_an_embedded_tree_leaves_is_for_the_one_around_it() {
     p.0.wheel(at, by, Modifiers::NONE);
     assert_eq!((inner.scroll_position(page).0.y, heard.borrow().len()), (30.0, 2));
 
+    // A finger moves the focus in both of them when it lifts.
+    p.0.focus(None);
+    inner.focus(None);
+    p.0.wheel(at, Point::new(0.0, -30.0), Modifiers::NONE);
+    p.0.frame();
+    p.0.finger_pressed(Point::new(10.0, 10.0));
+    assert!(inner.focused().is_none() && p.0.focused().is_none());
+    p.0.pointer_released(Point::new(10.0, 10.0), Button::Left, Modifiers::NONE);
+    assert!(inner.focused() == Some(field) && p.0.focused() == Some(embed));
+
     p.0.set(embed, Attr::Focusable(false));
     assert_eq!(p.0.focused(), None);
 }
@@ -664,4 +674,59 @@ fn corners_that_clip_are_as_large_as_the_rest() {
     let scene = p.0.frame().scene;
     let clip = scene.prims.last().unwrap().clip;
     assert_eq!((clip.rect, clip.radii), (Rect::new(100.0, 100.0, 80.0, 80.0), [16.0; 4]));
+}
+
+#[test]
+fn the_focus_follows_a_finger_when_it_lifts() {
+    let p = Page::new();
+    let page = p.el(p.0.root(), Tag::Box, "display: flex; flex-direction: column; align-items: flex-start");
+    let [input, other] = [(); 2].map(|()| p.el(page, Tag::Input, "width: 200px; height: 40px; flex-shrink: 0"));
+    let button = p.el(page, Tag::Button, "width: 200px; height: 40px; flex-shrink: 0");
+    let (seen, say) = log();
+    let (left, clicked) = (say.clone(), say);
+    p.on(input, EventKind::Blur, move |_| left("blur"));
+    p.on(button, EventKind::Click, move |_| clicked("click"));
+    p.0.frame();
+    let middle = |id| {
+        let [x, y, w, h] = p.at(id);
+        Point::new(x + w / 2.0, y + h / 2.0)
+    };
+    let lift = |at| p.0.pointer_released(at, Button::Left, Modifiers::NONE);
+    let (on_input, on_other, on_button) = (middle(input), middle(other), middle(button));
+    let beside = Point::new(300.0, on_button.y);
+
+    p.0.finger_pressed(on_input);
+    assert_eq!(p.0.focused(), None, "the keyboard would come while the finger is down");
+    lift(on_input);
+    assert_eq!(p.0.focused(), Some(input));
+    p.0.write(input, "teh", (3, 3));
+
+    // The page stays as it is under the finger. What was written is still there to be saved before the click.
+    p.0.finger_pressed(on_button);
+    assert!(p.0.focused() == Some(input) && seen.borrow().is_empty());
+    lift(on_button);
+    assert_eq!((p.0.focused(), seen.take()), (Some(button), vec!["blur".into(), "click".into()]));
+
+    // A finger that goes elsewhere, or that the system takes away, was no tap.
+    p.0.focus(Some(input));
+    p.0.finger_pressed(on_button);
+    p.0.pointer_moved(beside, Modifiers::NONE);
+    lift(beside);
+    p.0.finger_pressed(on_button);
+    p.0.pointer_cancelled();
+    lift(on_button);
+    assert_eq!((p.0.focused(), seen.take()), (Some(input), vec![]));
+
+    p.0.finger_pressed(on_other);
+    assert_eq!(p.0.focused(), Some(input));
+    lift(on_other);
+    assert_eq!(p.0.focused(), Some(other));
+    p.0.finger_pressed(beside);
+    assert_eq!(p.0.focused(), Some(other));
+    lift(beside);
+    assert_eq!(p.0.focused(), None);
+
+    // A mouse takes the focus at once.
+    p.0.pointer_pressed(on_button, Button::Left, Modifiers::NONE);
+    assert_eq!(p.0.focused(), Some(button));
 }
