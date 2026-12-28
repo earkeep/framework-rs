@@ -2,13 +2,17 @@ package com.earkeep.framework;
 
 import android.animation.ValueAnimator;
 import android.app.NativeActivity;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,7 +25,7 @@ import android.view.inputmethod.InputMethodManager;
 
 /**
  * The part of the shell that only Java can do: text from the keyboard on the screen, what the system's bars cover, and
- * the clipboard. `src/android.rs` is the other side. Drawing and touches do not come through here.
+ * the clipboard and the browser. `src/android.rs` is the other side. Drawing and touches do not come through here.
  */
 public final class EarkeepActivity extends NativeActivity {
     private static native void commit(String text);
@@ -97,6 +101,14 @@ public final class EarkeepActivity extends NativeActivity {
 
     void copy(String text) {
         getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("", text));
+    }
+
+    void open(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException e) {
+            Log.w("earkeep", "Nothing here opens " + url);
+        }
     }
 
     String paste() {

@@ -20,6 +20,8 @@ pub trait Host {
     /// Something changed: call [`Tree::frame`] soon.
     fn request_frame(&self) {}
     fn copy(&self, _text: &str) {}
+    /// Shows a page of the web in the person's browser.
+    fn open(&self, _url: &str) {}
     fn paste(&self) -> Option<String> {
         None
     }
@@ -36,6 +38,11 @@ impl Host for Outside {
     fn copy(&self, text: &str) {
         if let Some(outer) = self.0.upgrade() {
             Tree(outer).host().copy(text);
+        }
+    }
+    fn open(&self, url: &str) {
+        if let Some(outer) = self.0.upgrade() {
+            Tree(outer).host().open(url);
         }
     }
     fn paste(&self) -> Option<String> {

@@ -121,6 +121,14 @@ pub fn copy(text: &str) {
         env.call_method(activity, jni_str!("copy"), jni_sig!("(Ljava/lang/String;)V"), &arguments).map(drop)
     });
 }
+/// Shows a page of the web in the browser.
+pub fn open(url: &str) {
+    call(|env, activity| {
+        let url = env.new_string(url)?;
+        let arguments = [JValue::Object(&url)];
+        env.call_method(activity, jni_str!("open"), jni_sig!("(Ljava/lang/String;)V"), &arguments).map(drop)
+    });
+}
 pub fn paste() -> Option<String> {
     call(|env, activity| {
         let text = env.call_method(activity, jni_str!("paste"), jni_sig!("()Ljava/lang/String;"), &[])?.l()?;

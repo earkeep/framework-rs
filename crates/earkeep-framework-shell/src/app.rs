@@ -381,11 +381,38 @@ impl Host for System {
         #[cfg(not(target_os = "android"))]
         self.clipboard(|c| c.set_text(text));
     }
+    fn open(&self, url: &str) {
+        #[cfg(target_os = "android")]
+        crate::android::open(url);
+        #[cfg(not(target_os = "android"))]
+        browse(url);
+    }
     fn paste(&self) -> Option<String> {
         #[cfg(target_os = "android")]
         return crate::android::paste();
         #[cfg(not(target_os = "android"))]
         self.clipboard(|c| c.get_text())
+    }
+}
+
+/// Asks the system for its browser. No shell reads the address.
+#[cfg(not(target_os = "android"))]
+fn browse(url: &str) {
+    use std::process::Command;
+    #[cfg(target_os = "macos")]
+    let mut command = Command::new("/usr/bin/open");
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut command = Command::new("rundll32");
+        command.arg("url.dll,FileProtocolHandler");
+        command
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut command = Command::new("xdg-open");
+    match command.arg(url).spawn() {
+        // It has to be waited for, or it stays as a zombie.
+        Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
+        Err(error) => eprintln!("{url} cannot be opened: {error}"),
     }
 }
 

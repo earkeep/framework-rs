@@ -188,6 +188,16 @@ impl Event {
     pub fn copy(&self, text: &str) {
         self.tree.host().copy(text);
     }
+    /// Shows a page of the web in the person's browser: an address with `https:` or `http:`, or a letter to write with
+    /// `mailto:`. Others are ignored, as they could start any program.
+    pub fn open(&self, url: &str) {
+        let is_safe = ["https:", "http:", "mailto:"]
+            .iter()
+            .any(|s| url.get(..s.len()).is_some_and(|u| u.eq_ignore_ascii_case(s)));
+        if is_safe {
+            self.tree.host().open(url);
+        }
+    }
     /// The text on the clipboard.
     pub fn paste(&self) -> Option<String> {
         self.tree.host().paste()
