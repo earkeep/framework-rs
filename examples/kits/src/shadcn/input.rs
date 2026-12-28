@@ -28,7 +28,7 @@ stories! {
 fn text_field_adorned() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <TextField label="Search" leading={Some(icons::star().into())} placeholder="Starred only" bind={Value::default()} />
                 <TextField label="Price" prefix="EUR" suffix="per month" bind={Value::new("12".to_owned())} />
                 <TextField label="Title" counter={Some(20usize)} bind={Value::new("Weekly planning".to_owned())} />
@@ -39,25 +39,25 @@ fn text_field_adorned() -> Story<Framed> {
 }
 #[story]
 fn password_field() -> Story<Framed> {
-    small(|| view! { <TextField label="Password" password bind={Value::new("correct horse".to_owned())} /> }, 100.0)
+    small(|| template! { <TextField label="Password" password bind={Value::new("correct horse".to_owned())} /> }, 100.0)
 }
 #[story]
 fn textarea() -> Story<Framed> {
     small(
-        || view! { <TextField label="Message" multiline placeholder="Type your message here." hint="Support reads it." bind={Value::default()} /> },
+        || template! { <TextField label="Message" multiline placeholder="Type your message here." hint="Support reads it." bind={Value::default()} /> },
         190.0,
     )
 }
 /// Paste a code, and what is not part of it is left out.
 #[story]
 fn input_otp() -> Story<Framed> {
-    small(|| view! { <InputOtp label="Code" bind={Value::new("12".to_owned())} /> }, 100.0)
+    small(|| template! { <InputOtp label="Code" bind={Value::new("12".to_owned())} /> }, 100.0)
 }
 #[story]
 fn input_otp_filled() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <InputOtp label="Code" bind={Value::new("123456".to_owned())} disabled />
                     <InputOtp label="PIN" length={4usize} group={0usize} bind={Value::new("2580".to_owned())} />
@@ -70,7 +70,7 @@ fn input_otp_filled() -> Story<Framed> {
 #[story]
 fn checkbox_some() -> Story<Framed> {
     small(
-        || view! { <box style={ROW}><Checkbox label="Some of them" bind={Value::new(false)} indeterminate={Value::new(true)} /></box> },
+        || template! { <box style={ROW}><Checkbox label="Some of them" bind={Value::new(false)} indeterminate={Value::new(true)} /></box> },
         70.0,
     )
 }
@@ -78,7 +78,7 @@ fn checkbox_some() -> Story<Framed> {
 fn combobox() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <ComboBox
                     label="Framework" placeholder="Select a framework" none="Nothing found." bind={Value::default()}
                     options={texts(["Next.js", "SvelteKit", "Remix", "Astro"])}
@@ -91,14 +91,14 @@ fn combobox() -> Story<Framed> {
 #[story]
 fn combobox_open() -> Story<Framed> {
     small(
-        || view! { <ComboBox label="Framework" bind={Value::new("Remix".to_owned())} options={texts(["Next.js", "SvelteKit", "Remix", "Astro"])} open={Value::new(true)} /> },
+        || template! { <ComboBox label="Framework" bind={Value::new("Remix".to_owned())} options={texts(["Next.js", "SvelteKit", "Remix", "Astro"])} open={Value::new(true)} /> },
         260.0,
     )
 }
 #[story]
 fn select_open() -> Story<Framed> {
     small(
-        || view! { <Select label="Fruit" options={texts(["Apple", "Banana", "Grapes"])} bind={Value::new(1)} open /> },
+        || template! { <Select label="Fruit" options={texts(["Apple", "Banana", "Grapes"])} bind={Value::new(1)} open /> },
         220.0,
     )
 }
@@ -106,7 +106,7 @@ fn select_open() -> Story<Framed> {
 fn number_field() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <NumberField label="Seats" bind={Value::new(Some(4.0))} min={1.0} max={20.0} hint="Up to 20" />
                 <NumberField label="Budget" bind={Value::new(Some(-5.0))} error={Some("It cannot be negative".to_owned())} />
             }
@@ -117,7 +117,7 @@ fn number_field() -> Story<Framed> {
 #[story]
 fn token_field() -> Story<Framed> {
     small(
-        || view! { <TokenField label="Labels" bind={Value::new(texts(["design", "urgent"]))} placeholder="Add one" /> },
+        || template! { <TokenField label="Labels" bind={Value::new(texts(["design", "urgent"]))} placeholder="Add one" /> },
         100.0,
     )
 }
@@ -128,7 +128,7 @@ fn day() -> Date {
 #[story]
 fn calendar() -> Story<Framed> {
     small(
-        || view! { <Calendar label="Due" month={Value::new(day())} selected={Value::new(Some(day()))} today={Date::new(2026, 3, 10)} /> },
+        || template! { <Calendar label="Due" month={Value::new(day())} selected={Value::new(Some(day()))} today={Date::new(2026, 3, 10)} /> },
         330.0,
     )
 }
@@ -136,7 +136,7 @@ fn calendar() -> Story<Framed> {
 fn calendar_range() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <Calendar
                     label="Stay" month={Value::new(day())} selected={Value::new(Some(day()))} end={Some(Value::new(Some(Date::new(2026, 3, 19))))}
                     today={Date::new(2026, 3, 10)}
@@ -150,7 +150,7 @@ fn calendar_range() -> Story<Framed> {
 fn date_picker() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <DatePicker label="Date of birth" bind={Value::new(None)} today={day()} />
                     <DatePicker label="Due" bind={Value::new(Some(day()))} today={day()} />
@@ -163,22 +163,22 @@ fn date_picker() -> Story<Framed> {
 #[story]
 fn date_picker_open() -> Story<Framed> {
     small(
-        || view! { <DatePicker label="Due" bind={Value::new(Some(day()))} today={day()} open={Value::new(true)} /> },
+        || template! { <DatePicker label="Due" bind={Value::new(Some(day()))} today={day()} open={Value::new(true)} /> },
         420.0,
     )
 }
 #[story]
 fn time_field() -> Story<Framed> {
-    small(|| view! { <TimeField label="Starts" is_24h bind={Value::new(Some(Time::new(9, 30)))} /> }, 100.0)
+    small(|| template! { <TimeField label="Starts" is_24h bind={Value::new(Some(Time::new(9, 30)))} /> }, 100.0)
 }
 #[story]
 fn time_picker() -> Story<Framed> {
-    small(|| view! { <TimePicker label="Ends" bind={Value::new(Some(Time::new(17, 0)))} /> }, 320.0)
+    small(|| template! { <TimePicker label="Ends" bind={Value::new(Some(Time::new(17, 0)))} /> }, 320.0)
 }
 #[story]
 fn time_picker_open() -> Story<Framed> {
     small(
-        || view! { <TimePicker label="Ends" bind={Value::new(Some(Time::new(17, 0)))} open={Value::new(true)} /> },
+        || template! { <TimePicker label="Ends" bind={Value::new(Some(Time::new(17, 0)))} open={Value::new(true)} /> },
         320.0,
     )
 }

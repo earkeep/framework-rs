@@ -107,7 +107,7 @@ impl PartialEq for Children {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be drawn",
     label = "a hole takes text, a number, a template, or an `Option` or `Vec` of these",
-    note = "for a list, use `repeat(items, |item| key, |item| view! {{ … }})`"
+    note = "for a list, use `repeat(items, |item| key, |item| template! {{ … }})`"
 )]
 pub trait IntoTemplate {
     fn into_template(self) -> Template;

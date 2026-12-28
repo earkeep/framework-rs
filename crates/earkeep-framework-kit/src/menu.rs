@@ -332,7 +332,7 @@ pub(crate) fn menus(menus: Menus) -> Template {
             let name: Str = name.map_or_else(|| label.clone(), Into::into);
             let (state, choose) = (state.clone(), choose.clone());
             let lines: Vec<_> = menu.into_iter().enumerate().collect();
-            view! {
+            template! {
                 <box role="menu" label={name.clone()} focusable={level == 0} style={[look.list.clone(), place.clone()]}>
                     {repeat(lines.clone(), |l| l.0, move |(i, entry)| {
                         line(&state, &choose, look, level, i, entry, has_marks, level == 0 && start == Some(i))
@@ -343,7 +343,7 @@ pub(crate) fn menus(menus: Menus) -> Template {
     };
     let moved = pointer.clone();
     let out = dismiss.unwrap_or_else(|| close.clone());
-    view! {
+    template! {
         <layer
             modal label={label.clone()} style={look.backdrop.clone()} on:dismiss={|_| out()}
             on:keydown={|e| keys(e)} on:click={|e| e.stop()} on:contextmenu={|e| {
@@ -387,10 +387,10 @@ fn line(
     is_first: bool,
 ) -> Template {
     let item = match &entry {
-        Entry::Separator => return view! { <box role="separator" style={look.separator.clone()} /> },
+        Entry::Separator => return template! { <box role="separator" style={look.separator.clone()} /> },
         Entry::Header(text) => {
             let text = text.clone();
-            return view! { <text style={look.header.clone()}>{text.clone()}</text> };
+            return template! { <text style={look.header.clone()}>{text.clone()}</text> };
         }
         _ => entry.line().cloned().unwrap_or_default(),
     };
@@ -452,7 +452,7 @@ fn line(
     let (checked, is_on) = (is_checked.clone(), is_checked);
     let Touch { press, release, layer } = touch(look.press);
     let leave = release.clone();
-    view! {
+    template! {
         <button
             ref={reference} role={role} label={label.clone()} checked={checked()} disabled={item.is_disabled} autofocus={is_first}
             style={[look.item.clone(), if is_open() { look.item_open.clone() } else { Style::NONE }]}
@@ -463,24 +463,24 @@ fn line(
             {layer.clone()}
             {if is_checkable {
                 let is_on = is_on.clone();
-                view! {
+                template! {
                     <box style={icon.clone()}>
                         {is_on().then(|| match &look.radio {
-                            Some(dot) if is_radio => view! { <box style={dot.clone()} /> },
-                            _ => view! { <icon path={CHECK} stroke={1.8} style={icon.clone()} /> },
+                            Some(dot) if is_radio => template! { <box style={dot.clone()} /> },
+                            _ => template! { <icon path={CHECK} stroke={1.8} style={icon.clone()} /> },
                         })}
                     </box>
                 }
             } else {
                 match item.icon.clone() {
-                    Some(src) => view! { <icon src={src.clone()} style={icon.clone()} /> },
-                    None if has_marks => view! { <box style={icon.clone()} /> },
+                    Some(src) => template! { <icon src={src.clone()} style={icon.clone()} /> },
+                    None if has_marks => template! { <box style={icon.clone()} /> },
                     None => ().into_template(),
                 }
             }}
             <text style={text.clone()}>{label.clone()}</text>
-            {(!item.keys.is_empty()).then(|| view! { <text style={look.keys.clone()}>{item.keys.clone()}</text> })}
-            {is_sub.then(|| view! { <icon path={RIGHT} stroke={1.6} style={look.chevron.clone()} /> })}
+            {(!item.keys.is_empty()).then(|| template! { <text style={look.keys.clone()}>{item.keys.clone()}</text> })}
+            {is_sub.then(|| template! { <icon path={RIGHT} stroke={1.6} style={look.chevron.clone()} /> })}
         </button>
     }
 }

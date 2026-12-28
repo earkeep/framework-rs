@@ -39,16 +39,16 @@ impl PropertiesViewModel for PropertiesVm {
 #[derive(Default)]
 pub struct Properties;
 
-#[component]
+#[view]
 impl View for Properties {
     type Vm = dyn PropertiesViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
-            {(!vm.fields().is_empty()).then(|| view! {
+        template! {
+            {(!vm.fields().is_empty()).then(|| template! {
                 <box style={GROUP} role="group" label="Properties">
                     <Card style={GRID}>
-                        {repeat(vm.fields(), |(key, _)| key.clone(), |(key, field)| view! {
+                        {repeat(vm.fields(), |(key, _)| key.clone(), |(key, field)| template! {
                             <text style={KEY}>{key.clone()}</text>
                             {value(&key, &field, &vm)}
                         })}
@@ -62,19 +62,19 @@ impl View for Properties {
 fn value(key: &str, field: &Field, vm: &Rc<dyn PropertiesViewModel>) -> Template {
     let (key, vm) = (key.to_owned(), vm.clone());
     match field.clone() {
-        Field::Bool(on) => view! {
+        Field::Bool(on) => template! {
             <Checkbox
                 label={key.clone()} bare disabled={!vm.can_change()} bind={Value::new(on)}
                 on:change={|on: bool| vm.set(key.clone(), on.to_string())}
             />
         },
-        Field::Text(text) | Field::Number(text) | Field::List(text) if vm.can_change() => view! {
+        Field::Text(text) | Field::Number(text) | Field::List(text) if vm.can_change() => template! {
             <TextField
                 label={key.clone()} bare bind={Value::new(text.clone())} on:change={|to: String| vm.set(key.clone(), to)}
             />
         },
         Field::Text(text) | Field::Number(text) | Field::List(text) | Field::Other(text) => {
-            view! { <text style={VALUE}>{text}</text> }
+            template! { <text style={VALUE}>{text}</text> }
         }
     }
 }

@@ -4,7 +4,7 @@ macro_rules! component {
         $(#[$doc])*
         #[derive(Default)]
         pub struct $name;
-        #[::earkeep_framework::component]
+        #[::earkeep_framework::view]
         impl ::earkeep_framework::view::View for $name {
             type Props = $props;
             fn render(&self, props: ::earkeep_framework::container::Props<$props>) -> ::earkeep_framework::view::Template {

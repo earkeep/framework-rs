@@ -80,7 +80,7 @@ macro_rules! component {
         $(#[$doc])*
         #[derive(Default)]
         pub struct $name;
-        #[::earkeep_framework::component]
+        #[::earkeep_framework::view]
         impl ::earkeep_framework::view::View for $name {
             type Props = $crate::$props;
             fn render(

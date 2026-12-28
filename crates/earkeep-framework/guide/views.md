@@ -18,18 +18,18 @@ pub struct PersonProps {
 #[derive(Default)]
 pub struct Person;
 
-#[component]
+#[view]
 impl View for Person {
     fn render(&self, props: Props<PersonProps>) -> Template {
-        view! {
+        template! {
             <text>{props.name()}</text>
-            {(!props.title().is_empty()).then(|| view! { <text>{props.title()}</text> })}
+            {(!props.title().is_empty()).then(|| template! { <text>{props.title()}</text> })}
         }
     }
 }
 
 fn page() -> Template {
-    view! { <Person name="Robin" title="Editor" /> }
+    template! { <Person name="Robin" title="Editor" /> }
 }
 # fn main() {}
 ```
@@ -38,7 +38,7 @@ A prop that is required and missing is an error of the compiler. `props.name()` 
 
 ## Conditions and lists
 
-A hole takes anything that becomes a template: text, numbers, an `Option`, a `match` whose arms are `view!`, a `Vec`. For lists that change, use `repeat` with a key, so that a row keeps its state when it moves:
+A hole takes anything that becomes a template: text, numbers, an `Option`, a `match` whose arms are `template!`, a `Vec`. For lists that change, use `repeat` with a key, so that a row keeps its state when it moves:
 
 ```
 # use earkeep_framework::prelude::*;
@@ -46,12 +46,12 @@ A hole takes anything that becomes a template: text, numbers, an `Option`, a `ma
 struct Names {
     names: List<String>,
 }
-#[component]
+#[view]
 impl View for Names {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <box role="list">
-                {repeat(self.names.snapshot(), |name| name.clone(), |name| view! { <text role="listitem">{name.clone()}</text> })}
+                {repeat(self.names.snapshot(), |name| name.clone(), |name| template! { <text role="listitem">{name.clone()}</text> })}
             </box>
         }
     }

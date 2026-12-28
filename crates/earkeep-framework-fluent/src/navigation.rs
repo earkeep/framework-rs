@@ -89,7 +89,7 @@ pub struct NavigationViewProps {
 #[derive(Default)]
 pub struct NavigationView;
 
-#[component]
+#[view]
 impl View for NavigationView {
     type Props = NavigationViewProps;
     fn render(&self, props: Props<NavigationViewProps>) -> Template {
@@ -239,7 +239,7 @@ impl View for NavigationView {
                 let (named, over, choose, pane_mode) = (shown.clone(), over.clone(), props.clone(), mode.clone());
                 let (chevron_named, chevron_mode, clicked_mode) = (named.clone(), pane_mode.clone(), pane_mode.clone());
                 let label = place.label.clone();
-                view! {
+                template! {
                     <button
                         ref={anchor.clone()} label={label.clone()} checked={checked()} focusable={tabbed.get() == i}
                         on:focus={|_| focus.set(i)}
@@ -268,10 +268,10 @@ impl View for NavigationView {
                     >
                         <box style={[if topped() { TOP_PILL } else { PILL }, if marked() { SHOWN } else { Style::NONE }]} />
                         <icon src={place.icon.clone()} style={ICON} />
-                        {(named() || pane_mode() == PaneMode::Top).then(|| view! { <text style={TEXT}>{label.clone()}</text> })}
+                        {(named() || pane_mode() == PaneMode::Top).then(|| template! { <text style={TEXT}>{label.clone()}</text> })}
                         {(is_parent && (chevron_named() || chevron_mode() == PaneMode::Top)).then(|| {
                             let (chevroned, pane_mode) = (chevroned.clone(), chevron_mode.clone());
-                            view! {
+                            template! {
                                 <icon
                                     path={if pane_mode() != PaneMode::Top && chevroned.get().contains(&i) { "M6 15l6-6 6 6" } else { "M6 9l6 6 6-6" }}
                                     stroke={1.6} style={[CHEVRON, FAR]}
@@ -287,7 +287,7 @@ impl View for NavigationView {
             move || {
                 (mode() != PaneMode::Top).then(|| {
                     let (toggle, shown) = (toggle.clone(), shown.clone());
-                    view! {
+                    template! {
                         <button label={if shown() { "Close navigation" } else { "Open navigation" }} style={BUTTON} on:click={|_| toggle()}>
                             <icon path={MENU_ICON} stroke={1.4} style={ICON} />
                         </button>
@@ -300,7 +300,7 @@ impl View for NavigationView {
             move || {
                 props.on_back().is_set().then(|| {
                     let props = props.clone();
-                    view! {
+                    template! {
                         <button label="Back" style={BUTTON} on:click={|_| props.on_back().call(())}>
                             <icon path={BACK} stroke={1.4} style={ICON} />
                         </button>
@@ -312,17 +312,17 @@ impl View for NavigationView {
             let (props, mode, shown) = (props.clone(), mode.clone(), named.clone());
             move || {
                 let (props, mode, shown, put_away) = (props.clone(), mode.clone(), shown.clone(), put_away.clone());
-                view! {
+                template! {
                     {(props.on_settings().is_set() && !(mode() == PaneMode::LeftMinimal && !shown())).then(|| {
                         let (props, mode, shown, put_away) = (props.clone(), mode.clone(), shown.clone(), put_away.clone());
                         let top = mode.clone();
-                        view! {
+                        template! {
                             <button label="Settings" style={[if top() == PaneMode::Top { TOP_ITEM } else { ITEM }, END]} on:click={|_| {
                                 put_away();
                                 props.on_settings().call(());
                             }}>
                                 <icon path={GEAR} stroke={1.4} style={ICON} />
-                                {(shown() || mode() == PaneMode::Top).then(|| view! { <text style={TEXT}>"Settings"</text> })}
+                                {(shown() || mode() == PaneMode::Top).then(|| template! { <text style={TEXT}>"Settings"</text> })}
                             </button>
                         }
                     })}
@@ -355,7 +355,7 @@ impl View for NavigationView {
                 let visible = !(mode() == PaneMode::LeftMinimal && !shown());
                 visible.then(|| {
                     let (rows, item) = (rows.clone(), item.clone());
-                    view! { {repeat(rows(), |p| (p.0, p.3.label.clone()), item.clone())} }
+                    template! { {repeat(rows(), |p| (p.0, p.3.label.clone()), item.clone())} }
                 })
             }
         };
@@ -380,7 +380,7 @@ impl View for NavigationView {
                     }
                 };
                 let listed = move || flyout_menu(open.clone(), &anchor, "Places".into(), entries.clone(), &MENU);
-                Some(view! {
+                Some(template! {
                     {close()}
                     {listed()}
                 })
@@ -392,14 +392,15 @@ impl View for NavigationView {
             let mode = mode.clone();
             // The room of the strip: a pane that comes over the content does not move it.
             move || {
-                matches!(mode(), PaneMode::LeftCompact | PaneMode::LeftMinimal).then(|| view! { <box style={STRIP} /> })
+                matches!(mode(), PaneMode::LeftCompact | PaneMode::LeftMinimal)
+                    .then(|| template! { <box style={STRIP} /> })
             }
         };
         let framed = {
             let mode = mode.clone();
             move || if mode() == PaneMode::Top { COLUMN } else { Style::NONE }
         };
-        view! {
+        template! {
             <box ref={frame} style={[FRAME, framed(), props.style()]} on:resize={|_| {
                 if let Some(bounds) = measured.bounds() {
                     resized.set(bounds.w);
@@ -414,7 +415,7 @@ impl View for NavigationView {
                 </box>
                 {under()}
                 <box role="main" style={CONTENT}>
-                    {(!props.header().is_empty()).then(|| view! { <text role="heading" style={HEADER}>{props.header()}</text> })}
+                    {(!props.header().is_empty()).then(|| template! { <text role="heading" style={HEADER}>{props.header()}</text> })}
                     {props.children()}
                 </box>
             </box>
@@ -504,7 +505,7 @@ pub struct BreadcrumbProps {
 #[derive(Default)]
 pub struct BreadcrumbBar;
 
-#[component]
+#[view]
 impl View for BreadcrumbBar {
     type Props = BreadcrumbProps;
     fn render(&self, props: Props<BreadcrumbProps>) -> Template {
@@ -540,22 +541,22 @@ impl View for BreadcrumbBar {
             let props = props.clone();
             move |(i, crumb, is_last): (usize, String, bool)| {
                 let props = props.clone();
-                view! {
+                template! {
                     <button
                         label={crumb.clone()} checked={is_last} style={CRUMB}
                         on:click={|_| props.on_choose().call(i)}
                     >
                         <text style={if is_last { HERE } else { THERE }}>{crumb.clone()}</text>
                     </button>
-                    {(!is_last).then(|| view! { <icon path="M9 6l6 6-6 6" stroke={1.6} style={CHEVRON} /> })}
+                    {(!is_last).then(|| template! { <icon path="M9 6l6 6-6 6" stroke={1.6} style={CHEVRON} /> })}
                 }
             }
         };
-        view! {
+        template! {
             <box role="navigation" label={props.label()} style={[CRUMBS, props.style()]}>
                 {(hidden() > 0).then(|| {
                     let (open, anchor) = (open.clone(), anchor.clone());
-                    view! {
+                    template! {
                         <button ref={anchor.clone()} label="More places" style={CRUMB} on:click={|_| open.set(true)}>
                             <icon path="M5 12h.01M12 12h.01M19 12h.01" stroke={2.4} style={ICON} />
                         </button>
@@ -591,7 +592,7 @@ pub struct SelectorBarProps {
 #[derive(Default)]
 pub struct SelectorBar;
 
-#[component]
+#[view]
 impl View for SelectorBar {
     type Props = SelectorBarProps;
     fn render(&self, props: Props<SelectorBarProps>) -> Template {
@@ -626,7 +627,7 @@ impl View for SelectorBar {
                 };
                 let (checked, tab, texted, marked) = (is_on.clone(), is_on.clone(), is_on.clone(), is_on);
                 let props = props.clone();
-                view! {
+                template! {
                     <button
                         ref={refs.get(i)} role="tab" label={item.label.clone()} checked={checked()} focusable={tab()}
                         style={SELECTOR} on:click={|_| props.bind().set(i)}
@@ -638,7 +639,7 @@ impl View for SelectorBar {
                 }
             }
         };
-        view! {
+        template! {
             <box role="tablist" label={props.label()} style={[SELECTORS, props.style()]} on:keydown={|e| keys(e)}>
                 {repeat(items(), |i| (i.0, i.1.label.clone()), one.clone())}
             </box>
@@ -681,7 +682,7 @@ pub struct TabViewProps {
 #[derive(Default)]
 pub struct TabView;
 
-#[component]
+#[view]
 impl View for TabView {
     type Props = TabViewProps;
     fn render(&self, props: Props<TabViewProps>) -> Template {
@@ -814,7 +815,7 @@ impl View for TabView {
                     _ => Style::NONE,
                 };
                 let (props, close) = (props.clone(), close.clone());
-                view! {
+                template! {
                     <box style={[TAB, if styled() { TAB_ON } else { Style::NONE }, mark()]}>
                         <button
                             ref={refs.get(i)} role="tab" label={name.clone()} checked={checked()} focusable={tab()}
@@ -835,7 +836,7 @@ impl View for TabView {
             move || {
                 props.on_add().is_set().then(|| {
                     let props = props.clone();
-                    view! {
+                    template! {
                         <button label="New tab" style={ADD} on:click={|_| props.on_add().call(())}>
                             <icon path="M12 5v14M5 12h14" stroke={1.6} style={SMALL_ICON} />
                         </button>
@@ -843,7 +844,7 @@ impl View for TabView {
                 })
             }
         };
-        view! {
+        template! {
             <box style={[TABVIEW, props.style()]} on:keydown={|e| keys(e)}>
                 <box style={STRIP_OF_TABS}>
                     <box role="tablist" label={props.label()} style={TABS}>
@@ -912,25 +913,25 @@ pub struct TitleBarProps {
 #[derive(Default)]
 pub struct TitleBar;
 
-#[component]
+#[view]
 impl View for TitleBar {
     type Props = TitleBarProps;
     fn render(&self, props: Props<TitleBarProps>) -> Template {
-        view! {
+        template! {
             <box style={[BAR, if props.tall() { TALL_BAR } else { Style::NONE }, props.style()]}>
-                {props.on_back().is_set().then(|| view! {
+                {props.on_back().is_set().then(|| template! {
                     <button label="Back" style={BUTTON} on:click={|_| props.on_back().call(())}>
                         <icon path={BACK} stroke={1.4} style={ICON} />
                     </button>
                 })}
-                {props.on_toggle_pane().is_set().then(|| view! {
+                {props.on_toggle_pane().is_set().then(|| template! {
                     <button label="Toggle navigation" style={BUTTON} on:click={|_| props.on_toggle_pane().call(())}>
                         <icon path={MENU_ICON} stroke={1.4} style={ICON} />
                     </button>
                 })}
-                {props.icon().map(|icon| view! { <icon src={icon.clone()} style={APP_ICON} /> })}
+                {props.icon().map(|icon| template! { <icon src={icon.clone()} style={APP_ICON} /> })}
                 <text style={NAME}>{props.title()}</text>
-                {(!props.subtitle().is_empty()).then(|| view! { <text style={SUBTITLE}>{props.subtitle()}</text> })}
+                {(!props.subtitle().is_empty()).then(|| template! { <text style={SUBTITLE}>{props.subtitle()}</text> })}
                 <box style={MIDDLE}>{props.children()}</box>
                 {props.footer()}
             </box>
@@ -988,7 +989,7 @@ pub struct SplitViewProps {
 #[derive(Default)]
 pub struct SplitView;
 
-#[component]
+#[view]
 impl View for SplitView {
     type Props = SplitViewProps;
     fn render(&self, props: Props<SplitViewProps>) -> Template {
@@ -1019,7 +1020,7 @@ impl View for SplitView {
             move || {
                 (props.open().get() && props.mode() == CompactOverlay).then(|| {
                     let width = props.compact();
-                    view! { <box style={[NO_SHRINK, css! { width: {width}px; }]} /> }
+                    template! { <box style={[NO_SHRINK, css! { width: {width}px; }]} /> }
                 })
             }
         };
@@ -1037,7 +1038,7 @@ impl View for SplitView {
             move || if props.right() { REVERSED } else { Style::NONE }
         };
         let (area, shown) = (props.clone(), props.clone());
-        view! {
+        template! {
             <box style={[SPLIT_VIEW, order(), props.style()]} on:keydown={|e| {
                 if &*e.key.key == "Escape" && area.open().get() {
                     e.prevent_default();
@@ -1056,7 +1057,7 @@ impl View for SplitView {
                             CompactOverlay | CompactInline => Style::NONE,
                         }
                     };
-                    view! { <box role="group" label={props.label()} style={look()}><box style={[PANE_CONTENT, whole()]}>{props.pane()}</box></box> }
+                    template! { <box role="group" label={props.label()} style={look()}><box style={[PANE_CONTENT, whole()]}>{props.pane()}</box></box> }
                 })}
                 <box style={SPLIT_CONTENT} on:pointerdown={|_| pressed()}>{props.children()}</box>
             </box>

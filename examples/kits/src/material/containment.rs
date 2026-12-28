@@ -12,13 +12,13 @@ const CARD: Style = css! { width: 180px; };
 const TALL: Style = css! { display: flex; justify-content: flex-end; height: 240px; };
 
 fn card(title: &'static str) -> Template {
-    view! {
+    template! {
         <text style={typography::TITLE_MEDIUM}>{title}</text>
         <text style={typography::BODY_MEDIUM}>"Meeting notes"</text>
     }
 }
 fn answers() -> Template {
-    view! {
+    template! {
         <Button kind={Kind::Plain}>"Cancel"</Button>
         <Button kind={Kind::Plain}>"Discard"</Button>
     }
@@ -48,7 +48,7 @@ stories! {
 fn cards() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <Card style={CARD}>{card("Outlined")}</Card>
                     <FilledCard style={CARD}>{card("Filled")}</FilledCard>
@@ -64,7 +64,7 @@ fn cards() -> Story<Framed> {
 fn lists() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <Rows label="Settings">
                     <Row title="Wi-Fi" detail="Home" icon={icons::sliders()} on_click={Callback::new(|()| {})} />
                     <Row title="Sync"><Switch label="Sync" bind={Value::new(true)} /></Row>
@@ -80,7 +80,7 @@ fn lists() -> Story<Framed> {
 fn dialog() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <Dialog title="Discard the draft?" open={Value::new(true)} actions={Children::new(answers)}>
                     <text>"What you wrote will be lost."</text>
                 </Dialog>
@@ -93,7 +93,7 @@ fn dialog() -> Story<Framed> {
 #[story]
 fn bottom_sheet() -> Story<Framed> {
     small(
-        || view! { <BottomSheet title="Share" open={Value::new(true)}><text>"Who to share with"</text></BottomSheet> },
+        || template! { <BottomSheet title="Share" open={Value::new(true)}><text>"Who to share with"</text></BottomSheet> },
         360.0,
     )
 }
@@ -101,7 +101,7 @@ fn bottom_sheet() -> Story<Framed> {
 #[story]
 fn side_sheet() -> Story<Framed> {
     small(
-        || view! { <SideSheet title="Details" open={Value::new(true)}><text>"Made on Friday"</text></SideSheet> },
+        || template! { <SideSheet title="Details" open={Value::new(true)}><text>"Made on Friday"</text></SideSheet> },
         360.0,
     )
 }
@@ -110,7 +110,7 @@ fn side_sheet() -> Story<Framed> {
 fn side_sheet_standard() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={TALL}>
                     <SideSheet title="Details" open={Value::new(true)} standard><text>"Made on Friday"</text></SideSheet>
                 </box>
@@ -122,29 +122,29 @@ fn side_sheet_standard() -> Story<Framed> {
 
 #[story]
 fn carousel() -> Story<Framed> {
-    framed(|| view! { <Carousel label="Photos" items={photos()} /> }, 260.0)
+    framed(|| template! { <Carousel label="Photos" items={photos()} /> }, 260.0)
 }
 
 #[story]
 fn carousel_hero() -> Story<Framed> {
-    framed(|| view! { <Carousel label="Photos" items={photos()} layout={CarouselLayout::Hero} /> }, 260.0)
+    framed(|| template! { <Carousel label="Photos" items={photos()} layout={CarouselLayout::Hero} /> }, 260.0)
 }
 
 #[story]
 fn carousel_uncontained() -> Story<Framed> {
-    framed(|| view! { <Carousel label="Photos" items={photos()} layout={CarouselLayout::Uncontained} /> }, 260.0)
+    framed(|| template! { <Carousel label="Photos" items={photos()} layout={CarouselLayout::Uncontained} /> }, 260.0)
 }
 
 #[story]
 fn carousel_full_screen() -> Story<Framed> {
-    small(|| view! { <Carousel label="Photos" items={photos()} layout={CarouselLayout::FullScreen} /> }, 440.0)
+    small(|| template! { <Carousel label="Photos" items={photos()} layout={CarouselLayout::FullScreen} /> }, 440.0)
 }
 
 #[story]
 fn full_screen_dialog() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <FullScreenDialog title="New event" action="Save" open={Value::new(true)}>
                     <OutlinedTextField label="Event name" bind={Value::new(String::new())} />
                     <OutlinedTextField label="Place" bind={Value::new("Office".to_owned())} />
@@ -158,7 +158,7 @@ fn full_screen_dialog() -> Story<Framed> {
 #[story]
 fn bottom_sheet_half() -> Story<Framed> {
     small(
-        || view! { <BottomSheet title="Share" half open={Value::new(true)}><text>"Who to share with"</text></BottomSheet> },
+        || template! { <BottomSheet title="Share" half open={Value::new(true)}><text>"Who to share with"</text></BottomSheet> },
         360.0,
     )
 }
@@ -167,7 +167,7 @@ fn bottom_sheet_half() -> Story<Framed> {
 fn dividers() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={COLUMN}>
                     <text>"Above"</text>
                     <Divider />

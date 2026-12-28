@@ -135,7 +135,7 @@ impl El {
         value.bind(self)
     }
 
-    /// The file and line it is written in. `view!` says so itself.
+    /// The file and line it is written in. `template!` says so itself.
     pub fn at(mut self, file: &'static str, line: u32) -> Self {
         self.place = Some((file, line));
         self

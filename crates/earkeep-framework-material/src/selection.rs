@@ -59,10 +59,10 @@ component! {
             let (is_on, props) = (is_on.clone(), props.clone());
             move || props.icons().then(|| {
                 let (path, color) = if is_on() { (paths::CHECK, CHECKED_ICON) } else { (paths::CROSS, UNCHECKED_ICON) };
-                view! { <icon path={path} stroke={2.5} style={[SWITCH_ICON, color.clone()]} /> }
+                template! { <icon path={path} stroke={2.5} style={[SWITCH_ICON, color.clone()]} /> }
             })
         };
-        view! {
+        template! {
             <button
                 role="switch" label={props.label()} checked={props.bind().get()} disabled={props.disabled()}
                 style={[SWITCH, when(props.bind().get(), &SWITCH_ON), props.style()]}
@@ -228,14 +228,14 @@ fn handle(size: ControlSize, vertical: bool, held: bool) -> Template {
         (true, false) => BAR_HELD,
         (true, true) => css! { transform: scale(1, 0.5); },
     };
-    view! { <box style={[HANDLE_BOX, around.clone()]}><box style={[BAR, bar.clone(), thin.clone()]} /></box> }
+    template! { <box style={[HANDLE_BOX, around.clone()]}><box style={[BAR, bar.clone(), thin.clone()]} /></box> }
 }
 
 /// The track from its start to its end, with the handle in it at `at`, a share of the whole.
 fn track_parts(size: ControlSize, vertical: bool, centered: bool, at: f32, held: bool) -> Template {
     let part = |share, filled, first, last| {
         let style = segment(size, vertical, share, filled, first, last);
-        view! { <box style={style.clone()} /> }
+        template! { <box style={style.clone()} /> }
     };
     let grip = handle(size, vertical, held);
     Template::Fragment(if !centered {
@@ -336,7 +336,7 @@ fn slider(props: Props<SliderProps>) -> Template {
             } else {
                 css! { bottom: {tall + 4.0}px; left: {along}%; }
             };
-            view! { <box style={[BUBBLE, place.clone()]}><text decorative>{value.clone()}</text></box> }
+            template! { <box style={[BUBBLE, place.clone()]}><text decorative>{value.clone()}</text></box> }
         }
     };
     let inside = {
@@ -347,7 +347,7 @@ fn slider(props: Props<SliderProps>) -> Template {
             } else {
                 css! { left: 12px; top: {(tall - icon_size) / 2.0}px; }
             };
-            props.icon().filter(|_| icon_size > 0.0).map(|picture| view! {
+            props.icon().filter(|_| icon_size > 0.0).map(|picture| template! {
                 <icon src={picture.clone()} style={[IN_TRACK, place.clone(), css! { width: {icon_size}px; height: {icon_size}px; }]} />
             })
         }
@@ -361,7 +361,7 @@ fn slider(props: Props<SliderProps>) -> Template {
         (css! { height: {tall}px; }, css! { height: {tall}px; })
     };
     let release = held.clone();
-    view! {
+    template! {
         <box
             role="slider" label={props.label()} focusable={!props.disabled()}
             range={Range { now: props.bind().get(), min: props.min(), max: props.max() }}
@@ -437,7 +437,7 @@ fn end(props: Props<RangeSliderProps>, is_high: bool, held: Value<Option<bool>>,
         }
     };
     let bar = move || [BAR, when(held.get() == Some(is_high), &BAR_HELD)];
-    view! {
+    template! {
         <box
             ref={at} role="slider" label={name()} focusable={!props.disabled()} range={range()} style={HANDLE_BOX}
             on:keydown={|e| keys(e)}
@@ -504,7 +504,7 @@ component! {
             )
         };
         let release = held.clone();
-        view! {
+        template! {
             <box
                 role="group" label={props.label()} style={[AREA, when(props.disabled(), &DISABLED), props.style()]}
                 on:pointerdown={|e| press(e)} on:pointermove={|e| drag(e)} on:pointerup={|_| release.set(None)}
@@ -590,13 +590,13 @@ component! {
             let (props, is_on) = (props.clone(), is_on.clone());
             move || {
                 if is_on() {
-                    Some(view! { <icon path={paths::CHECK} stroke={2.5} style={[CHIP_ICON, CHIP_ICON_ON, when(props.icon().is_none(), &CHIP_CHECK)]} /> })
+                    Some(template! { <icon path={paths::CHECK} stroke={2.5} style={[CHIP_ICON, CHIP_ICON_ON, when(props.icon().is_none(), &CHIP_CHECK)]} /> })
                 } else {
-                    props.icon().map(|picture| view! { <icon src={picture.clone()} style={CHIP_ICON} /> })
+                    props.icon().map(|picture| template! { <icon src={picture.clone()} style={CHIP_ICON} /> })
                 }
             }
         };
-        view! {
+        template! {
             <button
                 role="checkbox" label={props.label()} checked={props.bind().get()} disabled={props.disabled()}
                 style={style()} on:click={|_| props.bind().update(|on| *on = !*on)}
@@ -630,7 +630,7 @@ const CHIP_STRONG: Style = css! { color: $ink; };
 fn action_chip(props: Props<ActionChipProps>, ink: Style) -> Template {
     let ripple = Ripple::new();
     let (down, up, leave, layer) = (ripple.clone(), ripple.clone(), ripple.clone(), ripple);
-    view! {
+    template! {
         <button
             label={props.label()} disabled={props.disabled()}
             style={[CHIP, ink.clone(), when(props.icon().is_some(), &CHIP_WITH_ICON), when(props.elevated(), &CHIP_ELEVATED), props.style()]}
@@ -638,7 +638,7 @@ fn action_chip(props: Props<ActionChipProps>, ink: Style) -> Template {
             on:pointerdown={|e| down.press(e)} on:pointerup={|_| up.release()} on:pointerleave={|_| leave.release()}
         >
             {layer.layer(CHIP_INK)}
-            {props.icon().map(|picture| view! { <icon src={picture.clone()} style={CHIP_ICON} /> })}
+            {props.icon().map(|picture| template! { <icon src={picture.clone()} style={CHIP_ICON} /> })}
             {props.label()}
         </button>
     }
@@ -701,16 +701,16 @@ component! {
             let ink = ink.clone();
             move || [css! { font-family: $sans; font-size: $text-size; font-weight: 500; white-space: nowrap; }, ink()]
         };
-        view! {
+        template! {
             <box style={[CHIP, INPUT_CHIP, when(props.selected(), &CHIP_ON), props.style()]} on:keydown={|e| keys(e)}>
                 <button
                     label={props.label()} checked={props.selected()} disabled={props.disabled()} style={INPUT_CHIP_MAIN}
                     on:click={|_| props.on_click().call(())}
                 >
-                    {props.icon().map(|picture| view! { <icon src={picture.clone()} style={CHIP_ICON} /> })}
+                    {props.icon().map(|picture| template! { <icon src={picture.clone()} style={CHIP_ICON} /> })}
                     <text style={text()}>{props.label()}</text>
                 </button>
-                {props.on_remove().is_set().then(|| view! {
+                {props.on_remove().is_set().then(|| template! {
                     <button
                         label={format!("Remove {}", props.label())} disabled={props.disabled()} style={INPUT_CHIP_REMOVE}
                         on:click={|_| props.on_remove().call(())}

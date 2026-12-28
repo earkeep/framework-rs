@@ -13,7 +13,7 @@ use earkeep_framework::prelude::*;
 fn stage(height: f32, children: impl Fn() -> Template + 'static) -> Template {
     let children = Children::new(children);
     let tall = css! { min-height: {height - 40.0}px; };
-    view! { <box style={[STAGE, tall.clone()]}>{children.clone().into_template()}</box> }
+    template! { <box style={[STAGE, tall.clone()]}>{children.clone().into_template()}</box> }
 }
 const STAGE: Style = css! {
     display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 16px;

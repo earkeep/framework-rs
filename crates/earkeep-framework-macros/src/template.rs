@@ -344,7 +344,7 @@ pub fn components(nodes: &[Node], out: &mut Vec<Path>) {
     }
 }
 
-/// Finds `view!` anywhere in some code.
+/// Finds `template!` anywhere in some code.
 pub fn components_in(tokens: TokenStream, out: &mut Vec<Path>) {
     use proc_macro2::TokenTree;
     let tokens: Vec<_> = tokens.into_iter().collect();
@@ -352,7 +352,7 @@ pub fn components_in(tokens: TokenStream, out: &mut Vec<Path>) {
         let TokenTree::Group(group) = token else { continue };
         let is_view = i >= 2
             && matches!(&tokens[i - 1], TokenTree::Punct(p) if p.as_char() == '!')
-            && matches!(&tokens[i - 2], TokenTree::Ident(name) if name == "view");
+            && matches!(&tokens[i - 2], TokenTree::Ident(name) if name == "template");
         match markup::parse(group.stream()) {
             Ok(nodes) if is_view => components(&nodes, out),
             _ => components_in(group.stream(), out),

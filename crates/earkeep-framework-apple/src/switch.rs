@@ -37,7 +37,7 @@ fn switch(props: Props<ToggleProps>, look: &'static GlassSwitchLook) -> Template
         }
     };
     let (down, up, out) = (is_held.clone(), is_held.clone(), is_held);
-    view! {
+    template! {
         <button
             role="switch" label={props.label()} checked={props.bind().get()} disabled={props.disabled()}
             style={[look.track.clone(), if props.bind().get() { look.track_on.clone() } else { Style::NONE }, props.style()]}
@@ -53,7 +53,7 @@ fn switch(props: Props<ToggleProps>, look: &'static GlassSwitchLook) -> Template
 #[derive(Default)]
 pub struct Switch;
 
-#[component]
+#[view]
 impl View for Switch {
     type Props = ToggleProps;
     fn render(&self, props: Props<ToggleProps>) -> Template {
@@ -65,7 +65,7 @@ impl View for Switch {
 #[derive(Default)]
 pub struct MiniSwitch;
 
-#[component]
+#[view]
 impl View for MiniSwitch {
     type Props = ToggleProps;
     fn render(&self, props: Props<ToggleProps>) -> Template {

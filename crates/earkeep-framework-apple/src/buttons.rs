@@ -22,14 +22,14 @@ fn shaped(size: Option<ControlSize>, corners: Option<Corners>) -> Style {
 }
 
 fn symbol(icon: Picture, style: Style) -> Template {
-    view! { <icon src={icon.clone()} style={style.clone()} /> }
+    template! { <icon src={icon.clone()} style={style.clone()} /> }
 }
 
 /// A button: `<Button kind={Kind::Primary} on:click={vm.save}>"Save"</Button>`. See [`size`] for how large.
 #[derive(Default)]
 pub struct Button;
 
-#[component]
+#[view]
 impl View for Button {
     type Props = ButtonProps;
     fn render(&self, props: Props<ButtonProps>) -> Template {
@@ -39,7 +39,7 @@ impl View for Button {
             move || &look.kinds[Kind::ALL.iter().position(|k| *k == props.kind()).unwrap_or(1)]
         };
         let (surface, tint) = (kind.clone(), kind);
-        view! {
+        template! {
             <button
                 style={[look.base.clone(), surface().base.clone(), shaped(props.size(), props.corners()), props.style()]}
                 label={props.label()} disabled={props.disabled()} shortcut={props.shortcut()}
@@ -56,13 +56,13 @@ impl View for Button {
 #[derive(Default)]
 pub struct IconButton;
 
-#[component]
+#[view]
 impl View for IconButton {
     type Props = IconButtonProps;
     fn render(&self, props: Props<IconButtonProps>) -> Template {
         let look = &looks::ICON_BUTTON;
         let (on, tinted) = (props.clone(), props.clone());
-        view! {
+        template! {
             <button
                 style={[
                     look.base.clone(), if on.chosen() { look.on.clone() } else { Style::NONE },

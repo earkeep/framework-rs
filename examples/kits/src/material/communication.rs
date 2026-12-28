@@ -29,7 +29,7 @@ stories! {
 fn progress() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={COLUMN}>
                     <Progress label="Upload" value={Some(0.4)} />
                     <Progress label="Done" value={Some(1.0)} />
@@ -45,7 +45,7 @@ fn progress() -> Story<Framed> {
 fn progress_unknown() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={COLUMN}>
                     <Progress label="Upload" />
                     <WavyProgress label="Sync" />
@@ -60,7 +60,7 @@ fn progress_unknown() -> Story<Framed> {
 fn circular_progress() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <CircularProgress label="Upload" value={Some(0.3)} />
                     <CircularProgress label="Sync" />
@@ -77,7 +77,7 @@ fn circular_progress() -> Story<Framed> {
 fn loading_indicator() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Spinner label="Loading" />
                     <ContainedSpinner label="Refreshing" />
@@ -92,7 +92,7 @@ fn loading_indicator() -> Story<Framed> {
 fn badges() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Badge text="3" tone={Tone::Danger} />
                     <Badge text="999+" tone={Tone::Danger} />
@@ -110,13 +110,13 @@ fn badges() -> Story<Framed> {
 
 #[story]
 fn snackbar() -> Story<Framed> {
-    small(|| view! { <Toaster toasts={snacks(Toast::new("Message sent"))} inline /> }, 110.0)
+    small(|| template! { <Toaster toasts={snacks(Toast::new("Message sent"))} inline /> }, 110.0)
 }
 
 #[story]
 fn snackbar_action() -> Story<Framed> {
     small(
-        || view! { <Toaster toasts={snacks(Toast::new("Message archived").action("Undo", || {}).closable())} inline /> },
+        || template! { <Toaster toasts={snacks(Toast::new("Message archived").action("Undo", || {}).closable())} inline /> },
         110.0,
     )
 }
@@ -125,7 +125,7 @@ fn snackbar_action() -> Story<Framed> {
 fn tooltip() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Tooltip text="Save the draft"><IconButton label="Save" icon={icons::form()} /></Tooltip>
                 </box>
@@ -139,7 +139,7 @@ fn tooltip() -> Story<Framed> {
 fn tooltip_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={[ROW, css! { padding-top: 48px; padding-left: 48px; }]}>
                     <Tooltip text="Save the draft" open><IconButton label="Save" icon={icons::form()} /></Tooltip>
                 </box>
@@ -153,7 +153,7 @@ fn tooltip_open() -> Story<Framed> {
 fn rich_tooltip_open() -> Story<Framed> {
     small(
         || {
-            view! { <box><RichTooltip label="About sync" title="Sync" text="Your files are copied to every device." action="Learn more" open /></box> }
+            template! { <box><RichTooltip label="About sync" title="Sync" text="Your files are copied to every device." action="Learn more" open /></box> }
         },
         240.0,
     )
@@ -163,7 +163,7 @@ fn rich_tooltip_open() -> Story<Framed> {
 fn rich_tooltip() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <RichTooltip label="About sync" title="Sync" text="Your files are copied to every device." action="Learn more" />
                 </box>
@@ -177,7 +177,7 @@ fn rich_tooltip() -> Story<Framed> {
 fn banners() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={COLUMN}>
                     <Banner title="Offline" text="Changes are kept until you are back." />
                     <Banner title="Full" text="There is no room left." tone={Tone::Danger} on_close={Callback::new(|()| {})} />

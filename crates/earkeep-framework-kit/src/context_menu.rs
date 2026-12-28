@@ -64,7 +64,7 @@ pub fn context_menu(props: Props<ContextMenuProps>, look: &'static MenuLook) -> 
             }))
         }
     };
-    view! {
+    template! {
         <box
             ref={area} style={props.style()} on:keydown={|e| keys(e)} on:resize={|_| measured.update(|n| *n += 1)}
             on:contextmenu={|e| {

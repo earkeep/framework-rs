@@ -41,7 +41,7 @@ fn initials(name: &str) -> String {
 /// Avatar: a round picture of a person, or their initials.
 #[derive(Default)]
 pub struct Avatar;
-#[component]
+#[view]
 impl View for Avatar {
     type Props = AvatarProps;
     fn render(&self, props: Props<AvatarProps>) -> Template {
@@ -56,15 +56,15 @@ impl View for Avatar {
             Some(ControlSize::ExtraSmall | ControlSize::Small) => css! { font-size: 10px; },
             _ => Style::NONE,
         };
-        view! {
+        template! {
             <box style={[PERSON, props.style()]}>
                 <box role="img" label={props.name()} style={[FACE, sized(props.size())]}>
                     {match props.picture() {
-                        Some(picture) => view! { <icon src={picture.clone()} style={sized(props.size())} /> },
-                        None => view! { <text decorative style={[MUTED_TEXT, small(props.size())]}>{initials(&props.name())}</text> },
+                        Some(picture) => template! { <icon src={picture.clone()} style={sized(props.size())} /> },
+                        None => template! { <text decorative style={[MUTED_TEXT, small(props.size())]}>{initials(&props.name())}</text> },
                     }}
                 </box>
-                {(!props.badge().is_empty()).then(|| view! { <box role="status" label={props.badge()} style={DOT} /> })}
+                {(!props.badge().is_empty()).then(|| template! { <box role="status" label={props.badge()} style={DOT} /> })}
             </box>
         }
     }
@@ -90,7 +90,7 @@ pub struct AvatarGroupProps {
 /// AvatarGroup: several people, one over the other, and how many more there are.
 #[derive(Default)]
 pub struct AvatarGroup;
-#[component]
+#[view]
 impl View for AvatarGroup {
     type Props = AvatarGroupProps;
     fn render(&self, props: Props<AvatarGroupProps>) -> Template {
@@ -98,12 +98,12 @@ impl View for AvatarGroup {
             let props = props.clone();
             move || props.names().into_iter().take(props.max()).enumerate().collect::<Vec<_>>()
         };
-        view! {
+        template! {
             <box role="group" label={props.label()} style={[GROUP, props.style()]}>
-                {repeat(shown(), |n| n.clone(), |(i, name)| view! {
+                {repeat(shown(), |n| n.clone(), |(i, name)| template! {
                     <Avatar name={name.clone()} style={if i > 0 { OVER } else { RINGED }} />
                 })}
-                {props.names().len().checked_sub(props.max()).filter(|more| *more > 0).map(|more| view! {
+                {props.names().len().checked_sub(props.max()).filter(|more| *more > 0).map(|more| template! {
                     <box style={[FACE, MORE, OVER]}><text style={MUTED_TEXT}>{format!("+{more}")}</text></box>
                 })}
             </box>
@@ -117,7 +117,7 @@ const MORE: Style = css! { width: 32px; height: 32px; };
 
 component! {
     /// Badge with `variant="outline"`. It ignores `tone`.
-    OutlineBadge(BadgeProps) => |props| view! { <text style={[OUTLINE, props.style()]}>{props.text()}</text> };
+    OutlineBadge(BadgeProps) => |props| template! { <text style={[OUTLINE, props.style()]}>{props.text()}</text> };
 }
 const OUTLINE: Style = css! {
     display: block; align-self: center; padding: 2px 8px; border: 1px solid $border; border-radius: 11px; font-family: $sans;
@@ -139,15 +139,15 @@ pub struct CardHeaderProps {
 /// CardHeader, with CardTitle, CardDescription and CardAction.
 #[derive(Default)]
 pub struct CardHeader;
-#[component]
+#[view]
 impl View for CardHeader {
     type Props = CardHeaderProps;
     fn render(&self, props: Props<CardHeaderProps>) -> Template {
-        view! {
+        template! {
             <box style={[HEADER, props.style()]}>
                 <box style={HEADER_TEXTS}>
                     <text role="heading" style={CARD_TITLE}>{props.title()}</text>
-                    {(!props.detail().is_empty()).then(|| view! { <text style={MUTED_TEXT}>{props.detail()}</text> })}
+                    {(!props.detail().is_empty()).then(|| template! { <text style={MUTED_TEXT}>{props.detail()}</text> })}
                 </box>
                 {props.children()}
             </box>
@@ -174,15 +174,15 @@ pub struct SeparatorProps {
 /// Separator: a line between things.
 #[derive(Default)]
 pub struct Separator;
-#[component]
+#[view]
 impl View for Separator {
     type Props = SeparatorProps;
     fn render(&self, props: Props<SeparatorProps>) -> Template {
-        view! {
+        template! {
             {if props.text().is_empty() {
-                view! { <box style={[if props.vertical() { UPRIGHT } else { ACROSS }, props.style()]} /> }
+                template! { <box style={[if props.vertical() { UPRIGHT } else { ACROSS }, props.style()]} /> }
             } else {
-                view! {
+                template! {
                     <box style={[WITH_TEXT, props.style()]}>
                         <box style={HALF} /><text style={MUTED_TEXT}>{props.text()}</text><box style={HALF} />
                     </box>
@@ -205,11 +205,11 @@ pub struct SkeletonProps {
 /// Skeleton: the place of something that is still loading. It fades in and out every two seconds.
 #[derive(Default)]
 pub struct Skeleton;
-#[component]
+#[view]
 impl View for Skeleton {
     type Props = SkeletonProps;
     fn render(&self, props: Props<SkeletonProps>) -> Template {
-        view! {
+        template! {
             <box style={[SKELETON, props.style()]}>
                 <canvas style={PULSE} draw={Draw::new(|p| {
                     let part = (p.animate() / 2.0).fract() as f32;
@@ -236,13 +236,13 @@ pub struct KbdProps {
 /// Kbd: keys to press.
 #[derive(Default)]
 pub struct Kbd;
-#[component]
+#[view]
 impl View for Kbd {
     type Props = KbdProps;
     fn render(&self, props: Props<KbdProps>) -> Template {
-        view! {
+        template! {
             <box style={[KEYS, props.style()]}>
-                {repeat(props.keys().into_iter().enumerate().collect::<Vec<_>>(), |k| k.clone(), |(_, key)| view! {
+                {repeat(props.keys().into_iter().enumerate().collect::<Vec<_>>(), |k| k.clone(), |(_, key)| template! {
                     <box style={KEY}><text style={KEY_TEXT}>{key.clone()}</text></box>
                 })}
             </box>
@@ -273,15 +273,15 @@ pub struct EmptyProps {
 /// Empty: says that there is nothing here yet, and what to do.
 #[derive(Default)]
 pub struct Empty;
-#[component]
+#[view]
 impl View for Empty {
     type Props = EmptyProps;
     fn render(&self, props: Props<EmptyProps>) -> Template {
-        view! {
+        template! {
             <box style={[EMPTY, props.style()]}>
-                {props.icon().map(|icon| view! { <box style={MEDIA}><icon src={icon.clone()} style={MEDIA_ICON} /></box> })}
+                {props.icon().map(|icon| template! { <box style={MEDIA}><icon src={icon.clone()} style={MEDIA_ICON} /></box> })}
                 <text role="heading" style={EMPTY_TITLE}>{props.title()}</text>
-                {(!props.detail().is_empty()).then(|| view! { <text style={[MUTED_TEXT, CENTERED]}>{props.detail()}</text> })}
+                {(!props.detail().is_empty()).then(|| template! { <text style={[MUTED_TEXT, CENTERED]}>{props.detail()}</text> })}
                 <box style={EMPTY_ACTIONS}>{props.children()}</box>
             </box>
         }
@@ -317,7 +317,7 @@ pub struct AccordionProps {
 /// Accordion: headings that open to show what is under them. With one item it is a Collapsible.
 #[derive(Default)]
 pub struct Accordion;
-#[component]
+#[view]
 impl View for Accordion {
     type Props = AccordionProps;
     fn render(&self, props: Props<AccordionProps>) -> Template {
@@ -338,7 +338,7 @@ impl View for Accordion {
             }
         };
         let count = props.items().len();
-        view! {
+        template! {
             <box style={[ACCORDION, props.style()]}>
                 {repeat(0..count, |i| *i, |i| {
                     let flip = flip.clone();
@@ -347,7 +347,7 @@ impl View for Accordion {
                         move || props.items().get(i).map(|item| item.0.clone()).unwrap_or_default()
                     };
                     let shown = title.clone();
-                    view! {
+                    template! {
                         <box style={[ITEM, if i + 1 < count { RULED } else { Style::NONE }]}>
                             <button
                                 label={title()} expanded={props.open().with(|open| open.contains(&i))} style={HEAD}
@@ -359,7 +359,7 @@ impl View for Accordion {
                                     style={[CHEVRON, if props.open().with(|open| open.contains(&i)) { TURNED } else { Style::NONE }]}
                                 />
                             </button>
-                            {props.open().with(|open| open.contains(&i)).then(|| view! {
+                            {props.open().with(|open| open.contains(&i)).then(|| template! {
                                 <box style={[TEXT, BODY]}>{props.items().get(i).map(|item| item.1.clone())}</box>
                             })}
                         </box>

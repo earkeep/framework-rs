@@ -9,10 +9,10 @@
 //!     count: Value<i32>,
 //! }
 //!
-//! #[component]
+//! #[view]
 //! impl View for Counter {
 //!     fn render(self: Rc<Self>) -> Template {
-//!         view! {
+//!         template! {
 //!             <button style={css! { padding: 8px 16px; }} on:click={|_| self.count.update(|n| *n += 1)}>
 //!                 "Clicked " {self.count.get()} " times"
 //!             </button>
@@ -67,11 +67,11 @@
 //! pub struct BadgeProps { pub text: String }
 //! #[derive(Default)]
 //! pub struct Badge;
-//! #[component]
+//! #[view]
 //! impl View for Badge {
-//!     fn render(&self, props: Props<BadgeProps>) -> Template { view! { <text>{props.text()}</text> } }
+//!     fn render(&self, props: Props<BadgeProps>) -> Template { template! { <text>{props.text()}</text> } }
 //! }
-//! fn page() -> Template { view! { <Badge text="New" /> } }
+//! fn page() -> Template { template! { <Badge text="New" /> } }
 //! # fn main() {}
 //! ```
 //!
@@ -83,11 +83,11 @@
 //! pub struct BadgeProps { pub text: String }
 //! #[derive(Default)]
 //! pub struct Badge;
-//! #[component]
+//! #[view]
 //! impl View for Badge {
-//!     fn render(&self, props: Props<BadgeProps>) -> Template { view! { <text>{props.text()}</text> } }
+//!     fn render(&self, props: Props<BadgeProps>) -> Template { template! { <text>{props.text()}</text> } }
 //! }
-//! fn page() -> Template { view! { <Badge /> } }
+//! fn page() -> Template { template! { <Badge /> } }
 //! # fn main() {}
 //! ```
 //!
@@ -99,11 +99,11 @@
 //! pub struct BadgeProps { pub text: String }
 //! #[derive(Default)]
 //! pub struct Badge;
-//! #[component]
+//! #[view]
 //! impl View for Badge {
-//!     fn render(&self, props: Props<BadgeProps>) -> Template { view! { <text>{props.text()}</text> } }
+//!     fn render(&self, props: Props<BadgeProps>) -> Template { template! { <text>{props.text()}</text> } }
 //! }
-//! fn page() -> Template { view! { <button><icon path="M0 0h8" /></button> } }
+//! fn page() -> Template { template! { <button><icon path="M0 0h8" /></button> } }
 //! # fn main() {}
 //! ```
 //!
@@ -133,7 +133,7 @@ pub mod guide {
 }
 
 pub use earkeep_framework_macros::{
-    Boundary, Props, component, computed, container, css, service, services, stories, story, story_test, tokens, view,
+    Boundary, Props, computed, container, css, service, services, stories, story, story_test, template, tokens, view,
     view_model,
 };
 
@@ -208,7 +208,7 @@ pub mod prelude {
     pub use earkeep_framework_container::{Boundary, Factory, Lazy, Owned, Props};
     pub use earkeep_framework_lifecycle::{Life, Op, Task};
     pub use earkeep_framework_macros::{
-        Boundary, Props, component, computed, container, css, service, services, stories, story, story_test, tokens,
+        Boundary, Props, computed, container, css, service, services, stories, story, story_test, template, tokens,
         view, view_model,
     };
     pub use earkeep_framework_reactive::{Dict, List, Selector, Snapshot, Value};

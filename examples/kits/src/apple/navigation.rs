@@ -21,23 +21,23 @@ stories! {
 #[story]
 fn path_control() -> Story<Framed> {
     small(
-        || view! { <PathControl label="Path" path={texts(["Macintosh HD", "Users", "sam", "Notes.md"])} icon={Some(icons::form().into())} /> },
+        || template! { <PathControl label="Path" path={texts(["Macintosh HD", "Users", "sam", "Notes.md"])} icon={Some(icons::form().into())} /> },
         60.0,
     )
 }
 
 #[story]
 fn search_field() -> Story<Framed> {
-    small(|| view! { <SearchField bind={Value::default()} /> }, 70.0)
+    small(|| template! { <SearchField bind={Value::default()} /> }, 70.0)
 }
 #[story]
 fn search_field_filled() -> Story<Framed> {
-    small(|| view! { <SearchField bind={Value::new("invoices".to_owned())} /> }, 70.0)
+    small(|| template! { <SearchField bind={Value::new("invoices".to_owned())} /> }, 70.0)
 }
 #[story]
 fn search_field_with_scopes() -> Story<Framed> {
     small(
-        || view! { <SearchField bind={Value::new("march".to_owned())} scopes={texts(["This folder", "Everywhere"])} /> },
+        || template! { <SearchField bind={Value::new("march".to_owned())} scopes={texts(["This folder", "Everywhere"])} /> },
         100.0,
     )
 }
@@ -54,7 +54,7 @@ fn sections() -> Vec<SidebarSection> {
 #[story]
 fn sidebar() -> Story<Framed> {
     framed(
-        || view! { <box style={TOP}><Sidebar label="Mailboxes" sections={sections()} bind={Value::new(0)} style={SIDE} /></box> },
+        || template! { <box style={TOP}><Sidebar label="Mailboxes" sections={sections()} bind={Value::new(0)} style={SIDE} /></box> },
         300.0,
     )
 }
@@ -62,7 +62,7 @@ fn sidebar() -> Story<Framed> {
 fn sidebar_section_closed() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <Sidebar label="Mailboxes" sections={sections()} bind={Value::new(1)} closed={Value::new(texts(["Folders"]))} style={SIDE} />
                 </box>
@@ -77,7 +77,7 @@ const SIDE: Style = css! { width: 210px; height: 260px; };
 fn tab_bar() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={BOTTOM}>
                     <TabBar label="Sections" bind={Value::new(0)} places={vec![
                         Place::new("Today", icons::star()), Place::new("Inbox", icons::message()).count(2),
@@ -95,7 +95,7 @@ const BOTTOM: Style = css! { display: flex; justify-content: center; };
 fn token_field() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <TokenField
                     label="To" bind={Value::new(texts(["Sam", "Alex"]))} options={texts(["Sam", "Alex", "Robin"])}
                     placeholder="Add a person"

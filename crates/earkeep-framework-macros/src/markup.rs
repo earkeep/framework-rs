@@ -1,4 +1,4 @@
-//! What is between the braces of `view!`.
+//! What is between the braces of `template!`.
 
 use proc_macro2::{Span, TokenStream};
 use syn::{

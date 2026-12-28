@@ -57,12 +57,12 @@ impl TodoAppViewModel for TodoAppVm {
 #[derive(Default)]
 pub struct TodoApp;
 
-#[component(container = TodoAppContainer)]
+#[view(container = TodoAppContainer)]
 impl View for TodoApp {
     type Vm = ();
 
     fn render(self: Rc<Self>, _: Rc<()>) -> Template {
-        view! { <Page /> }
+        template! { <Page /> }
     }
 }
 
@@ -70,16 +70,16 @@ impl View for TodoApp {
 #[derive(Default)]
 pub struct Page;
 
-#[component(needs(dyn SidebarViewModel, dyn TodoListViewModel, dyn TodoItemViewModel, dyn EditViewModel))]
+#[view(needs(dyn SidebarViewModel, dyn TodoListViewModel, dyn TodoItemViewModel, dyn EditViewModel))]
 impl View for Page {
     type Vm = dyn TodoAppViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box style={SHELL}>
                 <Sidebar />
                 <TodoList />
-                {vm.editing().map(|id| view! { <EditDialog id={id} /> })}
+                {vm.editing().map(|id| template! { <EditDialog id={id} /> })}
             </box>
         }
     }

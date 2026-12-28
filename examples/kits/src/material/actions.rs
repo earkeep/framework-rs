@@ -34,7 +34,7 @@ stories! {
 fn buttons() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button kind={Kind::Primary}>"Filled"</Button>
                     <Button>"Tonal"</Button>
@@ -53,7 +53,7 @@ fn buttons() -> Story<Framed> {
 fn buttons_with_icons() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button kind={Kind::Primary} icon={icons::plus()}>"New"</Button>
                     <Button icon={icons::form()}>"Edit"</Button>
@@ -69,7 +69,7 @@ fn buttons_with_icons() -> Story<Framed> {
 fn buttons_disabled() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button kind={Kind::Primary} disabled>"Filled"</Button>
                     <Button disabled>"Tonal"</Button>
@@ -87,7 +87,7 @@ fn buttons_disabled() -> Story<Framed> {
 fn button_sizes() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button kind={Kind::Primary} size={ControlSize::ExtraSmall} icon={icons::plus()}>"Extra small"</Button>
                     <Button kind={Kind::Primary} size={ControlSize::Small} icon={icons::plus()}>"Small"</Button>
@@ -105,7 +105,7 @@ fn button_sizes() -> Story<Framed> {
 fn buttons_square() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button kind={Kind::Primary} corners={Corners::Square}>"Small"</Button>
                     <Button corners={Corners::Square} size={ControlSize::Medium}>"Medium"</Button>
@@ -121,7 +121,7 @@ fn buttons_square() -> Story<Framed> {
 fn toggle_buttons() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <ToggleButton label="Bold" bind={Value::new(false)} />
                     <ToggleButton label="Italic" bind={Value::new(true)} />
@@ -138,7 +138,7 @@ fn toggle_buttons() -> Story<Framed> {
 fn icon_buttons() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <IconButton label="Edit" icon={icons::form()} />
                     <FilledIconButton label="Add" icon={icons::plus()} />
@@ -156,7 +156,7 @@ fn icon_buttons() -> Story<Framed> {
 fn icon_buttons_chosen() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <IconButton label="Edit" icon={icons::form()} chosen />
                     <TonalIconButton label="Settings" icon={icons::sliders()} chosen />
@@ -172,7 +172,7 @@ fn icon_buttons_chosen() -> Story<Framed> {
 fn icon_button_sizes() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <FilledIconButton label="Extra small" icon={icons::plus()} size={ControlSize::ExtraSmall} />
                     <FilledIconButton label="Small" icon={icons::plus()} />
@@ -190,7 +190,7 @@ fn icon_button_sizes() -> Story<Framed> {
 fn button_group() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <ButtonGroup label="Message">
                         <Button kind={Kind::Primary}>"Reply"</Button>
@@ -208,7 +208,7 @@ fn button_group() -> Story<Framed> {
 fn connected_group() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <ConnectedButtonGroup label="View" options={texts(["Day", "Week", "Month"])} bind={Value::new(1)} style={WIDE} />
                     <ConnectedButtonGroup label="Off" options={texts(["One", "Two"])} bind={Value::new(0)} style={WIDE} disabled />
@@ -223,7 +223,7 @@ fn connected_group() -> Story<Framed> {
 fn segmented_buttons() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Segmented label="View" options={texts(["Day", "Week", "Month"])} bind={Value::new(1)} style={WIDE} />
                     <Segmented label="Off" options={texts(["One", "Two"])} bind={Value::new(0)} style={WIDE} disabled />
@@ -238,7 +238,7 @@ fn segmented_buttons() -> Story<Framed> {
 fn split_buttons() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <SplitButton text="Send" kind={Kind::Primary} items={vec![MenuItem::new("Send later", || {})]} />
                     <SplitButton text="Save" icon={icons::form()} items={vec![MenuItem::new("Save as", || {})]} />
@@ -255,7 +255,7 @@ fn split_buttons() -> Story<Framed> {
 fn fabs() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Fab label="Add" icon={icons::plus()} />
                     <Fab label="Add, medium" icon={icons::plus()} size={ControlSize::Medium} />
@@ -271,7 +271,7 @@ fn fabs() -> Story<Framed> {
 fn fab_colours() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Fab label="Primary container" icon={icons::plus()} />
                     <Fab label="Secondary container" icon={icons::plus()} color={FabColor::SecondaryContainer} />
@@ -290,7 +290,7 @@ fn fab_colours() -> Story<Framed> {
 fn extended_fabs() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Fab label="Compose" icon={icons::plus()} extended />
                     <Fab label="Write" icon={icons::form()} extended size={ControlSize::Medium} />
@@ -306,7 +306,7 @@ fn extended_fabs() -> Story<Framed> {
 fn fab_menu_closed() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <FabMenu label="Create" icon={icons::plus()} items={created()} />
                 </box>
@@ -320,7 +320,7 @@ fn fab_menu_closed() -> Story<Framed> {
 fn fab_menu_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={BOTTOM}>
                     <FabMenu label="Create" icon={icons::plus()} items={created()} open={Value::new(true)} />
                 </box>

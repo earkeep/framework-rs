@@ -15,7 +15,7 @@ macro_rules! catalog {
 
                 #[story]
                 fn button_kinds() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <box style={LINE}>
                             <Button kind={Kind::Primary}>"Primary"</Button>
                             <Button>"Normal"</Button>
@@ -26,7 +26,7 @@ macro_rules! catalog {
                 }
                 #[story]
                 fn button_with_an_icon() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <box style={LINE}>
                             <Button kind={Kind::Primary} icon={icons::plus()}>"New"</Button>
                             <Button icon={icons::star()}>"Favourite"</Button>
@@ -36,7 +36,7 @@ macro_rules! catalog {
                 }
                 #[story]
                 fn button_disabled() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <box style={LINE}>
                             <Button kind={Kind::Primary} disabled>"Primary"</Button>
                             <Button disabled>"Normal"</Button>
@@ -47,7 +47,7 @@ macro_rules! catalog {
                 }
                 #[story]
                 fn icon_button() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <box style={LINE}>
                             <IconButton icon={icons::bell()} label="Notifications" />
                             <IconButton icon={icons::star()} label="Starred" chosen />
@@ -58,7 +58,7 @@ macro_rules! catalog {
                 /// Press it for the menu.
                 #[story]
                 fn menu_button() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <box style={LINE}>
                             <MenuButton text="More" items={vec![
                                 MenuItem::new("Rename", || {}).keys("⌘R"), MenuItem::new("Share", || {}).disabled(true),
@@ -70,7 +70,7 @@ macro_rules! catalog {
                 /// Rest the pointer on it.
                 #[story]
                 fn tooltip() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <box style={LINE}><Tooltip text="Only the important ones"><Button>"Rest here"</Button></Tooltip></box>
                     }, 130.0)
                 }
@@ -91,7 +91,7 @@ macro_rules! catalog {
                 }
                 #[story]
                 fn switch() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <box style={LINE}>
                             <Switch label="On" bind={Value::new(true)} />
                             <Switch label="Off" bind={Value::new(false)} />
@@ -102,7 +102,7 @@ macro_rules! catalog {
                 }
                 #[story]
                 fn checkbox() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <box style={LINE}>
                             <Checkbox label="Send a copy" bind={Value::new(true)} />
                             <Checkbox label="Keep it" bind={Value::new(false)} />
@@ -112,25 +112,25 @@ macro_rules! catalog {
                 }
                 #[story]
                 fn radio_group() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <RadioGroup label="Size" options={three(["Small", "Medium", "Large"])} bind={Value::new(1)} />
                     }, 160.0)
                 }
                 #[story]
                 fn segmented() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <Segmented label="View" options={three(["Day", "Week", "Month"])} bind={Value::new(0)} />
                     }, 90.0)
                 }
                 #[story]
                 fn tabs() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <Tabs label="Range" options={three(["Day", "Week", "Month"])} bind={Value::new(1)} />
                     }, 100.0)
                 }
                 #[story]
                 fn slider() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <Slider label="Volume" bind={Value::new(0.6)} />
                         <Slider label="Volume, disabled" bind={Value::new(0.3)} disabled />
                     }, 140.0)
@@ -149,19 +149,19 @@ macro_rules! catalog {
 
                 #[story]
                 fn text_field() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <TextField label="Name" bind={Value::new("Sam Field".to_owned())} hint="As others see it" />
                     }, 140.0)
                 }
                 #[story]
                 fn text_field_empty() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <TextField label="Note" bind={Value::new(String::new())} placeholder="Anything else" />
                     }, 120.0)
                 }
                 #[story]
                 fn text_field_with_an_error() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <TextField
                             label="Email" bind={Value::new("sam@".to_owned())} error={Some("This is not a whole address".to_owned())}
                         />
@@ -169,12 +169,12 @@ macro_rules! catalog {
                 }
                 #[story]
                 fn text_field_disabled() -> Story<Framed> {
-                    small(|| view! { <TextField label="Team" bind={Value::new("Design".to_owned())} disabled /> }, 120.0)
+                    small(|| template! { <TextField label="Team" bind={Value::new("Design".to_owned())} disabled /> }, 120.0)
                 }
                 /// Press it for the options.
                 #[story]
                 fn select() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <Select
                             label="Role" bind={Value::new(1)} options={["Viewer", "Editor", "Owner"].map(str::to_owned).to_vec()}
                         />
@@ -194,35 +194,35 @@ macro_rules! catalog {
 
                 #[story]
                 fn banner() -> Story<Framed> {
-                    small(|| view! {
-                        {repeat(Tone::ALL, |t| *t as usize, |tone| view! {
+                    small(|| template! {
+                        {repeat(Tone::ALL, |t| *t as usize, |tone| template! {
                             <Banner tone={tone} title={format!("{tone:?}")} text="What happened, and what to do." />
                         })}
                     }, 420.0)
                 }
                 #[story]
                 fn badge() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <box style={LINE}>
-                            {repeat(Tone::ALL, |t| *t as usize, |tone| view! { <Badge tone={tone} text={format!("{tone:?}")} /> })}
+                            {repeat(Tone::ALL, |t| *t as usize, |tone| template! { <Badge tone={tone} text={format!("{tone:?}")} /> })}
                         </box>
                     }, 80.0)
                 }
                 #[story]
                 fn progress() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <Progress label="Upload" value={Some(0.4)} />
                         <Progress label="Preparing" />
                     }, 100.0)
                 }
                 #[story]
                 fn spinner() -> Story<Framed> {
-                    small(|| view! { <box style={LINE}><Spinner /></box> }, 90.0)
+                    small(|| template! { <box style={LINE}><Spinner /></box> }, 90.0)
                 }
                 #[story]
                 fn dialog() -> Story<Framed> {
-                    small(|| view! {
-                        <Dialog title="Delete the project?" open={Value::new(true)} actions={Children::new(|| view! {
+                    small(|| template! {
+                        <Dialog title="Delete the project?" open={Value::new(true)} actions={Children::new(|| template! {
                             <Button>"Cancel"</Button>
                             <Button kind={Kind::Danger}>"Delete"</Button>
                         })}>
@@ -244,7 +244,7 @@ macro_rules! catalog {
 
                 #[story]
                 fn rows() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <Rows label="Settings">
                             <Row title="Wi-Fi" detail="Office" icon={icons::wifi()}><Switch label="Wi-Fi" bind={Value::new(true)} /></Row>
                             <Row title="Notifications" detail="Sounds and badges" icon={icons::bell()} on:click={|_| {}} />
@@ -254,11 +254,11 @@ macro_rules! catalog {
                 }
                 #[story]
                 fn card() -> Story<Framed> {
-                    small(|| view! { <Card><text style={BODY}>"Anything can go into a card."</text></Card> }, 110.0)
+                    small(|| template! { <Card><text style={BODY}>"Anything can go into a card."</text></Card> }, 110.0)
                 }
                 #[story]
                 fn navigation() -> Story<Framed> {
-                    small(|| view! {
+                    small(|| template! {
                         <Navigation label="Places" bind={Value::new(0)} places={vec![
                             Place::new("Controls", icons::sliders()), Place::new("Forms", icons::form()),
                             Place::new("Messages", icons::message()), Place::new("Lists", icons::rows()),

@@ -43,7 +43,7 @@ pub struct Finder {
     row: ElementRef,
 }
 
-#[component]
+#[view]
 impl View for Finder {
     fn connected(self: Rc<Self>, life: Life) {
         let all = life.clone();
@@ -82,7 +82,7 @@ impl View for Finder {
         };
         let none = found.clone();
         let rows = move || found().into_iter().enumerate().collect::<Vec<_>>();
-        view! {
+        template! {
             <box style={FINDER} on:keydown$capture={|e| press(e)}>
                 <input
                     style={FIELD} label={props.label()} placeholder={props.placeholder()} bind={self.query} autofocus
@@ -91,7 +91,7 @@ impl View for Finder {
                 <box style={LIST} role="list" label={props.label()} on:pointerdown={|e| e.prevent_default()}>
                     {repeat(rows(), |(_, f)| f.value.clone(), |(i, f)| {
                         let (at, value) = (i, f.value.clone());
-                        view! {
+                        template! {
                             <box style={LINE}>
                                 <button
                                     style={[ROW, if self.active.get() == at { ACTIVE } else { Style::NONE }]}
@@ -103,12 +103,12 @@ impl View for Finder {
                                     <text style={PLACE}>{f.place.clone()}</text>
                                 </button>
                                 // Only the one that the keys are on has to be in view.
-                                {(self.active.get() == at).then(|| view! { <box ref={self.row} style={HERE} /> })}
+                                {(self.active.get() == at).then(|| template! { <box ref={self.row} style={HERE} /> })}
                             </box>
                         }
                     })}
                 </box>
-                {none().is_empty().then(|| view! { <text style={NOTHING}>{props.nothing()}</text> })}
+                {none().is_empty().then(|| template! { <text style={NOTHING}>{props.nothing()}</text> })}
             </box>
         }
     }
@@ -130,7 +130,7 @@ pub struct Select {
     around: ElementRef,
 }
 
-#[component]
+#[view]
 impl View for Select {
     fn render(self: Rc<Self>, props: Props<SelectProps>) -> Template {
         let shown = props.clone();
@@ -147,7 +147,7 @@ impl View for Select {
             of.choices().into_iter().filter(fits).map(row).collect()
         });
         let name = picked.clone();
-        view! {
+        template! {
             <box
                 style={[SELECT, css! { width: {props.width()}px; }]} ref={self.around}
                 on:pointerdown$window={|e| {
@@ -163,7 +163,7 @@ impl View for Select {
                     <text style={PICKED}>{picked()}</text>
                     <icon src={icons::chevron()} style={[CHEVRON, if self.open.get() { TURNED } else { Style::NONE }]} />
                 </button>
-                {self.open.get().then(|| view! {
+                {self.open.get().then(|| template! {
                     <box style={MENU}>
                         <Finder
                             label={format!("Search: {}", props.label())} placeholder="Search" nothing="No matches"

@@ -64,12 +64,12 @@ impl AppViewModel for AppVm {
 #[derive(Default)]
 pub struct MarkdownApp;
 
-#[component(container = EditorContainer)]
+#[view(container = EditorContainer)]
 impl View for MarkdownApp {
     type Vm = ();
 
     fn render(self: Rc<Self>, _: Rc<Self::Vm>) -> Template {
-        view! { <Screen /> }
+        template! { <Screen /> }
     }
 }
 
@@ -77,21 +77,21 @@ impl View for MarkdownApp {
 #[derive(Default)]
 pub struct Screen;
 
-#[component(needs(dyn ToolbarViewModel, dyn PageViewModel, dyn MarginViewModel, dyn PropertiesViewModel))]
+#[view(needs(dyn ToolbarViewModel, dyn PageViewModel, dyn MarginViewModel, dyn PropertiesViewModel))]
 impl View for Screen {
     type Vm = dyn AppViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box style={SHELL}>
                 {match vm.loaded() {
-                    Op::Idle | Op::Running => view! {
+                    Op::Idle | Op::Running => template! {
                         <box style={WAIT}><Spinner /><text style={EMPTY}>"Loading…"</text></box>
                     },
-                    Op::Failed(error) => view! { <box style={WAIT}><Banner title={error} tone={Tone::Danger} /></box> },
-                    Op::Done(()) => view! {
+                    Op::Failed(error) => template! { <box style={WAIT}><Banner title={error} tone={Tone::Danger} /></box> },
+                    Op::Done(()) => template! {
                         <Toolbar />
-                        {vm.problem().map(|p| view! { <Banner title={p} tone={Tone::Danger} /> })}
+                        {vm.problem().map(|p| template! { <Banner title={p} tone={Tone::Danger} /> })}
                         <Page />
                     },
                 }}

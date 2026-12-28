@@ -13,7 +13,7 @@ use crate::theme::token;
 #[derive(Default)]
 pub struct ToggleButton;
 
-#[component]
+#[view]
 impl View for ToggleButton {
     type Props = ToggleProps;
     fn render(&self, props: Props<ToggleProps>) -> Template {
@@ -26,7 +26,7 @@ impl View for ToggleButton {
             }
         };
         let (surface, ink) = (props.clone(), props.clone());
-        view! {
+        template! {
             <button
                 label={props.label()} checked={props.bind().get()} disabled={props.disabled()}
                 style={[TOGGLE, if surface.bind().get() { css! { background: $accent; } } else { Style::NONE }, props.style()]}
@@ -58,11 +58,11 @@ pub struct HelpButtonProps {
 #[derive(Default)]
 pub struct HelpButton;
 
-#[component]
+#[view]
 impl View for HelpButton {
     type Props = HelpButtonProps;
     fn render(&self, props: Props<HelpButtonProps>) -> Template {
-        view! {
+        template! {
             <button label={props.label()} style={[HELP, props.style()]} on:click={|_| props.on_click().call(())}>
                 <icon path="M9.2 9.2a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4M12 17.6v.2" stroke={2.2} style={HELP_ICON} />
             </button>
@@ -90,11 +90,11 @@ pub struct SquareButtonProps {
 #[derive(Default)]
 pub struct SquareButton;
 
-#[component]
+#[view]
 impl View for SquareButton {
     type Props = SquareButtonProps;
     fn render(&self, props: Props<SquareButtonProps>) -> Template {
-        view! {
+        template! {
             <button
                 label={props.label()} disabled={props.disabled()} style={[SQUARE, props.style()]}
                 on:click={|_| props.on_click().call(())}
@@ -166,7 +166,7 @@ fn swatch(props: Props<ColorWellProps>, open: Value<bool>, name: &'static str, r
             open.set(false);
         }
     };
-    view! {
+    template! {
         <button
             label={name} checked={is_on()} autofocus={props.bind().get() == rgba}
             style={[SWATCH, colored(rgba), if ring() { css! { box-shadow: 0 0 0 2px $accent; } } else { Style::NONE }]}
@@ -182,7 +182,7 @@ fn swatches(props: Props<ColorWellProps>, open: Value<bool>) -> Template {
         let props = props.clone();
         move || props.swatches()
     };
-    view! {
+    template! {
         <box style={SWATCH_GRID}>
             {repeat(list(), |s| *s, move |(name, rgba)| swatch(props.clone(), open.clone(), name, rgba))}
         </box>
@@ -206,7 +206,7 @@ fn well(props: Props<ColorWellProps>, open: Value<bool>) -> Template {
         let props = props.clone();
         move || colored(props.bind().get())
     };
-    view! {
+    template! {
         <button label={name()} disabled={props.disabled()} style={WELL} on:click={|_| open.toggle()}>
             <box style={[WELL_COLOR, shown()]} />
         </button>
@@ -217,7 +217,7 @@ const WELL: Style = css! {
 };
 const WELL_COLOR: Style = css! { width: 100%; height: 100%; border-radius: 999px; box-shadow: 0 0 0 0.5px $border; };
 
-#[component]
+#[view]
 impl View for ColorWell {
     type Props = ColorWellProps;
     fn render(&self, props: Props<ColorWellProps>) -> Template {
@@ -230,7 +230,7 @@ impl View for ColorWell {
             let (props, open) = (props.clone(), open.clone());
             Children::new(move || swatches(props.clone(), open.clone()))
         };
-        view! {
+        template! {
             <box style={props.style()}>
                 <crate::Popover label={props.label()} open={open.clone()} trigger={trigger.clone()}>
                     {inside.clone()}

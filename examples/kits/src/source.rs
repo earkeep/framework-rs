@@ -61,8 +61,8 @@ fn section(source: &str, name: &str) -> Example {
     let mut example = read(source, name);
     let view = example.code.trim_matches(|c: char| !is_word(c)).to_owned();
     let made = source.find(&format!("impl View for {view} {{")).and_then(|at| {
-        let from = at + source[at..].find("view! {")?;
-        inside(source, from + 6)
+        let from = at + source[at..].find("template! {")?;
+        inside(source, from + 10)
     });
     // What the macro fills in for each kit.
     let code = dedent(made.unwrap_or_default());
@@ -141,17 +141,17 @@ fn body(mut text: &str) -> String {
         text = text.trim_start();
         if text.starts_with('{') {
             let Some(block) = inside(text, 0) else { break };
-            let is_alone = ["view! {", "super::stage("].iter().any(|s| block.trim_start().starts_with(s));
+            let is_alone = ["template! {", "super::stage("].iter().any(|s| block.trim_start().starts_with(s));
             if !is_alone {
                 return dedent(block);
             }
             text = block;
         } else if text.starts_with("super::stage(") {
             // Something colourful behind it.
-            let Some(at) = text.find("view! {") else { break };
+            let Some(at) = text.find("template! {") else { break };
             text = &text[at..];
-        } else if text.starts_with("view! {") {
-            let Some(view) = inside(text, 6) else { break };
+        } else if text.starts_with("template! {") {
+            let Some(view) = inside(text, 10) else { break };
             let view = dedent(view);
             return unwrapped(&view).unwrap_or(view).trim().to_owned();
         } else {
@@ -256,8 +256,8 @@ fn story(source: &str, at: usize) -> String {
         return format!("{}{}", given.concat(), story(source, maker));
     };
     let whole = call[bars + 2..].trim_start();
-    let end = if whole.starts_with("view! {") {
-        closing(whole, 6)
+    let end = if whole.starts_with("template! {") {
+        closing(whole, 10)
     } else {
         whole.find(['{', '(']).and_then(|open| closing(whole, open))
     };
@@ -297,7 +297,7 @@ fn places() -> Vec<Place> {
 fn one() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button kind={Kind::Primary}>"Save }"</Button>
                     <Rail places={places()} bind={Value::new(0)} names={texts(["a", "b"])} />
@@ -309,14 +309,14 @@ fn one() -> Story<Framed> {
 }
 #[story]
 fn two() -> Story<Framed> {
-    small(|| view! { <Card><text>"Two"</text></Card> }, 90.0)
+    small(|| template! { <Card><text>"Two"</text></Card> }, 90.0)
 }
 #[story]
 fn three() -> Story<Framed> {
     small(
         || {
             let open = Value::new(true);
-            view! { <Sheet open={open.clone()} /> }
+            template! { <Sheet open={open.clone()} /> }
         },
         90.0,
     )
@@ -336,7 +336,10 @@ fn three() -> Story<Framed> {
         assert_eq!(one.names, ["Button", "Kind", "Place", "Rail"]);
         assert_eq!(read(SOURCE, "two").code, "<Card><text>\"Two\"</text></Card>");
         assert_eq!(read(SOURCE, "two").note, "");
-        assert_eq!(read(SOURCE, "three").code, "let open = Value::new(true);\nview! { <Sheet open={open.clone()} /> }");
+        assert_eq!(
+            read(SOURCE, "three").code,
+            "let open = Value::new(true);\ntemplate! { <Sheet open={open.clone()} /> }"
+        );
     }
 
     #[test]

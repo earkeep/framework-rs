@@ -77,10 +77,10 @@ struct Page {
     is_on: Value<bool>,
     told: Value<u32>,
 }
-#[component]
+#[view]
 impl View for Page {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <Button kind={Kind::Primary} on:click={|_| self.told.update(|n| *n += 1)}>"Save"</Button>
             <Checkbox label="Sync" bind={self.is_on.clone()} on:change={|_| self.told.update(|n| *n += 10)} />
             <text role="status">{self.told.get()}</text>
@@ -113,10 +113,10 @@ fn another_kit_takes_over_while_the_app_runs() {
 
 #[derive(Default)]
 struct Order;
-#[component]
+#[view]
 impl View for Order {
     fn render(self: Rc<Self>) -> Template {
-        dialog_actions([view! { <button>"Cancel"</button> }, view! { <button>"Save"</button> }])
+        dialog_actions([template! { <button>"Cancel"</button> }, template! { <button>"Save"</button> }])
     }
 }
 

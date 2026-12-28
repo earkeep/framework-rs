@@ -470,7 +470,7 @@ fn heading(table: Table, i: usize, column: Column) -> Template {
     let title = column.title.clone();
     let align = column.align_end;
     let is_sorted = sorted.clone();
-    view! {
+    template! {
         <box ref={cell} style={[css! { display: flex; position: relative; align-items: center; }, table.width(i)]}>
             <button
                 label={name()} style={[look.head.clone(), when(align, &look.cell_end)]}
@@ -479,7 +479,7 @@ fn heading(table: Table, i: usize, column: Column) -> Template {
                 <text style={[look.head_text.clone(), when(is_sorted().is_some(), &look.head_text_sorted)]}>
                     {title.clone()}
                 </text>
-                {sorted().map(|s| view! {
+                {sorted().map(|s| template! {
                     <icon path={if s.descending { DOWN } else { UP }} stroke={2.0} style={look.sort_icon.clone()} />
                 })}
             </button>
@@ -497,7 +497,7 @@ fn heading(table: Table, i: usize, column: Column) -> Template {
 
 fn disclosure(table: Table, line: Line) -> Template {
     let look = table.look;
-    let Some(on) = line.is_open else { return view! { <box style={look.disclosure.clone()} /> } };
+    let Some(on) = line.is_open else { return template! { <box style={look.disclosure.clone()} /> } };
     let key = line.key.clone();
     let toggle = {
         let (table, key) = (table.clone(), key.clone());
@@ -506,7 +506,7 @@ fn disclosure(table: Table, line: Line) -> Template {
             table.unfold(&key, !on);
         }
     };
-    view! {
+    template! {
         <button
             focusable={false} label={if on { "Collapse" } else { "Expand" }} style={look.disclosure.clone()}
             on:click={|e| toggle(e)}
@@ -534,11 +534,11 @@ fn cell(table: Table, line: Line, i: usize, end: bool) -> Template {
         move || table.props.rows().iter().any(|r| !r.children.is_empty())
     };
     let key = line.key.clone();
-    view! {
+    template! {
         <box style={[look.cell.clone(), table.width(i), when(end, &look.cell_end)]}>
-            {(first && indent > 0.0).then(|| view! { <box style={css! { width: {indent}px; flex-shrink: 0; }} /> })}
+            {(first && indent > 0.0).then(|| template! { <box style={css! { width: {indent}px; flex-shrink: 0; }} /> })}
             {(first && is_tree()).then(|| disclosure(table.clone(), line.clone()))}
-            {line.icon.clone().filter(|_| first).map(|icon| view! {
+            {line.icon.clone().filter(|_| first).map(|icon| template! {
                 <icon src={icon.clone()} style={[look.icon.clone(), when(table.is_lit(&key), &look.icon_on)]} />
             })}
             <text style={[look.text.clone(), when(table.is_lit(&key), &look.text_on)]}>{text.clone()}</text>
@@ -584,7 +584,7 @@ fn row(table: Table, line: Line) -> Template {
     };
     let (focus_in, focus_out) = (table.has_focus.clone(), table.has_focus.clone());
     let key = line.key.clone();
-    view! {
+    template! {
         <box
             ref={table.row_ref(&key)} role="row" label={name.clone()} chosen={table.is_on(&key)} level={line.depth as i32 + 1}
             focusable={table.home().as_deref() == Some(&*key)}
@@ -626,7 +626,7 @@ pub fn outline(props: Props<OutlineProps>, look: &'static OutlineLook) -> Templa
         let table = table.clone();
         move || {
             let (table, headings) = (table.clone(), headings.clone());
-            view! {
+            template! {
                 <box style={look.header.clone()}>
                     {repeat(headings(), |c| (c.0, c.1.title.clone()), move |(i, c)| heading(table.clone(), i, c))}
                 </box>
@@ -634,7 +634,7 @@ pub fn outline(props: Props<OutlineProps>, look: &'static OutlineLook) -> Templa
         }
     };
     let for_row = table;
-    view! {
+    template! {
         <box style={[look.frame.clone(), props.style()]}>
             {props.header().then(&header)}
             <box role="grid" label={props.label()} style={look.body.clone()} on:keydown={|e| keys(e)}>

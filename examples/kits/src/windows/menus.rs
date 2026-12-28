@@ -30,13 +30,13 @@ fn more() -> Vec<Entry> {
 
 #[story]
 fn command_bar() -> Story<Framed> {
-    small(|| view! { <CommandBar label="Edit" commands={commands()} more={more()} /> }, 130.0)
+    small(|| template! { <CommandBar label="Edit" commands={commands()} more={more()} /> }, 130.0)
 }
 #[story]
 fn command_bar_labels() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <CommandBar label="Below" commands={commands()} more={more()} labels={LabelPosition::Bottom} />
                 <CommandBar label="Icons" commands={commands()} more={more()} labels={LabelPosition::Collapsed} />
             }
@@ -49,7 +49,7 @@ fn command_bar_labels() -> Story<Framed> {
 fn command_bar_flyout() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <CommandBarFlyout label="Photo" commands={commands()} more={more()}>
                     <Button>"Right click here"</Button>
                 </CommandBarFlyout>
@@ -74,7 +74,7 @@ fn menu_bar() -> Story<Framed> {
                 Entry::radio("Small icons", Value::new(0), 0),
                 Entry::radio("Large icons", Value::new(0), 1),
             ];
-            view! { <MenuBar label="Menu" access_keys menus={vec![("File".to_owned(), file.clone()), ("View".to_owned(), view.clone())]} /> }
+            template! { <MenuBar label="Menu" access_keys menus={vec![("File".to_owned(), file.clone()), ("View".to_owned(), view.clone())]} /> }
         },
         240.0,
     )
@@ -84,7 +84,7 @@ fn menu_bar() -> Story<Framed> {
 fn context_menu() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <ContextMenu label="File" entries={vec![
                         Entry::Item(MenuItem::new("Copy", || {}).keys("Ctrl+C")),
@@ -102,7 +102,7 @@ fn context_menu() -> Story<Framed> {
 #[story]
 fn command_bar_overflow() -> Story<Framed> {
     small(
-        || view! { <box style={NARROW}><CommandBar label="Narrow" commands={commands()} more={more()} /></box> },
+        || template! { <box style={NARROW}><CommandBar label="Narrow" commands={commands()} more={more()} /></box> },
         130.0,
     )
 }
@@ -113,7 +113,7 @@ fn command_bar_open() -> Story<Framed> {
         || {
             super::stage(
                 360.0,
-                || view! { <box style={super::PANEL}><CommandBar label="Open" commands={commands()} more={more()} open={Value::new(true)} style={ROOMY} /></box> },
+                || template! { <box style={super::PANEL}><CommandBar label="Open" commands={commands()} more={more()} open={Value::new(true)} style={ROOMY} /></box> },
             )
         },
         360.0,
@@ -124,7 +124,7 @@ fn command_bar_flyout_open() -> Story<Framed> {
     small(
         || {
             super::stage(250.0, || {
-                view! { <CommandBarFlyout label="Photo, open" commands={commands()} more={more()} open>
+                template! { <CommandBarFlyout label="Photo, open" commands={commands()} more={more()} open>
                     <box style={SPOT} />
                 </CommandBarFlyout> }
             })
@@ -138,7 +138,7 @@ fn menu_bar_open() -> Story<Framed> {
     small(
         || {
             super::stage(300.0, || {
-                view! { <box style={super::PANEL}><MenuBar label="Menu, open" open={Some(0usize)} menus={vec![("File".to_owned(), vec![
+                template! { <box style={super::PANEL}><MenuBar label="Menu, open" open={Some(0usize)} menus={vec![("File".to_owned(), vec![
                     Entry::Item(MenuItem::new("New", || {}).keys("Ctrl+N")),
                     Entry::sub("Open recent", vec![Entry::item("Notes.txt", || {})]),
                     Entry::check("Autosave", Value::new(true)),
@@ -155,7 +155,7 @@ fn context_menu_open() -> Story<Framed> {
     small(
         || {
             super::stage(220.0, || {
-                view! { <ContextMenu label="File, open" open entries={vec![
+                template! { <ContextMenu label="File, open" open entries={vec![
                     Entry::Item(MenuItem::new("Copy", || {}).keys("Ctrl+C")),
                     Entry::Item(MenuItem::new("Paste", || {}).keys("Ctrl+V").disabled(true)),
                     Entry::Separator,

@@ -22,7 +22,7 @@ stories! {
 
 /// A picture of nothing: a sky, two suns and stripes, for glass to bend.
 fn picture() -> Template {
-    view! {
+    template! {
         <box style={SKY}>
             <box style={[SUN, css! { left: 40px; top: 20px; width: 130px; height: 130px; border-radius: 65px; }]} />
             <box style={[SEA, css! { left: 250px; top: 90px; width: 180px; height: 180px; border-radius: 90px; }]} />
@@ -48,7 +48,7 @@ const STRIPES: Style = css! {
 const STRIPE: Style = css! { height: 14px; flex-shrink: 0; };
 
 fn entry(colour: Style, title: &'static str, detail: &'static str) -> Template {
-    view! {
+    template! {
         <box style={ENTRY}>
             <box style={[SWATCH, colour.clone()]} />
             <box style={ENTRY_TEXTS}>
@@ -68,7 +68,7 @@ const ENTRY_DETAIL: Style = css! { font-family: $sans; font-size: 11px; color: $
 
 /// A list with colour and text, as one that has been scrolled a little: its top is cut.
 fn list() -> Template {
-    view! {
+    template! {
         {entry(css! { background: linear-gradient(to right, $accent, $success); }, "Harbour at dawn", "Recorded on Monday, 42 minutes")}
         {entry(css! { background: linear-gradient(to right, $warning, $danger); }, "Quarterly numbers", "Recorded on Tuesday, 18 minutes")}
         {entry(css! { background: linear-gradient(to right, $highlight, $warning); }, "Garden plan", "Recorded on Wednesday, 7 minutes")}
@@ -81,7 +81,7 @@ fn list() -> Template {
 
 /// A part of a window with something in it that glass floats over.
 fn scene(behind: Children, height: f32, over: Children) -> Template {
-    view! {
+    template! {
         <box style={[SCENE, css! { height: {height}px; }]}>
             {behind.clone()}
             {over.clone()}
@@ -101,11 +101,11 @@ const MIDDLE: Style = css! {
 };
 
 fn under() -> Template {
-    view! { <box style={UNDER}>{list()}</box> }
+    template! { <box style={UNDER}>{list()}</box> }
 }
 
 fn tools() -> Template {
-    view! {
+    template! {
         <ToolbarGroup label="History">
             <ToolbarButton icon={icons::star()} label="Favourite" />
             <ToolbarButton icon={icons::bell()} label="Notify" />
@@ -123,13 +123,13 @@ fn window() -> Story<Framed> {
     framed(
         || {
             let behind = Children::new(|| {
-                view! {
+                template! {
                     <box style={PHOTO}>{picture()}</box>
                     <box style={ROLL}>{list()} {list()}</box>
                 }
             });
             let over = Children::new(|| {
-                view! {
+                template! {
                     <box style={SIDE}>
                         <Sidebar
                             label="Library" bind={Value::new(0)} style={FULL}
@@ -163,13 +163,13 @@ fn variants() -> Story<Framed> {
     framed(
         || {
             let over_list = Children::new(|| {
-                view! {
+                template! {
                     {under()}
                     <box style={[TOP_EDGE, FADE]}><Toolbar label="Recordings" title="Recordings">{tools()}</Toolbar></box>
                 }
             });
             let buttons = Children::new(|| {
-                view! {
+                template! {
                     <box style={SAMPLES}>
                         <Button style={glass::BUTTON}>"Regular"</Button>
                         <Button style={glass::BUTTON.then(&glass::CLEAR)}>"Clear"</Button>
@@ -182,7 +182,7 @@ fn variants() -> Story<Framed> {
                     </box>
                 }
             });
-            view! {
+            template! {
                 {scene(Children::new(picture), 110.0, buttons.clone())}
                 {scene(Children::default(), 200.0, over_list.clone())}
             }
@@ -201,7 +201,7 @@ fn held_knobs() -> Story<Framed> {
     framed(
         || {
             let knobs = Children::new(|| {
-                view! {
+                template! {
                     <box style={SAMPLES}>
                         <box style={[looks::SWITCH.track.clone(), looks::SWITCH.track_on.clone()]}>
                             <box style={[looks::SWITCH.thumb.clone(), looks::SWITCH.thumb_held_on.clone()]} />
@@ -235,7 +235,7 @@ fn toolbar_over_content() -> Story<Framed> {
     framed(
         || {
             let over = Children::new(|| {
-                view! {
+                template! {
                     {under()}
                     <box style={[TOP_EDGE, FADE]}><Toolbar label="Recordings" title="Recordings">{tools()}</Toolbar></box>
                 }
@@ -251,7 +251,7 @@ fn tab_bar_over_content() -> Story<Framed> {
     framed(
         || {
             let over = Children::new(|| {
-                view! {
+                template! {
                     {under()}
                     <box style={MIDDLE}>
                         <TabBar
@@ -272,7 +272,7 @@ fn search_over_content() -> Story<Framed> {
     framed(
         || {
             let over = Children::new(|| {
-                view! {
+                template! {
                     <box style={FLOATS}>
                         <SearchField bind={Value::default()} />
                         <SearchField label="Search recordings" bind={Value::new("harbour".to_owned())} />
@@ -301,7 +301,7 @@ fn menu_over_content() -> Story<Framed> {
                 Entry::Item(MenuItem::new("Move to Trash", || {}).icon(icons::trash()).danger()),
             ];
             let over = Children::new(move || {
-                view! {
+                template! {
                     <box style={TOP_EDGE}>
                         <MenuBar label="Main menu" open={Some(0)} menus={vec![("File".to_owned(), entries.clone()), ("Edit".to_owned(), entries.clone())]} />
                     </box>
@@ -315,7 +315,7 @@ fn menu_over_content() -> Story<Framed> {
 
 /// What opens a pane stands on the list that the pane then covers.
 fn behind_pane(pane: Children) -> Template {
-    let over = Children::new(move || view! { {under()} {pane.clone()} });
+    let over = Children::new(move || template! { {under()} {pane.clone()} });
     scene(Children::default(), 330.0, over)
 }
 
@@ -323,9 +323,9 @@ fn behind_pane(pane: Children) -> Template {
 fn popover_over_content() -> Story<Framed> {
     framed(
         || {
-            let trigger = Children::new(|| view! { <Button style={glass::BUTTON}>"Format"</Button> });
+            let trigger = Children::new(|| template! { <Button style={glass::BUTTON}>"Format"</Button> });
             behind_pane(Children::new(move || {
-                view! {
+                template! {
                     <box style={ANCHOR}>
                         <Popover label="Format" open={Value::new(true)} trigger={trigger.clone()}>
                             <Segmented label="Align" options={texts(["Left", "Centre", "Right"])} bind={Value::new(0)} />
@@ -343,7 +343,7 @@ const ANCHOR: Style = css! { display: flex; position: absolute; left: 120px; top
 
 fn answer(yes: &'static str) -> Children {
     Children::new(move || {
-        view! {
+        template! {
             <Button size={ControlSize::Large}>"Cancel"</Button>
             <Button kind={Kind::Primary} size={ControlSize::Large}>{yes}</Button>
         }
@@ -355,7 +355,7 @@ fn sheet_over_content() -> Story<Framed> {
     framed(
         || {
             behind_pane(Children::new(move || {
-                view! {
+                template! {
                     <Sheet title="New folder" open={Value::new(true)} actions={answer("Create")}>
                         <TextField label="Name" bind={Value::new("Invoices".to_owned())} />
                     </Sheet>
@@ -371,7 +371,7 @@ fn alert_over_content() -> Story<Framed> {
     framed(
         || {
             behind_pane(Children::new(move || {
-                view! {
+                template! {
                     <Alert
                         title="Install the update?" message="The app restarts when it is done." open={Value::new(true)}
                         icon={Some(icons::bell().into())} actions={answer("Install")}
@@ -388,7 +388,7 @@ fn panel_over_content() -> Story<Framed> {
     framed(
         || {
             behind_pane(Children::new(move || {
-                view! {
+                template! {
                     <Panel title="Inspector" open={Value::new(true)} at={Value::new((60.0, 50.0))}>
                         <Slider label="Opacity" bind={Value::new(0.7)} />
                         <Switch label="Shadow" bind={Value::new(true)} />

@@ -18,11 +18,11 @@ pub struct HostProps {
 }
 #[derive(Default)]
 pub struct Host;
-#[component]
+#[view]
 impl View for Host {
     type Props = HostProps;
     fn render(&self, props: Props<HostProps>) -> Template {
-        view! { <box style={css! { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; height: 100%; background: $paper; }}>{props.children()}</box> }
+        template! { <box style={css! { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; height: 100%; background: $paper; }}>{props.children()}</box> }
     }
 }
 
@@ -43,7 +43,7 @@ fn buttons_are_pressed_by_pointer_and_keys() {
     let shown = count.clone();
     let ui = mount(move || {
         let count = shown.clone();
-        view! {
+        template! {
             <Button on:click={move |_| count.update(|n| *n += 1)}>"Save"</Button>
             <Button disabled>"Off"</Button>
             <FilledIconButton label="Add" icon={plus()} />
@@ -63,7 +63,7 @@ fn a_toggle_button_and_chips_stay_chosen() {
     let (a, b, c) = (bold.clone(), unread.clone(), removed.clone());
     let ui = mount(move || {
         let removed = c.clone();
-        view! {
+        template! {
             <ToggleButton label="Bold" bind={a.clone()} />
             <Chip label="Unread" bind={b.clone()} />
             <InputChip label="Alex" on_remove={Callback::new(move |()| removed.update(|n| *n += 1))} />
@@ -84,7 +84,7 @@ fn radios_and_segments_follow_the_arrows() {
     let (size, view_) = (Value::new(0), Value::new(0));
     let (a, b) = (size.clone(), view_.clone());
     let ui = mount(move || {
-        view! {
+        template! {
             <RadioGroup label="Size" options={vec!["S".to_owned(), "M".to_owned(), "L".to_owned()]} bind={a.clone()} />
             <Segmented label="View" options={vec!["Day".to_owned(), "Week".to_owned()]} bind={b.clone()} />
         }
@@ -120,11 +120,11 @@ fn segmented_buttons_are_round_at_the_ends_and_a_connected_group_where_it_is_cho
     for (chosen, expected) in [[true, false], [false, false], [false, true]].into_iter().enumerate() {
         // Only the chosen one is filled, so that its shape shows.
         let segmented =
-            mount(move || view! { <Segmented label="View" options={options()} bind={Value::new(chosen)} /> });
+            mount(move || template! { <Segmented label="View" options={options()} bind={Value::new(chosen)} /> });
         assert_eq!(rounds(&segmented)[chosen], expected, "{chosen} is chosen");
     }
     let connected =
-        mount(move || view! { <ConnectedButtonGroup label="View" options={options()} bind={Value::new(1)} /> });
+        mount(move || template! { <ConnectedButtonGroup label="View" options={options()} bind={Value::new(1)} /> });
     assert_eq!(rounds(&connected), [[true, false], [true, true], [false, true]]);
 }
 
@@ -133,7 +133,7 @@ fn switches_and_checkboxes_flip() {
     let on = Value::new(false);
     let shown = on.clone();
     let ui = mount(
-        move || view! { <Switch label="Sync" bind={shown.clone()} /><Checkbox label="Log" bind={shown.clone()} /> },
+        move || template! { <Switch label="Sync" bind={shown.clone()} /><Checkbox label="Log" bind={shown.clone()} /> },
     );
     ui.by_role(Role::Switch, "Sync").click();
     assert!(on.get() && ui.by_role(Role::Checkbox, "Log").is_checked());
@@ -145,7 +145,7 @@ fn switches_and_checkboxes_flip() {
 fn a_mixed_checkbox_turns_all_on() {
     let (on, mixed) = (Value::new(false), Value::new(true));
     let (a, b) = (on.clone(), mixed.clone());
-    let ui = mount(move || view! { <Checkbox label="Some" bind={a.clone()} indeterminate={b.clone()} /> });
+    let ui = mount(move || template! { <Checkbox label="Some" bind={a.clone()} indeterminate={b.clone()} /> });
     ui.by_role(Role::Checkbox, "Some").click();
     assert!(on.get() && !mixed.get());
 }
@@ -155,7 +155,7 @@ fn sliders_move_by_keys_and_pointer() {
     let (volume, low, high) = (Value::new(0.0), Value::new(20.0), Value::new(80.0));
     let (a, b, c) = (volume.clone(), low.clone(), high.clone());
     let ui = mount(move || {
-        view! {
+        template! {
             <Slider label="Volume" bind={a.clone()} style={css! { width: 300px; }} />
             <RangeSlider label="Price" low={b.clone()} high={c.clone()} max={100.0} step={10.0} style={css! { width: 300px; }} />
         }
@@ -179,7 +179,7 @@ fn a_split_button_has_two_halves() {
     let (a, b) = (sent.clone(), later_.clone());
     let ui = mount(move || {
         let (a, b) = (a.clone(), b.clone());
-        view! {
+        template! {
             <SplitButton
                 text="Send" items={vec![MenuItem::new("Send later", { let b = b.clone(); move || b.set(b.get() + 1) })]}
                 on_click={Callback::new(move |()| a.set(a.get() + 1))}
@@ -199,7 +199,7 @@ fn a_fab_menu_opens_beside_its_button_and_closes() {
     let ui = mount(move || {
         let seen = seen.clone();
         let items = vec![MenuItem::new("Note", || {}), MenuItem::new("Meeting", move || seen.set(1))];
-        view! {
+        template! {
             <box style={css! { display: flex; justify-content: flex-end; align-items: flex-end; width: 100%; height: 100%; }}>
                 <FabMenu label="Create" icon={plus()} items={items.clone()} />
             </box>
@@ -221,7 +221,7 @@ fn a_fab_menu_opens_beside_its_button_and_closes() {
 #[test]
 fn progress_says_how_far_it_is() {
     let ui = mount(|| {
-        view! {
+        template! {
             <Progress label="Upload" value={Some(0.4)} />
             <CircularWavyProgress label="Sync" />
             <Spinner label="Loading" />
@@ -236,7 +236,7 @@ fn progress_says_how_far_it_is() {
 fn a_snackbar_shows_one_at_a_time_and_goes() {
     let toasts = Toasts::new(1);
     let shown = toasts.clone();
-    let ui = mount(move || view! { <Toaster toasts={shown.clone()} /> });
+    let ui = mount(move || template! { <Toaster toasts={shown.clone()} /> });
     toasts.show(Toast::new("Saved"));
     toasts.show(Toast::new("Sent"));
     ui.settle();
@@ -249,7 +249,7 @@ fn a_snackbar_shows_one_at_a_time_and_goes() {
 
 #[test]
 fn a_rich_tooltip_shows_on_focus_and_goes_with_escape() {
-    let ui = mount(|| view! { <RichTooltip label="About sync" text="Copied everywhere" action="Learn more" /> });
+    let ui = mount(|| template! { <RichTooltip label="About sync" text="Copied everywhere" action="Learn more" /> });
     ui.press("Tab");
     assert!(ui.has_text("Copied everywhere"));
     ui.press("Escape");
@@ -264,7 +264,7 @@ fn sheets_and_drawers_close() {
     let (bottom, side) = (Value::new(true), Value::new(false));
     let (a, b) = (bottom.clone(), side.clone());
     let ui = mount(move || {
-        view! {
+        template! {
             <BottomSheet title="Share" open={a.clone()}><text>"Who with"</text></BottomSheet>
             <SideSheet title="Details" open={b.clone()}><text>"Made today"</text></SideSheet>
         }
@@ -287,7 +287,7 @@ fn a_search_bar_offers_and_searches() {
     let (a, b) = (text.clone(), found.clone());
     let ui = mount(move || {
         let found = b.clone();
-        view! {
+        template! {
             <SearchBar
                 label="Mail" bind={a.clone()} options={vec!["Invoices".to_owned(), "Meetings".to_owned()]}
                 on_search={Callback::new(move |value| *found.borrow_mut() = value)}
@@ -307,7 +307,7 @@ fn escape_in_a_search_bar_empties_it_and_then_closes_the_drawer() {
     let (text, open) = (Value::new("me".to_owned()), Value::new(true));
     let (a, b) = (text.clone(), open.clone());
     let ui = mount(move || {
-        view! {
+        template! {
             <Drawer label="Mail" open={b.clone()}><SearchBar label="Find" bind={a.clone()} /></Drawer>
         }
     });
@@ -324,7 +324,7 @@ fn a_carousel_moves_along() {
     let shown = at.clone();
     let ui = mount(move || {
         let items = ["One", "Two", "Three", "Four"].map(|n| (n.to_owned(), css! { background: $soft; })).to_vec();
-        view! { <Carousel label="Photos" items={items.clone()} at={shown.clone()} style={css! { width: 500px; }} /> }
+        template! { <Carousel label="Photos" items={items.clone()} at={shown.clone()} style={css! { width: 500px; }} /> }
     });
     ui.by_role(Role::Button, "Two").click();
     assert_eq!(at.get(), 1);
@@ -344,7 +344,8 @@ fn a_date_is_typed_or_picked() {
     assert_eq!(read("13/01/2026"), None);
     let date = Value::new(None);
     let shown = date.clone();
-    let ui = mount(move || view! { <DatePicker label="Start" bind={shown.clone()} today={Date::new(2026, 12, 23)} /> });
+    let ui =
+        mount(move || template! { <DatePicker label="Start" bind={shown.clone()} today={Date::new(2026, 12, 23)} /> });
     ui.by_role(Role::TextBox, "Start").type_text("12/24/2026");
     assert_eq!(date.get(), Some(Date::new(2026, 12, 24)));
     ui.by_role(Role::Button, "Choose a date").click();
@@ -360,7 +361,7 @@ fn a_date_dialog_hands_over_only_on_ok() {
     let (date, open) = (Value::new(None), Value::new(true));
     let (a, b) = (date.clone(), open.clone());
     let ui = mount(move || {
-        view! { <DatePickerDialog title="Select date" bind={a.clone()} open={b.clone()} today={Date::new(2026, 12, 23)} /> }
+        template! { <DatePickerDialog title="Select date" bind={a.clone()} open={b.clone()} today={Date::new(2026, 12, 23)} /> }
     });
     later(&ui);
     ui.by_role(Role::Button, "Thursday 24 December 2026").click();
@@ -373,7 +374,7 @@ fn a_date_dialog_hands_over_only_on_ok() {
 fn the_time_dial_takes_keys_and_the_pointer() {
     let (time, open) = (Value::new(Some(Time { hour: 7, minute: 15 })), Value::new(true));
     let (a, b) = (time.clone(), open.clone());
-    let ui = mount(move || view! { <TimePickerDialog title="Select time" bind={a.clone()} open={b.clone()} /> });
+    let ui = mount(move || template! { <TimePickerDialog title="Select time" bind={a.clone()} open={b.clone()} /> });
     later(&ui);
     ui.by_role(Role::Radio, "PM").click();
     // A press on the dial takes an hour, and the minutes are next.
@@ -394,7 +395,7 @@ fn navigation_and_app_bars_are_named() {
     let shown = at.clone();
     let ui = mount(move || {
         let places = vec![Place::new("Inbox", plus()), Place::new("Sent", plus())];
-        view! {
+        template! {
             <AppBar title="Mail" size={AppBarSize::Large} />
             <NavigationBar label="Main" places={places.clone()} bind={shown.clone()} />
             <Toolbar label="Format"><IconButton label="Bold" icon={plus()} /></Toolbar>
@@ -416,7 +417,7 @@ fn a_bottom_sheet_drags() {
     let (open, half) = (Value::new(true), true);
     let a = open.clone();
     let ui = mount(move || {
-        view! { <BottomSheet title="Share" open={a.clone()} half={half}><text>"Who with"</text></BottomSheet> }
+        template! { <BottomSheet title="Share" open={a.clone()} half={half}><text>"Who with"</text></BottomSheet> }
     });
     later(&ui);
     let drag = |ui: &Ui, name: &str, by: f32| {
@@ -448,7 +449,7 @@ fn a_carousel_is_dragged_and_turned() {
     let bind = at.clone();
     let ui = mount(move || {
         let items: Vec<_> = ["One", "Two", "Three", "Four"].map(|n| (n.to_owned(), Style::NONE)).to_vec();
-        view! { <Carousel label="Photos" items={items.clone()} at={bind.clone()} /> }
+        template! { <Carousel label="Photos" items={items.clone()} at={bind.clone()} /> }
     });
     later(&ui);
     let middle = ui.by_role(Role::Group, "Photos").semantics().bounds.center();
@@ -482,7 +483,7 @@ fn a_full_screen_dialog_acts_and_closes() {
     let (a, b) = (open.clone(), saved.clone());
     let ui = mount(move || {
         let saved = b.clone();
-        view! { <FullScreenDialog title="New event" action="Save" open={a.clone()} on_action={Callback::new(move |()| saved.set(true))}><text>"Body"</text></FullScreenDialog> }
+        template! { <FullScreenDialog title="New event" action="Save" open={a.clone()} on_action={Callback::new(move |()| saved.set(true))}><text>"Body"</text></FullScreenDialog> }
     });
     later(&ui);
     ui.by_role(Role::Button, "Save").click();
@@ -493,7 +494,7 @@ fn a_full_screen_dialog_acts_and_closes() {
 fn an_app_bar_is_small_once_its_page_has_scrolled() {
     use earkeep_framework::{scene::Point, tree::Modifiers};
     let ui = mount(|| {
-        view! {
+        template! {
             <CollapsingAppBar title="Inbox" style={css! { height: 400px; }}>
                 <box style={css! { height: 1200px; flex-shrink: 0; }}><text>"Page"</text></box>
             </CollapsingAppBar>
@@ -513,7 +514,7 @@ fn an_app_bar_is_small_once_its_page_has_scrolled() {
 #[test]
 fn a_tooltip_shows_for_keyboard_focus() {
     let ui = mount(|| {
-        view! {
+        template! {
             <Tooltip text="Writes a note"><Button>"Write"</Button></Tooltip>
             <Button>"Other"</Button>
         }
@@ -532,7 +533,8 @@ fn a_time_is_typed_instead_of_dialled() {
     let time = Value::new(Some(Time { hour: 7, minute: 15 }));
     let open = Value::new(true);
     let (a, b) = (time.clone(), open.clone());
-    let ui = mount(move || view! { <TimePickerDialog title="Select time" bind={a.clone()} open={b.clone()} is_24h /> });
+    let ui =
+        mount(move || template! { <TimePickerDialog title="Select time" bind={a.clone()} open={b.clone()} is_24h /> });
     later(&ui);
     ui.by_role(Role::Button, "Type the time").click();
     later(&ui);
@@ -549,7 +551,7 @@ fn a_date_is_typed_instead_of_picked() {
     let open = Value::new(true);
     let (a, b) = (date.clone(), open.clone());
     let ui = mount(move || {
-        view! { <DatePickerDialog title="Select date" bind={a.clone()} open={b.clone()} today={Date::new(2026, 12, 23)} /> }
+        template! { <DatePickerDialog title="Select date" bind={a.clone()} open={b.clone()} today={Date::new(2026, 12, 23)} /> }
     });
     later(&ui);
     ui.by_role(Role::Button, "Type the date").click();
@@ -564,7 +566,7 @@ fn a_date_is_typed_instead_of_picked() {
 #[test]
 fn the_text_of_a_field_is_clear_of_its_label_and_in_the_middle_without_one() {
     let ui = mount(|| {
-        view! {
+        template! {
             <TextField label="Notes" multiline bind={Value::new("Two litres.".to_owned())} />
             <TextField label="New todo" bare bind={Value::new("Milk".to_owned())} />
         }

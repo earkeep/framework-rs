@@ -247,19 +247,19 @@ fn one(toasts: Toasts, id: u64, toast: Toast, look: &'static ToastLook) -> Templ
     let role = if toast.tone == Tone::Danger { Role::Alert } else { Role::Status };
     let action = toast.action.clone();
     let close = toasts.clone();
-    view! {
+    template! {
         <box
             role={role} label={toast.text.clone()} style={[look.toast.clone(), look.tones[tone].clone()]}
             on:pointerenter={|_| enter(true)} on:pointerleave={|_| leave(false)}
         >
-            {toast.icon.clone().map(|icon| view! { <icon src={icon.clone()} style={look.icon.clone()} /> })}
+            {toast.icon.clone().map(|icon| template! { <icon src={icon.clone()} style={look.icon.clone()} /> })}
             <box style={look.texts.clone()}>
                 <text style={look.text.clone()}>{toast.text.clone()}</text>
-                {(!toast.detail.is_empty()).then(|| view! { <text style={look.detail.clone()}>{toast.detail.clone()}</text> })}
+                {(!toast.detail.is_empty()).then(|| template! { <text style={look.detail.clone()}>{toast.detail.clone()}</text> })}
             </box>
             {action.clone().map(|(name, call)| {
                 let (toasts, focused, blurred) = (toasts.clone(), focused.clone(), blurred.clone());
-                view! {
+                template! {
                     <button
                         label={name.clone()} style={look.action.clone()}
                         on:focus={|_| focused(true)} on:blur={|_| blurred(false)}
@@ -267,7 +267,7 @@ fn one(toasts: Toasts, id: u64, toast: Toast, look: &'static ToastLook) -> Templ
                     ><text style={look.action_text.clone()}>{name.clone()}</text></button>
                 }
             })}
-            {toast.is_closable.then(|| view! {
+            {toast.is_closable.then(|| template! {
                 <button label="Dismiss" style={look.close.clone()} on:click={|_| close.dismiss(id)}>
                     <icon path={CROSS} stroke={2.0} style={look.close_icon.clone()} />
                 </button>
@@ -290,7 +290,7 @@ fn area(props: Props<ToasterProps>, look: &'static ToastLook) -> Template {
     };
     let toasts = props.toasts();
     let row = move |(id, toast): (u64, Toast)| one(toasts.clone(), id, toast, look);
-    view! {
+    template! {
         <box role="group" label={props.label()} style={[look.area.clone(), props.style(), if nothing() { NOTHING } else { Style::NONE }]}>
             {repeat(all(), |t| t.0, row.clone())}
         </box>
@@ -306,11 +306,11 @@ fn placed(props: Props<ToasterProps>, look: &'static ToastLook) -> Template {
     if props.inline() {
         area(props, look)
     } else {
-        view! { <layer style={OVER}>{area(props.clone(), look)}</layer> }
+        template! { <layer style={OVER}>{area(props.clone(), look)}</layer> }
     }
 }
 
 /// Shows the messages of `toasts`.
 pub fn toaster(props: Props<ToasterProps>, look: &'static ToastLook) -> Template {
-    view! { {(props.inline() || !props.toasts().is_empty()).then(|| placed(props.clone(), look))} }
+    template! { {(props.inline() || !props.toasts().is_empty()).then(|| placed(props.clone(), look))} }
 }

@@ -19,7 +19,7 @@ fn day() -> Date {
 fn calendar_view() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <Calendar label="Day" month={Value::new(day())} selected={Value::new(Some(day()))} today={Date::new(2026, 3, 10)} />
             }
         },
@@ -30,7 +30,7 @@ fn calendar_view() -> Story<Framed> {
 fn calendar_date_picker() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <CalendarDatePicker label="Arrival" bind={Value::new(None)} />
                     <CalendarDatePicker label="Departure" bind={Value::new(Some(day()))} />
@@ -45,7 +45,7 @@ fn calendar_date_picker() -> Story<Framed> {
 fn date_picker() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <DatePicker label="Date" bind={Value::new(Some(day()))} />
                 <DatePicker label="Not set" bind={Value::new(None)} />
             }
@@ -57,7 +57,7 @@ fn date_picker() -> Story<Framed> {
 fn time_picker() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <TimePicker label="Start" bind={Value::new(Some(Time::new(9, 30)))} />
                     <TimePicker label="24 hours" bind={Value::new(Some(Time::new(17, 5)))} is_24h />
@@ -70,11 +70,11 @@ fn time_picker() -> Story<Framed> {
 }
 #[story]
 fn time_field() -> Story<Framed> {
-    small(|| view! { <TimeField label="Typed time" bind={Value::new(Some(Time::new(8, 15)))} /> }, 110.0)
+    small(|| template! { <TimeField label="Typed time" bind={Value::new(Some(Time::new(8, 15)))} /> }, 110.0)
 }
 #[story]
 fn color_picker() -> Story<Framed> {
-    small(|| view! { <ColorPicker label="Colour" bind={Value::new(Color::hex(0x005f_b8ff))} /> }, 420.0)
+    small(|| template! { <ColorPicker label="Colour" bind={Value::new(Color::hex(0x005f_b8ff))} /> }, 420.0)
 }
 #[story]
 fn calendar_date_picker_open() -> Story<Framed> {
@@ -82,7 +82,7 @@ fn calendar_date_picker_open() -> Story<Framed> {
         || {
             super::stage(
                 460.0,
-                || view! { <box style={super::PANEL}><CalendarDatePicker label="Arrival, open" bind={Value::new(Some(day()))} today={Date::new(2026, 3, 10)} open={Value::new(true)} /></box> },
+                || template! { <box style={super::PANEL}><CalendarDatePicker label="Arrival, open" bind={Value::new(Some(day()))} today={Date::new(2026, 3, 10)} open={Value::new(true)} /></box> },
             )
         },
         460.0,
@@ -94,7 +94,7 @@ fn date_picker_open() -> Story<Framed> {
         || {
             super::stage(
                 460.0,
-                || view! { <box style={super::PANEL}><DatePicker label="Date, open" bind={Value::new(Some(day()))} open={Value::new(true)} /></box> },
+                || template! { <box style={super::PANEL}><DatePicker label="Date, open" bind={Value::new(Some(day()))} open={Value::new(true)} /></box> },
             )
         },
         460.0,
@@ -106,7 +106,7 @@ fn time_picker_open() -> Story<Framed> {
         || {
             super::stage(
                 480.0,
-                || view! { <box style={super::PANEL}><TimePicker label="Time, open" bind={Value::new(Some(Time::new(9, 30)))} open={Value::new(true)} /></box> },
+                || template! { <box style={super::PANEL}><TimePicker label="Time, open" bind={Value::new(Some(Time::new(9, 30)))} open={Value::new(true)} /></box> },
             )
         },
         480.0,
@@ -114,7 +114,7 @@ fn time_picker_open() -> Story<Framed> {
 }
 #[story]
 fn color_picker_button() -> Story<Framed> {
-    small(|| view! { <ColorPickerButton label="Ink" bind={Value::new(Color::hex(0x005f_b8ff))} /> }, 100.0)
+    small(|| template! { <ColorPickerButton label="Ink" bind={Value::new(Color::hex(0x005f_b8ff))} /> }, 100.0)
 }
 #[story]
 fn color_picker_open() -> Story<Framed> {
@@ -122,7 +122,7 @@ fn color_picker_open() -> Story<Framed> {
         || {
             super::stage(
                 460.0,
-                || view! { <box style={super::PANEL}><ColorPickerButton label="Ink, open" bind={Value::new(Color::hex(0x005f_b8ff))} open={Value::new(true)} /></box> },
+                || template! { <box style={super::PANEL}><ColorPickerButton label="Ink, open" bind={Value::new(Color::hex(0x005f_b8ff))} open={Value::new(true)} /></box> },
             )
         },
         460.0,

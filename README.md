@@ -12,10 +12,10 @@ struct Counter {
     count: Value<u32>,
 }
 
-#[component]
+#[view]
 impl View for Counter {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <box style={ROW}>
                 <text>{self.count.get()} " clicks"</text>
                 <button on:click={|_| self.count.update(|n| *n += 1)}>"Click"</button>
@@ -110,7 +110,7 @@ SVG and PNG go into the same elements. SVG is drawn anew for each size, so it is
 ```rust
 let logo = svg!(include_str!("logo.svg"));       // Read once.
 let photo = Picture::from_bytes(&bytes).ok();    // SVG or PNG, whichever it is.
-view! {
+template! {
     <icon src={logo} style={css! { width: 20px; height: 20px; color: $accent; }} />
     <image src={photo} label="A photo" style={css! { object-fit: cover; }} />
     <icon path="M5 12h14" stroke={2.0} />        // One path, without a file.
@@ -139,7 +139,7 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` 
 | `earkeep-framework-text` | Fonts, line breaking, the text editor, glyph bitmaps |
 | `earkeep-framework-tree` | Elements: style, layout, events, focus, scrolling, semantics |
 | `earkeep-framework-view` | Templates, `View`, `repeat`, props in live use |
-| `earkeep-framework-macros` | `view!`, `css!`, `tokens!`, `container!`, `#[component]`, `#[service]`, `#[view_model]` |
+| `earkeep-framework-macros` | `template!`, `css!`, `tokens!`, `container!`, `#[view]`, `#[service]`, `#[view_model]` |
 | `earkeep-framework-render` | A scene to a window or a PNG, with wgpu |
 | `earkeep-framework-stories` | Stories and stubs |
 | `earkeep-framework-testing` | Mounts views with no window, finds, clicks, types, snapshots, checks stories |
@@ -153,7 +153,6 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` 
 ## Good to know
 
 - Rust's own lexer refuses a few CSS values, such as `1.5em` and `#0ea5e9`. Quote them: `font-size: "1.5em"`.
-- The attribute on a view is `#[component]`, because `view!` already has the other name.
 - `UPDATE_SNAPSHOTS=1 cargo test` writes snapshots anew.
 
 ## Not there yet

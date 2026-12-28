@@ -35,12 +35,12 @@ pub struct AlertProps {
 pub struct Alert;
 
 fn alert(props: Props<AlertProps>) -> Template {
-    view! {
+    template! {
         <layer modal label={props.title()} style={BACKDROP} on:dismiss={|_| props.open().set(false)}>
             <box style={ALERT}>
-                {props.icon().map(|icon| view! { <icon src={icon.clone()} style={ICON} /> })}
+                {props.icon().map(|icon| template! { <icon src={icon.clone()} style={ICON} /> })}
                 <text role="heading" style={TITLE}>{props.title()}</text>
-                {(!props.message().is_empty()).then(|| view! { <text style={MESSAGE}>{props.message()}</text> })}
+                {(!props.message().is_empty()).then(|| template! { <text style={MESSAGE}>{props.message()}</text> })}
                 {props.children()}
                 {props.suppression().map(suppression)}
                 <box style={ACTIONS}>{props.actions()}</box>
@@ -50,14 +50,14 @@ fn alert(props: Props<AlertProps>) -> Template {
 }
 
 fn suppression(off: Value<bool>) -> Template {
-    view! { <box style={ASK}><crate::Checkbox label="Do not ask again" bind={off.clone()} /></box> }
+    template! { <box style={ASK}><crate::Checkbox label="Do not ask again" bind={off.clone()} /></box> }
 }
 
-#[component]
+#[view]
 impl View for Alert {
     type Props = AlertProps;
     fn render(&self, props: Props<AlertProps>) -> Template {
-        view! { {props.open().get().then(|| alert(props.clone()))} }
+        template! { {props.open().get().then(|| alert(props.clone()))} }
     }
 }
 const BACKDROP: Style = css! {
@@ -105,7 +105,7 @@ fn choice(open: Value<bool>, item: MenuItem) -> Template {
         open.set(false);
         action.call(());
     };
-    view! {
+    template! {
         <crate::Button kind={kind} style={size::LARGE} disabled={item.is_disabled} on:click={Callback::new({
             let choose = choose.clone();
             move |_| choose()
@@ -119,9 +119,9 @@ fn choices(props: Props<ActionSheetProps>) -> Template {
         move || props.actions().into_iter().enumerate().collect::<Vec<_>>()
     };
     let (one, cancel) = (props.clone(), props.clone());
-    view! {
+    template! {
         <text role="heading" style={TITLE}>{props.title()}</text>
-        {(!props.message().is_empty()).then(|| view! { <text style={MESSAGE}>{props.message()}</text> })}
+        {(!props.message().is_empty()).then(|| template! { <text style={MESSAGE}>{props.message()}</text> })}
         <box style={CHOICES}>
             {repeat(all(), |a| (a.0, a.1.label.clone()), move |(_, item)| choice(one.open(), item))}
             <crate::Button kind={Kind::Plain} style={size::LARGE} on:click={|_| cancel.open().set(false)}>{props.cancel()}</crate::Button>
@@ -130,7 +130,7 @@ fn choices(props: Props<ActionSheetProps>) -> Template {
 }
 const CHOICES: Style = css! { display: flex; flex-direction: column; gap: 6px; };
 
-#[component]
+#[view]
 impl View for ActionSheet {
     type Props = ActionSheetProps;
     fn render(&self, props: Props<ActionSheetProps>) -> Template {
@@ -138,7 +138,7 @@ impl View for ActionSheet {
             let props = props.clone();
             Children::new(move || choices(props.clone()))
         };
-        view! {
+        template! {
             <crate::Popover label={props.title()} open={props.open()} trigger={props.trigger()}>
                 {inside.clone()}
             </crate::Popover>
@@ -171,10 +171,10 @@ fn activity(open: Value<bool>, item: MenuItem) -> Template {
         open.set(false);
         action.call(());
     };
-    view! {
+    template! {
         <button label={label.clone()} disabled={item.is_disabled} style={ACTIVITY} on:click={|_| choose()}>
             <box style={ACTIVITY_DISC}>
-                {icon.clone().map(|icon| view! { <icon src={icon.clone()} style={ACTIVITY_ICON} /> })}
+                {icon.clone().map(|icon| template! { <icon src={icon.clone()} style={ACTIVITY_ICON} /> })}
             </box>
             <text style={ACTIVITY_TEXT}>{label.clone()}</text>
         </button>
@@ -196,8 +196,8 @@ fn activities(props: Props<ActivityViewProps>) -> Template {
         move || props.activities().into_iter().enumerate().collect::<Vec<_>>()
     };
     let one = props.clone();
-    view! {
-        {(!props.subject().is_empty()).then(|| view! { <text style={TITLE}>{props.subject()}</text> })}
+    template! {
+        {(!props.subject().is_empty()).then(|| template! { <text style={TITLE}>{props.subject()}</text> })}
         <box style={ACTIVITIES}>
             {repeat(all(), |a| (a.0, a.1.label.clone()), move |(_, item)| activity(one.open(), item))}
         </box>
@@ -205,7 +205,7 @@ fn activities(props: Props<ActivityViewProps>) -> Template {
 }
 const ACTIVITIES: Style = css! { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; };
 
-#[component]
+#[view]
 impl View for ActivityView {
     type Props = ActivityViewProps;
     fn render(&self, props: Props<ActivityViewProps>) -> Template {
@@ -213,7 +213,7 @@ impl View for ActivityView {
             let props = props.clone();
             Children::new(move || activities(props.clone()))
         };
-        view! {
+        template! {
             <crate::Popover label={props.label()} open={props.open()} trigger={props.trigger()}>
                 {inside.clone()}
             </crate::Popover>
@@ -288,7 +288,7 @@ fn panel(props: Props<PanelProps>) -> Template {
         }
     };
     let (surface, title_ink) = (props.clone(), props.clone());
-    view! {
+    template! {
         <layer style={PANEL_LAYER}>
             <box
                 role="dialog" label={props.title()} on:keydown={|e| keys(e)}
@@ -311,11 +311,11 @@ fn panel(props: Props<PanelProps>) -> Template {
     }
 }
 
-#[component]
+#[view]
 impl View for Panel {
     type Props = PanelProps;
     fn render(&self, props: Props<PanelProps>) -> Template {
-        view! { {props.open().get().then(|| panel(props.clone()))} }
+        template! { {props.open().get().then(|| panel(props.clone()))} }
     }
 }
 const PANEL_LAYER: Style = css! { pointer-events: none; };

@@ -25,7 +25,7 @@ struct TestProps {
 
 #[derive(Default)]
 struct Page;
-#[component]
+#[view]
 impl View for Page {
     type Props = TestProps;
     fn render(&self, props: Props<TestProps>) -> Template {
@@ -36,12 +36,12 @@ impl View for Page {
         };
         let options = || ["Bold", "Italic", "Underline"].map(str::to_owned).to_vec();
         match props.part() {
-            "toggle" => view! { <Toggle label="Bold" bind={out.is_on.clone()} /> },
-            "toggles" => view! { <ToggleGroup label="Format" options={options()} bind={out.many.clone()} /> },
-            "accordion" | "several" => view! {
+            "toggle" => template! { <Toggle label="Bold" bind={out.is_on.clone()} /> },
+            "toggles" => template! { <ToggleGroup label="Format" options={options()} bind={out.many.clone()} /> },
+            "accordion" | "several" => template! {
                 <Accordion open={out.many.clone()} multiple={props.part() == "several"} items={vec![
-                    ("First".to_owned(), Children::new(|| view! { <text>"One"</text> })),
-                    ("Second".to_owned(), Children::new(|| view! { <text>"Two"</text> })),
+                    ("First".to_owned(), Children::new(|| template! { <text>"One"</text> })),
+                    ("Second".to_owned(), Children::new(|| template! { <text>"Two"</text> })),
                 ]} />
             },
             "command" => {
@@ -50,25 +50,25 @@ impl View for Page {
                     CommandGroup::new("Suggestions", vec![MenuItem::new("Calendar", says("calendar")), off]),
                     CommandGroup::new("Settings", vec![MenuItem::new("Profile", says("profile"))]),
                 ];
-                view! { <CommandDialog label="Commands" open={out.is_open.clone()} groups={groups.clone()} /> }
+                template! { <CommandDialog label="Commands" open={out.is_open.clone()} groups={groups.clone()} /> }
             }
-            "alert" => view! {
+            "alert" => template! {
                 <AlertDialog
                     title="Delete it?" text="This cannot be undone." action="Delete" danger open={out.is_open.clone()}
                     on:confirm={|_| out.said.set("deleted".into())}
                 />
             },
-            "otp" => view! {
+            "otp" => template! {
                 <InputOtp label="Code" length={6usize} group={3usize} bind={out.text.clone()} on:complete={|code| out.said.set(code)} />
             },
-            "pages" => view! { <Pagination label="Pages" pages={10usize} bind={out.page.clone()} /> },
-            "crumbs" => view! {
+            "pages" => template! { <Pagination label="Pages" pages={10usize} bind={out.page.clone()} /> },
+            "crumbs" => template! {
                 <Breadcrumb
                     label="Path" places={["Home", "Work", "Plan"].map(str::to_owned).to_vec()}
                     on:choose={|i| out.page.set(i + 10)}
                 />
             },
-            "date" => view! {
+            "date" => template! {
                 <DatePicker label="Due" bind={out.day.clone()} open={out.is_open.clone()} today={Date::new(2026, 3, 10)} />
             },
             other => panic!("no {other}"),

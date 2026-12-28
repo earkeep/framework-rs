@@ -48,12 +48,12 @@ fn a_token_is_found_by_name_from_every_level() {
 
 #[derive(Default)]
 struct Row;
-#[component]
+#[view]
 impl View for Row {
     fn render(self: Rc<Self>) -> Template {
         use kit::token;
         const ROW: Style = css! { height: $row; background: $accent; };
-        view! { <box role="group" label="Row" style={ROW}></box> }
+        template! { <box role="group" label="Row" style={ROW}></box> }
     }
 }
 

@@ -37,7 +37,7 @@ stories! {
 fn checkboxes() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Checkbox label="Unchecked" bind={Value::new(false)} />
                     <Checkbox label="Checked" bind={Value::new(true)} />
@@ -54,7 +54,7 @@ fn checkboxes() -> Story<Framed> {
 fn radio_buttons() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <RadioGroup label="Size" options={texts(["Small", "Medium", "Large"])} bind={Value::new(1)} />
                     <RadioGroup label="Off" options={texts(["One", "Two"])} bind={Value::new(0)} disabled />
@@ -69,7 +69,7 @@ fn radio_buttons() -> Story<Framed> {
 fn switches() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Switch label="Off" bind={Value::new(false)} />
                     <Switch label="On" bind={Value::new(true)} />
@@ -86,7 +86,7 @@ fn switches() -> Story<Framed> {
 fn switch_icons() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Switch label="Off" icons bind={Value::new(false)} />
                     <Switch label="On" icons bind={Value::new(true)} />
@@ -101,7 +101,7 @@ fn switch_icons() -> Story<Framed> {
 fn slider_sizes() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={COLUMN}>
                     <Slider label="Small" size={Some(ControlSize::Small)} bind={Value::new(0.4)} />
                     <Slider label="Medium" size={Some(ControlSize::Medium)} icon={icons::sliders()} bind={Value::new(0.5)} />
@@ -118,7 +118,7 @@ fn slider_sizes() -> Story<Framed> {
 fn slider_centered() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={COLUMN}>
                     <Slider label="Balance" centered min={-1.0_f32} bind={Value::new(-0.4)} />
                     <Slider label="Tilt" centered min={-5.0_f32} max={5.0} step={1.0} bind={Value::new(3.0)} />
@@ -133,7 +133,7 @@ fn slider_centered() -> Story<Framed> {
 fn slider_vertical() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Slider label="Volume" vertical bind={Value::new(0.6)} />
                     <Slider label="Bass" vertical size={Some(ControlSize::Medium)} icon={icons::sliders()} bind={Value::new(0.4)} />
@@ -149,7 +149,7 @@ fn slider_vertical() -> Story<Framed> {
 fn sliders() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={COLUMN}>
                     <Slider label="Volume" bind={Value::new(0.4)} />
                     <Slider label="Rating" bind={Value::new(3.0)} max={5.0} step={1.0} />
@@ -165,7 +165,7 @@ fn sliders() -> Story<Framed> {
 fn range_slider() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={COLUMN}>
                     <RangeSlider label="Price" low={Value::new(20.0)} high={Value::new(70.0)} max={100.0} />
                     <RangeSlider label="Hours" low={Value::new(2.0)} high={Value::new(6.0)} max={8.0} step={1.0} />
@@ -180,7 +180,7 @@ fn range_slider() -> Story<Framed> {
 fn filter_chips() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Chip label="Unread" bind={Value::new(false)} />
                     <Chip label="With files" bind={Value::new(true)} />
@@ -198,7 +198,7 @@ fn filter_chips() -> Story<Framed> {
 fn assist_and_suggestion_chips() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <AssistChip label="Add to calendar" icon={icons::plus()} />
                     <AssistChip label="Share" elevated />
@@ -215,7 +215,7 @@ fn assist_and_suggestion_chips() -> Story<Framed> {
 fn input_chips() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <InputChip label="Alex Doe" on_remove={Callback::new(|()| {})} />
                     <InputChip label="Sam Roe" selected on_remove={Callback::new(|()| {})} />
@@ -231,7 +231,7 @@ fn input_chips() -> Story<Framed> {
 fn menu() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <MenuButton text="More" items={commands()} />
                 </box>
@@ -245,7 +245,7 @@ fn menu() -> Story<Framed> {
 fn menu_vibrant() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <VibrantMenuButton text="Format" items={grouped()} />
                 </box>
@@ -268,7 +268,7 @@ fn grouped() -> Vec<MenuItem> {
 fn context_menu() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <ContextMenu label="File" entries={vec![Entry::Item(MenuItem::new("Copy", || {})), Entry::Separator, Entry::Item(MenuItem::new("Delete", || {}).danger())]}>
                         <Card><text>"Press the second button"</text></Card>
@@ -284,7 +284,7 @@ fn context_menu() -> Story<Framed> {
 fn menu_bar() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <MenuBar label="Main" menus={vec![("File".to_owned(), vec![Entry::Item(MenuItem::new("New", || {}))]), ("Edit".to_owned(), vec![Entry::Item(MenuItem::new("Undo", || {}))])]} />
                 </box>
@@ -298,7 +298,7 @@ fn menu_bar() -> Story<Framed> {
 fn date_picker_docked() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <DatePicker label="Start" bind={Value::new(Some(day(23)))} today={day(23)} />
                 </box>
@@ -312,7 +312,7 @@ fn date_picker_docked() -> Story<Framed> {
 fn menu_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <MenuButton text="More" items={commands()} open={Some(Value::new(true))} />
                 </box>
@@ -326,7 +326,7 @@ fn menu_open() -> Story<Framed> {
 fn menu_vibrant_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <VibrantMenuButton text="Format" items={grouped()} open={Some(Value::new(true))} />
                 </box>
@@ -340,7 +340,7 @@ fn menu_vibrant_open() -> Story<Framed> {
 fn context_menu_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <ContextMenu label="File" open entries={vec![Entry::Item(MenuItem::new("Copy", || {})), Entry::Separator, Entry::Item(MenuItem::new("Delete", || {}).danger())]}>
                         <Card><text>"Press the second button"</text></Card>
@@ -356,7 +356,7 @@ fn context_menu_open() -> Story<Framed> {
 fn menu_bar_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <MenuBar label="Main" open={Some(0usize)} menus={vec![("File".to_owned(), vec![Entry::Item(MenuItem::new("New", || {})), Entry::Item(MenuItem::new("Save", || {}))]), ("Edit".to_owned(), vec![Entry::Item(MenuItem::new("Undo", || {}))])]} />
                 </box>
@@ -370,7 +370,7 @@ fn menu_bar_open() -> Story<Framed> {
 fn date_picker_docked_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <DatePicker label="Start" open bind={Value::new(Some(day(23)))} today={day(23)} />
                 </box>
@@ -384,7 +384,7 @@ fn date_picker_docked_open() -> Story<Framed> {
 fn date_input() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <DateInput label="Born" bind={Value::new(None)} />
                 </box>
@@ -398,7 +398,7 @@ fn date_input() -> Story<Framed> {
 fn calendar() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Calendar label="Date" month={Value::new(day(1))} selected={Value::new(Some(day(17)))} today={day(23)} />
                 </box>
@@ -412,7 +412,7 @@ fn calendar() -> Story<Framed> {
 fn date_range() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Calendar label="Stay" month={Value::new(day(1))} selected={Value::new(Some(day(9)))} end={Some(Value::new(Some(day(15))))} today={day(23)} />
                 </box>
@@ -425,7 +425,7 @@ fn date_range() -> Story<Framed> {
 #[story]
 fn date_picker_modal() -> Story<Framed> {
     small(
-        || view! { <DatePickerDialog title="Select date" open={Value::new(true)} bind={Value::new(Some(day(17)))} today={day(23)} /> },
+        || template! { <DatePickerDialog title="Select date" open={Value::new(true)} bind={Value::new(Some(day(17)))} today={day(23)} /> },
         620.0,
     )
 }
@@ -433,7 +433,7 @@ fn date_picker_modal() -> Story<Framed> {
 #[story]
 fn time_picker_dial() -> Story<Framed> {
     small(
-        || view! { <TimePickerDialog title="Select time" open={Value::new(true)} bind={Value::new(Some(Time { hour: 7, minute: 15 }))} /> },
+        || template! { <TimePickerDialog title="Select time" open={Value::new(true)} bind={Value::new(Some(Time { hour: 7, minute: 15 }))} /> },
         640.0,
     )
 }
@@ -441,7 +441,7 @@ fn time_picker_dial() -> Story<Framed> {
 #[story]
 fn time_picker_24_hours() -> Story<Framed> {
     small(
-        || view! { <TimePickerDialog title="Select time" open={Value::new(true)} bind={Value::new(Some(Time { hour: 19, minute: 0 }))} is_24h /> },
+        || template! { <TimePickerDialog title="Select time" open={Value::new(true)} bind={Value::new(Some(Time { hour: 19, minute: 0 }))} is_24h /> },
         640.0,
     )
 }
@@ -450,7 +450,7 @@ fn time_picker_24_hours() -> Story<Framed> {
 fn time_input() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <TimeField label="Starts" bind={Value::new(Some(Time { hour: 9, minute: 30 }))} />
                     <TimePicker label="Ends" bind={Value::new(Some(Time { hour: 10, minute: 0 }))} />

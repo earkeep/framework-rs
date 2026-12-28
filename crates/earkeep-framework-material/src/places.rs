@@ -84,9 +84,9 @@ fn counted(n: usize) -> String {
 /// The badge at the end of the top of an icon: a number, or a dot for none.
 fn badge(count: Option<usize>, at: Style) -> Template {
     match count {
-        Some(0) => view! { <box style={[DOT, at.clone()]} /> },
-        Some(n) => view! { <box style={[BADGE, at.clone()]}><text style={BADGE_TEXT}>{counted(n)}</text></box> },
-        None => view! {},
+        Some(0) => template! { <box style={[DOT, at.clone()]} /> },
+        Some(n) => template! { <box style={[BADGE, at.clone()]}><text style={BADGE_TEXT}>{counted(n)}</text></box> },
+        None => template! {},
     }
 }
 
@@ -130,7 +130,7 @@ fn places(props: Props<NavigationProps>, shape: Shape) -> Template {
         Shape::Bar | Shape::Wide => BAR,
         Shape::List => LIST,
     };
-    view! {
+    template! {
         <box role="navigation" label={props.label()} style={[group.clone(), props.style()]} on:keydown={|e| keys(e)}>
             {repeat(all(), |p| (p.0, p.1.label.clone(), p.1.count), line.clone())}
         </box>
@@ -164,7 +164,7 @@ fn place(
     };
     let filled = move || (shape == Shape::List && chosen()).then_some(LIST_ON);
     let inner = props.clone();
-    view! {
+    template! {
         <button
             ref={at.clone()} checked={checked()} focusable={focusable()} label={name.clone()}
             style={[Some(FOCUS), Some(item.clone()), filled()]} on:click={|_| choose(i)}
@@ -183,20 +183,20 @@ fn place(
 fn icon(props: &Props<NavigationProps>, i: usize, picture: Picture) -> Template {
     let chosen = props.clone();
     let style = move || (chosen.bind().get() == i).then_some(ICON_ON);
-    view! { <icon src={picture.clone()} style={[Some(ICON), style()]} /> }
+    template! { <icon src={picture.clone()} style={[Some(ICON), style()]} /> }
 }
 
 fn label(props: &Props<NavigationProps>, i: usize, text: String, base: Style, on: Style) -> Template {
     let chosen = props.clone();
     let style = move || (chosen.bind().get() == i).then(|| on.clone());
-    view! { <text style={[Some(base.clone()), style()]}>{text.clone()}</text> }
+    template! { <text style={[Some(base.clone()), style()]}>{text.clone()}</text> }
 }
 
 fn behind(props: &Props<NavigationProps>, i: usize, ripple: &Ripple) -> Template {
     let chosen = props.clone();
     let style = move || (chosen.bind().get() == i).then_some(BEHIND_ON);
     let layer = ripple.clone();
-    view! { <box style={[Some(BEHIND), style()]}>{layer.layer(INK)}</box> }
+    template! { <box style={[Some(BEHIND), style()]}>{layer.layer(INK)}</box> }
 }
 
 const INK: Style = css! { color: $ink; };
@@ -205,7 +205,7 @@ fn content(props: &Props<NavigationProps>, i: usize, to: &Place, shape: Shape, r
     let (props, ripple) = (props.clone(), ripple.clone());
     let (text, count, picture) = (to.label.clone(), to.count, to.icon.clone());
     match shape {
-        Shape::Rail | Shape::Bar => view! {
+        Shape::Rail | Shape::Bar => template! {
             <box style={PILL}>
                 {behind(&props, i, &ripple)}
                 {icon(&props, i, picture.clone())}
@@ -213,7 +213,7 @@ fn content(props: &Props<NavigationProps>, i: usize, to: &Place, shape: Shape, r
             </box>
             {label(&props, i, text.clone(), LABEL, LABEL_ON)}
         },
-        Shape::Wide => view! {
+        Shape::Wide => template! {
             <box style={[PILL, WIDE_PILL]}>
                 {behind(&props, i, &ripple)}
                 {icon(&props, i, picture.clone())}
@@ -223,10 +223,10 @@ fn content(props: &Props<NavigationProps>, i: usize, to: &Place, shape: Shape, r
         },
         Shape::List => {
             let layer = ripple.clone();
-            view! {
+            template! {
                 {icon(&props, i, picture.clone())}
                 {label(&props, i, text.clone(), LIST_LABEL, LIST_LABEL_ON)}
-                {count.map(|n| view! { <text style={[LIST_LABEL, AT_END]}>{counted(n)}</text> })}
+                {count.map(|n| template! { <text style={[LIST_LABEL, AT_END]}>{counted(n)}</text> })}
                 {layer.layer(INK)}
             }
         }
@@ -252,7 +252,7 @@ fn badged(props: Props<BadgedProps>) -> Template {
         let props = props.clone();
         move || badge(props.count(), css! { left: 22px; top: 4px; pointer-events: none; })
     };
-    view! { <box style={[BADGED, props.style()]}>{props.children()}{count()}</box> }
+    template! { <box style={[BADGED, props.style()]}>{props.children()}{count()}</box> }
 }
 
 component! {

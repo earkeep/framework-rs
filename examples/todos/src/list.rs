@@ -74,16 +74,16 @@ impl TodoListViewModel for TodoListVm {
 #[derive(Default)]
 pub struct TodoList;
 
-#[component(needs(dyn TodoItemViewModel))]
+#[view(needs(dyn TodoItemViewModel))]
 impl View for TodoList {
     type Vm = dyn TodoListViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box style={MAIN} role="main" label={vm.title()}>
                 <box style={HEAD}>
                     <text style={TITLE} role="heading">{vm.title()}</text>
-                    {vm.has_done().then(|| view! {
+                    {vm.has_done().then(|| template! {
                         <Button kind={Kind::Plain} on:click={vm.clear_done}>"Clear done"</Button>
                     })}
                 </box>
@@ -95,23 +95,23 @@ impl View for TodoList {
                     <Button kind={Kind::Primary} style={ADD} disabled={vm.draft().get().trim().is_empty()} on:click={vm.add}>"Add"</Button>
                 </form>
                 {match vm.loaded() {
-                    Op::Idle | Op::Running => view! {
+                    Op::Idle | Op::Running => template! {
                         <box style={WAIT}><Spinner /><text style={EMPTY}>"Loading…"</text></box>
                     },
-                    Op::Failed(error) => view! { <Banner title={error} tone={Tone::Danger} /> },
-                    Op::Done(()) => view! {
+                    Op::Failed(error) => template! { <Banner title={error} tone={Tone::Danger} /> },
+                    Op::Done(()) => template! {
                         <box style={ROWS}>
                             <Rows label="Todos">
-                                {repeat(vm.items(), |t| t.id, |t| view! { <TodoItem todo={t} /> })}
+                                {repeat(vm.items(), |t| t.id, |t| template! { <TodoItem todo={t} /> })}
                             </Rows>
-                            {vm.items().is_empty().then(|| view! { <text style={EMPTY}>"Nothing here."</text> })}
+                            {vm.items().is_empty().then(|| template! { <text style={EMPTY}>"Nothing here."</text> })}
                         </box>
                         <text style={FOOT} role="status">
                             {match vm.left() { 0 => "All done".to_owned(), 1 => "1 left".to_owned(), n => format!("{n} left") }}
                         </text>
                     },
                 }}
-                {vm.save_error().map(|error| view! { <Banner title={error} tone={Tone::Danger} /> })}
+                {vm.save_error().map(|error| template! { <Banner title={error} tone={Tone::Danger} /> })}
             </box>
         }
     }

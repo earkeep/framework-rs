@@ -15,9 +15,9 @@ macro_rules! page {
     ($name:ident, $($view:tt)*) => {
         #[derive(Default)]
         struct $name;
-        #[component]
+        #[view]
         impl View for $name {
-            fn render(&self) -> Template { view! { $($view)* } }
+            fn render(&self) -> Template { template! { $($view)* } }
         }
     };
 }
@@ -137,7 +137,7 @@ fn an_embedded_tree_is_drawn_again_only_when_it_changes() {
     let inner = Tree::default();
     let text = Value::new("one".to_owned());
     let said = text.clone();
-    let _root = Root::new(&inner, &Store::root("inner", |_| ()), view! { <text>{said.get()}</text> });
+    let _root = Root::new(&inner, &Store::root("inner", |_| ()), template! { <text>{said.get()}</text> });
     let embed = outer.create(Tag::Embed);
     outer.set(embed, Attr::Styles(vec![css! { width: 100px; height: 50px; }]));
     outer.set(embed, Attr::Tree(Some(inner.clone())));
@@ -182,7 +182,7 @@ fn the_corners_around_an_embedded_tree_cut_it() {
     let _root = Root::new(
         &inner,
         &Store::root("inner", |_| ()),
-        view! {
+        template! {
             <box style={css! { height: 50px; background: #ff0000; }} />
         },
     );
@@ -211,7 +211,7 @@ fn what_fades_in_an_embedded_tree_stays_together() {
     let _root = Root::new(
         &inner,
         &Store::root("inner", |_| ()),
-        view! {
+        template! {
             <box style={css! { height: 50px; background: #ff0000; }} />
             <box style={css! { height: 50px; background: #ff0000; opacity: 0.5; }}>
                 <box style={css! { height: 20px; background: #0000ff; }} />

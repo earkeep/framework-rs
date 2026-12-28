@@ -72,10 +72,10 @@ impl Default for AppleExtras {
         Self { copies: Value::new(2), text: Value::new("invoices".into()) }
     }
 }
-#[component]
+#[view]
 impl View for AppleExtras {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <box style={LINE}>
                 <Stepper label="Copies" bind={self.copies.clone()} max={9} />
                 <SearchField bind={self.text.clone()} style={WIDE} />
@@ -93,10 +93,10 @@ impl Default for MaterialExtras {
         Self { unread: Value::new(true), with_files: Value::default() }
     }
 }
-#[component]
+#[view]
 impl View for MaterialExtras {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <box style={LINE}>
                 <Fab icon={icons::plus()} label="Compose" />
                 <Fab icon={icons::form()} label="Write" extended />
@@ -116,10 +116,10 @@ impl Default for WindowsExtras {
         Self { is_open: Value::new(true), logs: Value::default() }
     }
 }
-#[component]
+#[view]
 impl View for WindowsExtras {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <Expander title="Advanced" detail="For those who know" icon={icons::sliders()} open={self.is_open.clone()}>
                 <Checkbox label="Write a log" bind={self.logs.clone()} />
             </Expander>
@@ -131,10 +131,10 @@ impl View for WindowsExtras {
 pub struct ShadcnExtras {
     code: Value<String>,
 }
-#[component]
+#[view]
 impl View for ShadcnExtras {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <box style={LINE}>
                 <InputOtp label="Code" bind={self.code.clone()} />
                 <SecondaryButton>"Send it again"</SecondaryButton>
@@ -175,10 +175,10 @@ impl Default for KitsApp {
         Self { chosen: Value::new("Button".to_owned()) }
     }
 }
-#[component(container = Kits)]
+#[view(container = Kits)]
 impl View for KitsApp {
     type Vm = dyn KitsViewModel;
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! { <Browser settings={vm.settings()} chosen={self.chosen.clone()} /> }
+        template! { <Browser settings={vm.settings()} chosen={self.chosen.clone()} /> }
     }
 }

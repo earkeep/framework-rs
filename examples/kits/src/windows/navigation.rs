@@ -30,7 +30,7 @@ const PANES: Style = css! { height: 140px; };
 
 fn navigation(mode: PaneMode) -> Template {
     let tall = if mode == PaneMode::Top { TOP_HIGH } else { WINDOW_HIGH };
-    view! {
+    template! {
         <NavigationView label="Places" places={places()} bind={Value::new(0usize)} mode={mode} header="Home" on:settings={|_| {}} style={tall.clone()}>
             <text style={BODY}>"The content of the chosen place."</text>
         </NavigationView>
@@ -57,7 +57,7 @@ fn breadcrumb_bar() -> Story<Framed> {
     framed(
         || {
             let crumbs = ["Home", "Documents", "Design", "Northwind", "Images"].map(str::to_owned).to_vec();
-            view! {
+            template! {
                 <BreadcrumbBar label="Path" crumbs={crumbs.clone()} />
                 <BreadcrumbBar label="Short of room" crumbs={crumbs.clone()} max={3usize} />
             }
@@ -67,7 +67,7 @@ fn breadcrumb_bar() -> Story<Framed> {
 }
 #[story]
 fn selector_bar() -> Story<Framed> {
-    framed(|| view! { <SelectorBar label="Show" items={places()} bind={Value::new(1usize)} /> }, 100.0)
+    framed(|| template! { <SelectorBar label="Show" items={places()} bind={Value::new(1usize)} /> }, 100.0)
 }
 #[story]
 fn tab_view() -> Story<Framed> {
@@ -75,7 +75,7 @@ fn tab_view() -> Story<Framed> {
         || {
             let tabs = Value::new(vec!["Notes.txt".to_owned(), "Plan.md".to_owned(), "Report.docx".to_owned()]);
             let add = tabs.clone();
-            view! {
+            template! {
                 <TabView label="Documents" tabs={tabs.clone()} bind={Value::new(0usize)} on:add={|_| add.update(|t| t.push("Untitled".into()))}>
                     <text style={BODY}>"The chosen document."</text>
                 </TabView>
@@ -85,8 +85,8 @@ fn tab_view() -> Story<Framed> {
     )
 }
 fn split(mode: SplitViewMode, open: bool) -> Template {
-    view! {
-        <SplitView label="Folders" mode={mode} open={Value::new(open)} length={200.0} style={PANES} pane={Children::new(|| view! {
+    template! {
+        <SplitView label="Folders" mode={mode} open={Value::new(open)} length={200.0} style={PANES} pane={Children::new(|| template! {
             <text style={BODY}>"Pane"</text>
         })}>
             <text style={BODY}>"Content"</text>
@@ -105,11 +105,11 @@ fn split_view_compact() -> Story<Framed> {
 fn two_pane_view() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <TwoPaneView
                     label="Divider" bind={Value::new(220.0)} min={120.0} max={400.0} style={PANES}
-                    first={Children::new(|| view! { <text style={BODY}>"List"</text> })}
-                    second={Children::new(|| view! { <text style={BODY}>"Details"</text> })}
+                    first={Children::new(|| template! { <text style={BODY}>"List"</text> })}
+                    second={Children::new(|| template! { <text style={BODY}>"Details"</text> })}
                 />
             }
         },
@@ -118,14 +118,14 @@ fn two_pane_view() -> Story<Framed> {
 }
 #[story]
 fn title_bar() -> Story<Framed> {
-    framed(|| view! { <TitleBar title="Notes" subtitle="Preview" icon={icons::form()} on:back={|_| {}} /> }, 80.0)
+    framed(|| template! { <TitleBar title="Notes" subtitle="Preview" icon={icons::form()} on:back={|_| {}} /> }, 80.0)
 }
 #[story]
 fn title_bar_with_content() -> Story<Framed> {
     framed(
         || {
-            view! {
-                <TitleBar title="Notes" icon={icons::form()} on:toggle_pane={|_| {}} tall footer={Children::new(|| view! {
+            template! {
+                <TitleBar title="Notes" icon={icons::form()} on:toggle_pane={|_| {}} tall footer={Children::new(|| template! {
                     <PersonPicture name="Ada Lovelace" size={24.0} />
                 })}>
                     <TextField label="Search" placeholder="Search" bind={Value::new(String::new())} bare />
@@ -142,7 +142,7 @@ fn left_nested() -> Story<Framed> {
         || {
             let nested =
                 vec![(1usize, Place::new("Inbox", icons::form())), (1usize, Place::new("Sent", icons::form()))];
-            view! {
+            template! {
                 <NavigationView
                     label="Places" places={places()} nested={nested.clone()} expanded={Value::new(vec![1usize])}
                     bind={Value::new(3usize)} mode={PaneMode::Left} header="Inbox" style={WINDOW_HIGH}
@@ -161,7 +161,7 @@ fn pivot() -> Story<Framed> {
             let sections = ["Overview", "Activity", "Members", "Settings", "Billing", "Audit log", "Integrations"]
                 .map(str::to_owned)
                 .to_vec();
-            view! {
+            template! {
                 <Tabs label="Parts" options={vec!["Mail".to_owned(), "Calendar".to_owned()]} bind={Value::new(0usize)}
                     icons={vec![icons::message().into(), icons::form().into()]} />
                 <box style={NARROW}>

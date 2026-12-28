@@ -20,27 +20,27 @@ pub struct ExpanderProps {
 #[derive(Default)]
 pub struct Expander;
 
-#[component]
+#[view]
 impl View for Expander {
     type Props = ExpanderProps;
     fn render(&self, props: Props<ExpanderProps>) -> Template {
-        view! {
+        template! {
             <box style={[EXPANDER, props.style()]}>
                 <button
                     label={format!("{}, {}", props.title(), if props.open().get() { "expanded" } else { "collapsed" })}
                     style={HEAD} on:click={|_| props.open().update(|on| *on = !*on)}
                 >
-                    {props.icon().map(|icon| view! { <icon src={icon.clone()} style={ICON} /> })}
+                    {props.icon().map(|icon| template! { <icon src={icon.clone()} style={ICON} /> })}
                     <box style={TEXTS}>
                         <text style={TITLE}>{props.title()}</text>
-                        {(!props.detail().is_empty()).then(|| view! { <text style={DETAIL}>{props.detail()}</text> })}
+                        {(!props.detail().is_empty()).then(|| template! { <text style={DETAIL}>{props.detail()}</text> })}
                     </box>
                     <icon
                         path="M6 9l6 6 6-6" stroke={2.0}
                         style={[CHEVRON, if props.open().get() { TURNED } else { Style::NONE }]}
                     />
                 </button>
-                {props.open().get().then(|| view! { <box style={BODY}>{props.children()}</box> })}
+                {props.open().get().then(|| template! { <box style={BODY}>{props.children()}</box> })}
             </box>
         }
     }

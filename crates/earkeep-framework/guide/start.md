@@ -19,10 +19,10 @@ struct Counter {
     count: Value<u32>,
 }
 
-#[component]
+#[view]
 impl View for Counter {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <box style={ROW}>
                 <text>{self.count.get()} " clicks"</text>
                 <button style={BUTTON} on:click={|_| self.count.update(|n| *n += 1)}>"Click"</button>

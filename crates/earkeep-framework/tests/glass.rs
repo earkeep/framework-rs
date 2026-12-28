@@ -7,9 +7,9 @@ macro_rules! page {
     ($name:ident, $($view:tt)*) => {
         #[derive(Default)]
         struct $name;
-        #[component]
+        #[view]
         impl View for $name {
-            fn render(&self) -> Template { view! { $($view)* } }
+            fn render(&self) -> Template { template! { $($view)* } }
         }
     };
 }
@@ -150,10 +150,10 @@ fn panes_next_to_each_other_and_over_each_other() {
 
 #[derive(Default)]
 struct Scrolled;
-#[component]
+#[view]
 impl View for Scrolled {
     fn render(&self) -> Template {
-        view! {
+        template! {
             <box style={PAGE}>
                 <box label="List" style={css! { height: 100px; overflow: auto; }}>
                     <box style={css! { height: 100px; flex-shrink: 0; background: #000000; }} />

@@ -123,7 +123,7 @@ fn tabs(props: Props<ChoiceProps>, secondary: bool) -> Template {
             laid.measured.get().then(|| indicator(props.clone(), laid.clone(), shape, secondary))
         }
     };
-    view! {
+    template! {
         <box style={[FRAME, props.style()]}>
             <box role="tablist" label={props.label()} style={[GROUP, when(props.scrollable(), &SCROLLS)]} on:keydown={|e| keys(e)}>
                 {repeat(options(), |o| o.clone(), line.clone())}
@@ -136,7 +136,7 @@ fn tabs(props: Props<ChoiceProps>, secondary: bool) -> Template {
 fn indicator(props: Props<ChoiceProps>, laid: Laid, shape: Style, secondary: bool) -> Template {
     let raised = when(props.scrollable(), &RAISED);
     let place = move || laid.mark(props.bind().get(), secondary);
-    view! { <box style={[MARK, shape.clone(), raised.clone(), place()]} /> }
+    template! { <box style={[MARK, shape.clone(), raised.clone(), place()]} /> }
 }
 
 fn tab(
@@ -166,7 +166,7 @@ fn tab(
         let props = props.clone();
         move || !secondary && !props.icons().is_empty()
     };
-    view! {
+    template! {
         <button
             ref={laid.tabs.get(i)} role="tab" checked={checked()} disabled={props.disabled()} focusable={focusable()}
             label={text.clone()} style={[TAB, when(props.scrollable(), &OWN_WIDTH), when(tall(), &TALL)]}
@@ -191,15 +191,15 @@ fn tab_icon(props: &Props<ChoiceProps>, i: usize, secondary: bool) -> Template {
     let chosen = props.clone();
     let style = move || ink(&chosen, i, secondary);
     match props.icons().get(i).cloned() {
-        Some(picture) => view! { <icon src={picture.clone()} style={[Some(ICON), style()]} /> },
-        None => view! {},
+        Some(picture) => template! { <icon src={picture.clone()} style={[Some(ICON), style()]} /> },
+        None => template! {},
     }
 }
 
 fn tab_label(props: &Props<ChoiceProps>, i: usize, text: String, secondary: bool) -> Template {
     let chosen = props.clone();
     let style = move || ink(&chosen, i, secondary);
-    view! { <text style={[Some(TEXT), style()]}>{text.clone()}</text> }
+    template! { <text style={[Some(TEXT), style()]}>{text.clone()}</text> }
 }
 
 component! {

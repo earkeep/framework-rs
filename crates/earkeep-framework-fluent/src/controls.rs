@@ -25,17 +25,17 @@ pub struct ToggleButtonProps {
 #[derive(Default)]
 pub struct ToggleButton;
 
-#[component]
+#[view]
 impl View for ToggleButton {
     type Props = ToggleButtonProps;
     fn render(&self, props: Props<ToggleButtonProps>) -> Template {
-        view! {
+        template! {
             <button
                 role="switch" checked={props.bind().get()} label={props.label()} disabled={props.disabled()}
                 style={[STANDARD, if props.bind().get() { ON } else { Style::NONE }, props.style()]}
                 on:click={|_| props.bind().update(|on| *on = !*on)}
             >
-                {props.icon().map(|icon| view! {
+                {props.icon().map(|icon| template! {
                     <icon src={icon.clone()} style={[ICON, if props.bind().get() { ON_INK } else { Style::NONE }]} />
                 })}
                 {props.children()}
@@ -70,13 +70,13 @@ pub struct RepeatButtonProps {
 #[derive(Default)]
 pub struct RepeatButton;
 
-#[component]
+#[view]
 impl View for RepeatButton {
     type Props = RepeatButtonProps;
     fn render(&self, props: Props<RepeatButtonProps>) -> Template {
         let held = Held::default();
         let (down, up, out) = (held.clone(), held.clone(), held);
-        view! {
+        template! {
             <button
                 label={props.label()} disabled={props.disabled()} style={[STANDARD, props.style()]}
                 on:pointerdown={|_| {
@@ -114,11 +114,11 @@ pub struct HyperlinkProps {
 #[derive(Default)]
 pub struct HyperlinkButton;
 
-#[component]
+#[view]
 impl View for HyperlinkButton {
     type Props = HyperlinkProps;
     fn render(&self, props: Props<HyperlinkProps>) -> Template {
-        view! {
+        template! {
             <button role="link" label={props.text()} disabled={props.disabled()} style={[LINK, props.style()]}
                 on:click={|_| props.on_click().call(())}
             >
@@ -153,11 +153,11 @@ pub struct ToggleSwitchProps {
 #[derive(Default)]
 pub struct ToggleSwitch;
 
-#[component]
+#[view]
 impl View for ToggleSwitch {
     type Props = ToggleSwitchProps;
     fn render(&self, props: Props<ToggleSwitchProps>) -> Template {
-        view! {
+        template! {
             <box style={[COLUMN, props.style()]}>
                 <text decorative style={BODY}>{props.header()}</text>
                 <box style={LINE}>
@@ -200,7 +200,7 @@ pub struct RatingControl;
 
 const STAR: &str = "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z";
 
-#[component]
+#[view]
 impl View for RatingControl {
     type Props = RatingProps;
     fn render(&self, props: Props<RatingProps>) -> Template {
@@ -254,15 +254,15 @@ impl View for RatingControl {
                     let (part, is_average) = filled();
                     let ink = if is_average { FULL_SHOWN } else { ink.clone() };
                     if part >= 1.0 {
-                        return view! { <icon path={STAR} style={[STAR_INK, ink]} /> };
+                        return template! { <icon path={STAR} style={[STAR_INK, ink]} /> };
                     }
                     let width = 16.0 * part;
-                    view! {
+                    template! {
                         <box style={[STAR_INK, BASE]}>
                             <icon path={STAR} stroke={1.4} style={STAR_INK} />
                             {(part > 0.0).then(|| {
                                 let ink = ink.clone();
-                                view! {
+                                template! {
                                     <box style={[PART, css! { width: {width}px; }]}>
                                         <icon path={STAR} style={[STAR_INK, ink]} />
                                     </box>
@@ -271,7 +271,7 @@ impl View for RatingControl {
                         </box>
                     }
                 };
-                view! {
+                template! {
                     <box
                         style={STAR_BOX}
                         on:pointerenter={|_| {
@@ -291,7 +291,7 @@ impl View for RatingControl {
                 }
             }
         };
-        view! {
+        template! {
             <box style={[LINE, props.style()]}>
                 <box
                     role="slider" label={format!("{}, {} of {}", props.label(), props.bind().get(), props.max())}
@@ -301,7 +301,7 @@ impl View for RatingControl {
                 >
                     {repeat(stars(), |i| *i, star.clone())}
                 </box>
-                {(!props.caption().is_empty()).then(|| view! { <text style={CAPTION}>{props.caption()}</text> })}
+                {(!props.caption().is_empty()).then(|| template! { <text style={CAPTION}>{props.caption()}</text> })}
             </box>
         }
     }

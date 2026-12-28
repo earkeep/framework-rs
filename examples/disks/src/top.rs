@@ -123,14 +123,14 @@ pub struct Top {
     widths: Value<BTreeMap<usize, f32>>,
 }
 
-#[component]
+#[view]
 impl View for Top {
     type Vm = dyn TopViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box style={TOP} role="group" label="Disk">
-                {vm.volume().map(|v| view! { {volume(v)} })}
+                {vm.volume().map(|v| template! { {volume(v)} })}
                 <box style={LINE}>
                     <Segmented
                         label="Place" style={PLACES} options={vm.places()} bind={Value::new(vm.place())}
@@ -138,9 +138,9 @@ impl View for Top {
                     />
                     <text style={STATUS} role="status">{status(vm.state(), &vm.counted())}</text>
                     {if vm.state() == State::Scanning {
-                        view! { <Button style={ACTION} on:click={vm.stop}>"Stop"</Button> }
+                        template! { <Button style={ACTION} on:click={vm.stop}>"Stop"</Button> }
                     } else {
-                        view! {
+                        template! {
                             <Button
                                 style={ACTION} shortcut="cmd+r" disabled={matches!(vm.state(), State::Removing { .. })}
                                 on:click={vm.rescan}
@@ -149,23 +149,23 @@ impl View for Top {
                     }}
                 </box>
                 <box style={WAY} role="navigation" label="Folder" on:resize={|e| self.room.set(e.bounds().w)}>
-                    {repeat(self.shown(&vm.way()), |s| s.clone(), |s| view! {
+                    {repeat(self.shown(&vm.way()), |s| s.clone(), |s| template! {
                         {match s.clone() {
-                            Shown::Hidden(names) => view! { <text style={[STEP, FIXED]} label={names.clone()}>"…"</text> },
-                            Shown::Step(step, true) => view! { <text style={[STEP, HERE]}>{step.name.clone()}</text> },
-                            Shown::Step(Step { id: Some(id), name }, _) => view! {
+                            Shown::Hidden(names) => template! { <text style={[STEP, FIXED]} label={names.clone()}>"…"</text> },
+                            Shown::Step(step, true) => template! { <text style={[STEP, HERE]}>{step.name.clone()}</text> },
+                            Shown::Step(Step { id: Some(id), name }, _) => template! {
                                 <button style={[STEP, FIXED, TO, room(&name)]} on:click={|_| vm.open(id)}>{name.clone()}</button>
                             },
-                            Shown::Step(step, _) => view! { <text style={[STEP, FIXED, room(&step.name)]}>{step.name.clone()}</text> },
+                            Shown::Step(step, _) => template! { <text style={[STEP, FIXED, room(&step.name)]}>{step.name.clone()}</text> },
                         }}
-                        {s.has_slash().then(|| view! { <text style={SLASH}>{MAIN_SEPARATOR_STR}</text> })}
+                        {s.has_slash().then(|| template! { <text style={SLASH}>{MAIN_SEPARATOR_STR}</text> })}
                     })}
                     // Never seen: here each step has the width that it needs.
                     <box style={RULER}>
-                        {repeat(measured(&vm.way()), |m| m.clone(), |(i, name, is_last)| view! {
+                        {repeat(measured(&vm.way()), |m| m.clone(), |(i, name, is_last)| template! {
                             <box style={MEASURED} on:resize={|e| { let w = e.bounds().w; self.widths.update(|all| _ = all.insert(i, w)) }}>
                                 <text style={[STEP, FIXED, if is_last { HERE } else { room(&name) }]}>{name.clone()}</text>
-                                {(!is_last && !is_root(&name)).then(|| view! { <text style={SLASH}>{MAIN_SEPARATOR_STR}</text> })}
+                                {(!is_last && !is_root(&name)).then(|| template! { <text style={SLASH}>{MAIN_SEPARATOR_STR}</text> })}
                             </box>
                         })}
                     </box>
@@ -274,7 +274,7 @@ fn volume(v: Volume) -> Template {
     let left = format!("{} available", words::size(v.available));
     let label = format!("{text}, {left}");
     let tone = if is_full { Tone::Danger } else { Tone::Accent };
-    view! {
+    template! {
         <box style={VOLUME} role="group" label={label.clone()}>
             <box style={FIGURES}>
                 <text style={LEFT}>{left.clone()}</text>

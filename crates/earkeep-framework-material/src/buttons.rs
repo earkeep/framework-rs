@@ -155,7 +155,7 @@ const OUTLINES: [Style; 5] = [
 ];
 
 fn glyph_of(picture: Option<Picture>, style: [Style; 3]) -> Option<Template> {
-    picture.map(|picture| view! { <icon src={picture.clone()} style={style.clone()} /> })
+    picture.map(|picture| template! { <icon src={picture.clone()} style={style.clone()} /> })
 }
 
 fn button(props: Props<ButtonProps>, paint: fn(Kind) -> Paint, outlined: bool) -> Template {
@@ -191,7 +191,7 @@ fn button(props: Props<ButtonProps>, paint: fn(Kind) -> Paint, outlined: bool) -
         let (props, color) = (props.clone(), color.clone());
         move || [ICON_SIZES[size()].clone(), color(), when(props.disabled(), &INK)]
     };
-    view! {
+    template! {
         <button
             style={style()} label={props.label()} disabled={props.disabled()} shortcut={props.shortcut()}
             on:click={|_| props.on_click().call(())} on:pointerdown={|e| down.press(e)} on:pointerup={|_| up.release()}
@@ -269,7 +269,7 @@ component! {
             let (props, color) = (props.clone(), color.clone());
             move || [ICON_SIZES[step(props.size())].clone(), color(), when(props.disabled(), &INK)]
         };
-        view! {
+        template! {
             <button
                 style={style()} label={props.label()} checked={props.bind().get()} disabled={props.disabled()}
                 on:click={|_| { props.bind().update(|on| *on = !*on); props.on_change().call(props.bind().get()) }}
@@ -371,7 +371,7 @@ fn icon_button(props: Props<IconButtonProps>, fill: Fill) -> Template {
         let (props, color) = (props.clone(), color.clone());
         move || [GLYPHS[step(props.size())].clone(), color(), when(props.disabled(), &INK)]
     };
-    view! {
+    template! {
         <button
             style={style()} label={props.label()} disabled={props.disabled()} shortcut={props.shortcut()}
             on:click={|_| props.on_click().call(())} on:pointerdown={|e| down.press(e)} on:pointerup={|_| up.release()}
@@ -397,7 +397,7 @@ const GROUP: Style = css! { display: flex; flex-wrap: wrap; align-items: center;
 
 component! {
     /// A standard button group: buttons that belong together, in a row.
-    ButtonGroup(RowsProps) => |props| view! {
+    ButtonGroup(RowsProps) => |props| template! {
         <box role="group" label={props.label()} style={[GROUP, props.style()]}>{props.children()}</box>
     };
 }
@@ -509,7 +509,7 @@ fn segments(props: Props<ChoiceProps>, look: &'static Segments) -> Template {
         let (props, at, choose) = (props.clone(), at.clone(), choose.clone());
         move |(i, text): (usize, String)| segment(props.clone(), look, i, text, at(i), Rc::new(choose.clone()))
     };
-    view! {
+    template! {
         <box role="radiogroup" label={props.label()} style={[look.group.clone(), when(props.disabled(), &look.group_disabled), props.style()]} on:keydown={|e| keys(e)}>
             {repeat(options(), |o| o.clone(), segment.clone())}
         </box>
@@ -551,14 +551,14 @@ fn segment(
     };
     let color = move || paint().content.clone();
     let (checked, focusable, has_check) = (is_on.clone(), is_on.clone(), move || look.has_check && is_on());
-    view! {
+    template! {
         <button
             ref={at} role="radio" checked={checked()} disabled={props.disabled()} focusable={focusable()}
             label={text.clone()} style={style()} on:click={|_| choose(i)} on:pointerdown={|e| down.press(e)}
             on:pointerup={|_| up.release()} on:pointerleave={|_| leave.release()}
         >
             {layer.layer(color())}
-            {has_check().then(|| view! { <icon path={paths::CHECK} stroke={2.0} style={SEGMENT_CHECK} /> })}
+            {has_check().then(|| template! { <icon path={paths::CHECK} stroke={2.0} style={SEGMENT_CHECK} /> })}
             {text.clone()}
         </button>
     }
@@ -835,7 +835,7 @@ fn trailing(props: &Props<SplitButtonProps>) -> Template {
         ($view:ident) => {{
             let (name, items) = (format!("More: {}", props.text()), props.items());
             let props = props.clone();
-            view! {
+            template! {
                 <halves::$view text="" label={name.clone()} items={items.clone()} kind={props.kind()} disabled={props.disabled()}
                     opened={SPLIT_OPENED} opened_chevron={HALF_TURN} />
             }
@@ -878,7 +878,7 @@ component! {
             let props = props.clone();
             move || trailing(&props)
         };
-        view! {
+        template! {
             <box role="group" label={props.text()} style={[SPLIT, props.style()]}>
                 <button
                     style={style()} disabled={props.disabled()} on:click={|_| props.on_click().call(())}
@@ -1029,7 +1029,7 @@ component! {
             let (props, color) = (props.clone(), color.clone());
             move || [FAB_GLYPHS[step(props.size())].clone(), color()]
         };
-        view! {
+        template! {
             <button
                 label={props.label()} style={style()} on:click={|_| props.on_click().call(())}
                 on:pointerdown={|e| down.press(e)} on:pointerup={|_| up.release()} on:pointerleave={|_| leave.release()}
@@ -1116,7 +1116,7 @@ fn fab_menu(props: Props<FabMenuProps>, anchor: ElementRef) -> Template {
         }
     };
     let (lines, close) = (props.clone(), props.clone());
-    view! {
+    template! {
         <layer modal role="menu" label={props.label()} on:dismiss={|_| props.open().set(false)} on:keydown={|e| keys(e)}>
             <box style={[FAB_MENU, place.clone()]}>
                 <box style={[FAB_ITEMS, css! { margin: 8px 0; }, start.clone()]}>{fab_items(&lines, &refs)}</box>
@@ -1131,12 +1131,12 @@ fn fab_menu(props: Props<FabMenuProps>, anchor: ElementRef) -> Template {
 fn fab_items(props: &Props<FabMenuProps>, refs: &[ElementRef]) -> Template {
     let line = |(i, (item, at)): (usize, (MenuItem, &ElementRef))| {
         let (open, action, at) = (props.open(), item.action.clone(), at.clone());
-        view! {
+        template! {
             <button
                 ref={at} role="menuitem" label={item.label.clone()} disabled={item.is_disabled} autofocus={i == 0}
                 style={FAB_ITEM} on:click={|_| { open.set(false); action.call(()) }}
             >
-                {item.icon.clone().map(|picture| view! { <icon src={picture.clone()} style={FAB_ITEM_ICON} /> })}
+                {item.icon.clone().map(|picture| template! { <icon src={picture.clone()} style={FAB_ITEM_ICON} /> })}
                 {item.label.clone()}
             </button>
         }
@@ -1157,7 +1157,7 @@ component! {
                 fab_menu(props.clone(), anchor.clone())
             }
         };
-        view! {
+        template! {
             <box ref={anchor} style={[css! { flex-shrink: 0; }, props.style()]} on:resize={|_| placed.update(|n| *n += 1)}>
                 // The button that closes the menu stands where this one is.
                 <Fab icon={props.icon()} label={props.label()} on:click={|_| props.open().set(true)}

@@ -29,23 +29,23 @@ fn questions() -> Vec<(String, Children)> {
         ("Is it styled?", "Yes, by tokens alone."),
         ("Is it animated?", "The chevron turns. What opens is there at once."),
     ]
-    .map(|(title, text)| (title.to_owned(), Children::new(move || view! { <text style={BODY}>{text}</text> })))
+    .map(|(title, text)| (title.to_owned(), Children::new(move || template! { <text style={BODY}>{text}</text> })))
     .to_vec()
 }
 /// Opening one closes the other.
 #[story]
 fn accordion() -> Story<Framed> {
-    small(|| view! { <Accordion items={questions()} open={Value::new(vec![0])} /> }, 230.0)
+    small(|| template! { <Accordion items={questions()} open={Value::new(vec![0])} /> }, 230.0)
 }
 #[story]
 fn accordion_multiple() -> Story<Framed> {
-    small(|| view! { <Accordion items={questions()} multiple open={Value::new(vec![0, 1])} /> }, 270.0)
+    small(|| template! { <Accordion items={questions()} multiple open={Value::new(vec![0, 1])} /> }, 270.0)
 }
 #[story]
 fn avatars() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Avatar name="Ada Lovelace" size={ControlSize::Small} />
                     <Avatar name="Grace Hopper" />
@@ -60,19 +60,19 @@ fn avatars() -> Story<Framed> {
 #[story]
 fn avatar_group() -> Story<Framed> {
     small(
-        || view! { <AvatarGroup label="Members" names={texts(["Ada Lovelace", "Grace Hopper", "Alan Turing", "Edsger Dijkstra", "Barbara Liskov"])} /> },
+        || template! { <AvatarGroup label="Members" names={texts(["Ada Lovelace", "Grace Hopper", "Alan Turing", "Edsger Dijkstra", "Barbara Liskov"])} /> },
         80.0,
     )
 }
 #[story]
 fn badge_outline() -> Story<Framed> {
-    small(|| view! { <box style={ROW}><OutlineBadge text="Draft" /><OutlineBadge text="v0.1.0" /></box> }, 70.0)
+    small(|| template! { <box style={ROW}><OutlineBadge text="Draft" /><OutlineBadge text="v0.1.0" /></box> }, 70.0)
 }
 #[story]
 fn card_with_header() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <Card>
                     <CardHeader title="Log in" detail="With the address you signed up with."><LinkButton>"Sign up"</LinkButton></CardHeader>
                     <TextField label="Email" placeholder="ada@example.com" bind={Value::default()} />
@@ -87,7 +87,7 @@ fn card_with_header() -> Story<Framed> {
 fn empty() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <Empty icon={Some(icons::rows().into())} title="No projects yet" detail="Create one, or bring one that you have.">
                     <Button kind={Kind::Primary}>"Create a project"</Button>
                     <Button>"Import"</Button>
@@ -100,7 +100,7 @@ fn empty() -> Story<Framed> {
 #[story]
 fn kbd() -> Story<Framed> {
     small(
-        || view! { <box style={ROW}><Kbd keys={texts(["⌘", "K"])} /><Kbd keys={texts(["Ctrl", "Shift", "P"])} /><Kbd keys={texts(["Esc"])} /></box> },
+        || template! { <box style={ROW}><Kbd keys={texts(["⌘", "K"])} /><Kbd keys={texts(["Ctrl", "Shift", "P"])} /><Kbd keys={texts(["Esc"])} /></box> },
         70.0,
     )
 }
@@ -108,7 +108,7 @@ fn kbd() -> Story<Framed> {
 fn separators() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <Separator />
                 <Separator text="or continue with" />
                 <box style={TOP}>
@@ -123,7 +123,7 @@ fn separators() -> Story<Framed> {
 fn skeleton() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Skeleton style={css! { width: 48px; height: 48px; border-radius: 24px; }} />
                     <box style={css! { display: flex; flex-direction: column; gap: 8px; }}>
@@ -138,7 +138,7 @@ fn skeleton() -> Story<Framed> {
 }
 #[story]
 fn spinner_in_a_button() -> Story<Framed> {
-    small(|| view! { <box style={ROW}><Button disabled><Spinner />"Saving"</Button></box> }, 80.0)
+    small(|| template! { <box style={ROW}><Button disabled><Spinner />"Saving"</Button></box> }, 80.0)
 }
 
 fn columns() -> Vec<Column> {
@@ -158,13 +158,13 @@ fn invoices() -> Vec<OutlineRow> {
 /// Press a heading to sort, and pull the edge of a column to change its width.
 #[story]
 fn table() -> Story<Framed> {
-    small(|| view! { <Table label="Invoices" columns={columns()} rows={invoices()} /> }, 200.0)
+    small(|| template! { <Table label="Invoices" columns={columns()} rows={invoices()} /> }, 200.0)
 }
 #[story]
 fn table_sorted_and_selected() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <Table
                     label="Invoices" columns={columns()} rows={invoices()} multiple selected={Value::new(texts(["INV001", "INV003"]))}
                     sort={Value::new(Some(Sort { column: 2, descending: true }))}

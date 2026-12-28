@@ -8,10 +8,10 @@
 //! struct Page {
 //!     is_on: Value<bool>,
 //! }
-//! #[component]
+//! #[view]
 //! impl View for Page {
 //!     fn render(self: Rc<Self>) -> Template {
-//!         view! {
+//!         template! {
 //!             <Switch label="Sync" bind={self.is_on.clone()} />
 //!             <Button kind={Kind::Primary} on:click={|_| self.is_on.set(true)}>"Turn on"</Button>
 //!         }

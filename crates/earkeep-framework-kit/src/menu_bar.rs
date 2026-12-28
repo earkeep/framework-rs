@@ -172,7 +172,7 @@ pub fn menu_bar(props: Props<MenuBarProps>, look: &'static MenuBarLook) -> Templ
             let (show, shut, open) = (show.clone(), open.clone(), is_open.clone());
             let focus = at.clone();
             let access = name.chars().next().filter(|_| props.access_keys()).map(|c| format!("alt+{c}"));
-            view! {
+            template! {
                 <button
                     ref={title(i)} role="menuitem" label={name.clone()} focusable={at.get() == i}
                     style={[look.title.clone(), if open() { look.title_open.clone() } else { Style::NONE }]}
@@ -190,7 +190,7 @@ pub fn menu_bar(props: Props<MenuBarProps>, look: &'static MenuBarLook) -> Templ
             }
         }
     };
-    view! {
+    template! {
         <box
             role="menubar" label={props.label()} style={[look.bar.clone(), props.style()]} on:keydown={|e| keys(e)}
             on:resize={|_| measured.update(|n| *n += 1)}

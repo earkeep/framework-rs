@@ -23,13 +23,13 @@ pub struct GroupBoxProps {
 #[derive(Default)]
 pub struct GroupBox;
 
-#[component]
+#[view]
 impl View for GroupBox {
     type Props = GroupBoxProps;
     fn render(&self, props: Props<GroupBoxProps>) -> Template {
-        view! {
+        template! {
             <box role="group" label={props.title()} style={[GROUP, props.style()]}>
-                {(!props.title().is_empty()).then(|| view! { <text style={GROUP_TITLE}>{props.title()}</text> })}
+                {(!props.title().is_empty()).then(|| template! { <text style={GROUP_TITLE}>{props.title()}</text> })}
                 <box style={GROUP_BOX}>{props.children()}</box>
             </box>
         }
@@ -66,14 +66,14 @@ pub struct LabelProps {
 
 fn label_icon(props: &Props<LabelProps>, tone: Style) -> Option<Template> {
     let icon = props.icon()?;
-    Some(view! { <icon src={icon.clone()} style={[LABEL_ICON, tone.clone()]} /> })
+    Some(template! { <icon src={icon.clone()} style={[LABEL_ICON, tone.clone()]} /> })
 }
 
 /// Static text, with a symbol in front if it helps.
 #[derive(Default)]
 pub struct Label;
 
-#[component]
+#[view]
 impl View for Label {
     type Props = LabelProps;
     fn render(&self, props: Props<LabelProps>) -> Template {
@@ -88,7 +88,7 @@ impl View for Label {
             }
         };
         let (of_icon, of_text) = (tone.clone(), tone.clone());
-        view! {
+        template! {
             <box style={[LABEL, props.style()]}>
                 {label_icon(&props, of_icon())}
                 <text style={[LABEL_TEXT, of_text()]}>{props.text()}</text>
@@ -116,10 +116,10 @@ pub struct DisclosureProps {
 pub struct Disclosure;
 
 fn disclosed(props: Props<DisclosureProps>) -> Template {
-    view! { <box style={DISCLOSED}>{props.children()}</box> }
+    template! { <box style={DISCLOSED}>{props.children()}</box> }
 }
 
-#[component]
+#[view]
 impl View for Disclosure {
     type Props = DisclosureProps;
     fn render(&self, props: Props<DisclosureProps>) -> Template {
@@ -133,7 +133,7 @@ impl View for Disclosure {
                 }
             }
         };
-        view! {
+        template! {
             <box style={[DISCLOSURE, props.style()]}>
                 <button
                     label={props.title()} checked={props.open().get()} style={TRIANGLE_ROW}
@@ -169,7 +169,7 @@ pub struct DisclosureButtonProps {
 #[derive(Default)]
 pub struct DisclosureButton;
 
-#[component]
+#[view]
 impl View for DisclosureButton {
     type Props = DisclosureButtonProps;
     fn render(&self, props: Props<DisclosureButtonProps>) -> Template {
@@ -183,7 +183,7 @@ impl View for DisclosureButton {
                 }
             }
         };
-        view! {
+        template! {
             <button
                 label={props.label()} checked={props.open().get()} style={[PUSH_DISCLOSURE, props.style()]}
                 on:click={|_| props.open().toggle()}
@@ -291,7 +291,7 @@ fn card(grid: Grid, i: usize, item: CollectionItem) -> Template {
     };
     let (click, open) = (grid.clone(), grid.clone());
     let name = if item.detail.is_empty() { item.title.clone() } else { format!("{}, {}", item.title, item.detail) };
-    view! {
+    template! {
         <box
             ref={grid.at(i)} role="listitem" label={name.clone()} checked={is_on()} focusable={home()} style={ITEM}
             on:click={|_| click.choose(i)} on:dblclick={|_| open.props.on_open().call(i)}
@@ -302,7 +302,7 @@ fn card(grid: Grid, i: usize, item: CollectionItem) -> Template {
             <text style={[ITEM_TITLE, if named() { css! { background: $accent; color: $on-accent; } } else { Style::NONE }]}>
                 {item.title.clone()}
             </text>
-            {(!item.detail.is_empty()).then(|| view! { <text style={ITEM_DETAIL}>{item.detail.clone()}</text> })}
+            {(!item.detail.is_empty()).then(|| template! { <text style={ITEM_DETAIL}>{item.detail.clone()}</text> })}
         </box>
     }
 }
@@ -313,7 +313,7 @@ const ITEM_TITLE: Style =
     css! { padding: 0 5px; border-radius: 4px; font-family: $sans; font-size: 12px; color: $ink; text-align: center; };
 const ITEM_DETAIL: Style = css! { font-family: $sans; font-size: 10px; color: $text-2; };
 
-#[component]
+#[view]
 impl View for Collection {
     type Props = CollectionProps;
     fn render(&self, props: Props<CollectionProps>) -> Template {
@@ -330,7 +330,7 @@ impl View for Collection {
             let grid = grid.clone();
             move |(i, item): (usize, CollectionItem)| card(grid.clone(), i, item)
         };
-        view! {
+        template! {
             <box role="list" label={props.label()} style={[COLLECTION, props.style()]} on:keydown={|e| keys(e)}>
                 {repeat(items(), |i| (i.0, i.1.title.clone(), i.1.detail.clone()), one.clone())}
             </box>
@@ -435,14 +435,14 @@ fn entry(browser: Browser, depth: usize, row: OutlineRow, is_home: bool) -> Temp
     };
     let text = row.cells.first().cloned().unwrap_or_default();
     let has_children = !row.children.is_empty();
-    view! {
+    template! {
         <box
             ref={browser.at(&key)} role="listitem" label={text.clone()} checked={is_on()} focusable={is_home}
             style={[ENTRY, if tone() { css! { background: $accent; } } else { Style::NONE }]} on:click={|_| click()}
         >
-            {row.icon.clone().map(|icon| view! { <icon src={icon.clone()} style={ENTRY_ICON} /> })}
+            {row.icon.clone().map(|icon| template! { <icon src={icon.clone()} style={ENTRY_ICON} /> })}
             <text style={[ENTRY_TEXT, if ink() { css! { color: $on-accent; } } else { Style::NONE }]}>{text.clone()}</text>
-            {has_children.then(|| view! { <icon path="M9 6l6 6-6 6" stroke={2.5} style={ENTRY_MORE} /> })}
+            {has_children.then(|| template! { <icon path="M9 6l6 6-6 6" stroke={2.5} style={ENTRY_MORE} /> })}
         </box>
     }
 }
@@ -464,7 +464,7 @@ fn column(browser: Browser, depth: usize, rows: Vec<OutlineRow>) -> Template {
         })
         .collect();
     let name = format!("Column {}", depth + 1);
-    view! {
+    template! {
         <box role="list" label={name.clone()} style={COLUMN}>
             {repeat(lines.clone(), |l| (l.0.key.clone(), l.1), move |(row, is_home)| entry(browser.clone(), depth, row, is_home))}
         </box>
@@ -475,7 +475,7 @@ const COLUMN: Style = css! {
     border-right: 1px solid $border;
 };
 
-#[component]
+#[view]
 impl View for ColumnView {
     type Props = ColumnViewProps;
     fn render(&self, props: Props<ColumnViewProps>) -> Template {
@@ -496,7 +496,7 @@ impl View for ColumnView {
             let browser = browser.clone();
             move |(depth, rows): (usize, Vec<OutlineRow>)| column(browser.clone(), depth, rows)
         };
-        view! {
+        template! {
             <box role="group" label={props.label()} style={[BROWSER, props.style()]} on:keydown={|e| keys(e)}>
                 {repeat(columns(), {
                     let path = path.clone();
@@ -538,10 +538,10 @@ fn step(props: Props<PathControlProps>, i: usize, name: String) -> Template {
         move || props.on_choose().call(i)
     };
     let label = name.clone();
-    view! {
-        {(i > 0).then(|| view! { <icon path="M9 6l6 6-6 6" stroke={2.0} style={SEPARATOR} /> })}
+    template! {
+        {(i > 0).then(|| template! { <icon path="M9 6l6 6-6 6" stroke={2.0} style={SEPARATOR} /> })}
         <button label={label.clone()} style={STEP} on:click={|_| choose()}>
-            {props.icon().map(|icon| view! { <icon src={icon.clone()} style={STEP_ICON} /> })}
+            {props.icon().map(|icon| template! { <icon src={icon.clone()} style={STEP_ICON} /> })}
             <text style={[STEP_TEXT, if is_last() { css! { font-weight: 600; } } else { Style::NONE }]}>{name.clone()}</text>
         </button>
     }
@@ -552,7 +552,7 @@ const STEP_ICON: Style = css! { width: 13px; height: 13px; color: $accent; };
 const STEP_TEXT: Style =
     css! { font-family: $sans; font-size: 12px; font-weight: 400; color: $ink; white-space: nowrap; };
 
-#[component]
+#[view]
 impl View for PathControl {
     type Props = PathControlProps;
     fn render(&self, props: Props<PathControlProps>) -> Template {
@@ -564,7 +564,7 @@ impl View for PathControl {
             let props = props.clone();
             move |(i, name): (usize, String)| step(props.clone(), i, name)
         };
-        view! {
+        template! {
             <box role="navigation" label={props.label()} style={[PATH, props.style()]}>
                 {repeat(steps(), |s| s.clone(), one.clone())}
             </box>
@@ -589,14 +589,14 @@ pub struct ScrollViewProps {
 #[derive(Default)]
 pub struct ScrollView;
 
-#[component]
+#[view]
 impl View for ScrollView {
     type Props = ScrollViewProps;
     fn render(&self, props: Props<ScrollViewProps>) -> Template {
-        view! {
+        template! {
             <box style={[SCROLL_VIEW, props.style()]}>
                 <box role="group" label={props.label()} style={SCROLLER}>{props.children()}</box>
-                {props.edge().then(|| view! { <box style={EDGE} /> <box style={BOTTOM_EDGE} /> })}
+                {props.edge().then(|| template! { <box style={EDGE} /> <box style={BOTTOM_EDGE} /> })}
             </box>
         }
     }
@@ -627,11 +627,11 @@ pub struct ImageViewProps {
 #[derive(Default)]
 pub struct ImageView;
 
-#[component]
+#[view]
 impl View for ImageView {
     type Props = ImageViewProps;
     fn render(&self, props: Props<ImageViewProps>) -> Template {
-        view! { <image src={Some(props.src())} label={props.label()} style={[IMAGE, props.style()]} /> }
+        template! { <image src={Some(props.src())} label={props.label()} style={[IMAGE, props.style()]} /> }
     }
 }
 const IMAGE: Style = css! { width: 120px; height: 80px; object-fit: contain; border-radius: 8px; color: $text-2; };
@@ -650,10 +650,10 @@ pub struct ImageWellProps {
 pub struct ImageWell;
 
 fn held_picture(picture: Picture) -> Template {
-    view! { <image src={Some(picture.clone())} label="" style={WELL_PICTURE} /> }
+    template! { <image src={Some(picture.clone())} label="" style={WELL_PICTURE} /> }
 }
 
-#[component]
+#[view]
 impl View for ImageWell {
     type Props = ImageWellProps;
     fn render(&self, props: Props<ImageWellProps>) -> Template {
@@ -673,7 +673,7 @@ impl View for ImageWell {
                 }
             }
         };
-        view! {
+        template! {
             <box role="group" label={name()} focusable style={[WELL, props.style()]} on:keydown={|e| keys(e)}>
                 {props.bind().get().map(held_picture)}
             </box>
@@ -701,11 +701,11 @@ pub struct TextViewProps {
 #[derive(Default)]
 pub struct TextView;
 
-#[component]
+#[view]
 impl View for TextView {
     type Props = TextViewProps;
     fn render(&self, props: Props<TextViewProps>) -> Template {
-        view! {
+        template! {
             <textarea label={props.label()} bind={props.bind()} readonly={props.readonly()} style={[TEXT_VIEW, props.style()]} />
         }
     }

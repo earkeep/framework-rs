@@ -61,7 +61,7 @@ fn full_screen_dialog(props: Props<FullScreenDialogProps>) -> Template {
         let props = props.clone();
         move || props.open().get().then(|| dialog_window(&props))
     };
-    view! { {shown()} }
+    template! { {shown()} }
 }
 
 fn dialog_window(props: &Props<FullScreenDialogProps>) -> Template {
@@ -73,7 +73,7 @@ fn dialog_window(props: &Props<FullScreenDialogProps>) -> Template {
             props.open().set(false);
         })
     };
-    view! {
+    template! {
         <layer modal label={props.title()} on:dismiss={|_| props.open().set(false)}>
             <box style={[WINDOW, props.style()]}>
                 <box style={HEADER}>
@@ -115,7 +115,7 @@ fn search_view(props: Props<SearchViewProps>) -> Template {
         let props = props.clone();
         move || props.open().get().then(|| search_window(&props))
     };
-    view! { {shown()} }
+    template! { {shown()} }
 }
 
 fn search_window(props: &Props<SearchViewProps>) -> Template {
@@ -140,7 +140,7 @@ fn search_window(props: &Props<SearchViewProps>) -> Template {
         let props = props.clone();
         move |text: String| found(&props, text)
     };
-    view! {
+    template! {
         <layer modal label={props.label()} on:dismiss={|_| props.open().set(false)}>
             <box style={[WINDOW, props.style()]}>
                 <box style={SEARCH_HEADER}>
@@ -158,7 +158,7 @@ fn search_window(props: &Props<SearchViewProps>) -> Template {
 fn found(props: &Props<SearchViewProps>, text: String) -> Template {
     let props = props.clone();
     let value = text.clone();
-    view! {
+    template! {
         <button label={text.clone()} style={RESULT} on:click={|_| choose(&props, value.clone())}>
             <text style={RESULT_TEXT}>{text.clone()}</text>
         </button>

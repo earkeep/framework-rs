@@ -139,10 +139,10 @@ pub fn split(props: Props<SplitProps>, look: &'static SplitLook) -> Template {
         let (props, pane) = (props.clone(), pane.clone());
         move || {
             let (props, pane) = (props.clone(), pane.clone());
-            view! { <box style={[look.first.clone(), pane()]}>{props.first()}</box> }
+            template! { <box style={[look.first.clone(), pane()]}>{props.first()}</box> }
         }
     };
-    view! {
+    template! {
         <box ref={frame} style={[direction(), look.frame.clone(), props.style()]}>
             {(!props.collapsed().get()).then(&first)}
             <box

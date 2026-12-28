@@ -173,12 +173,12 @@ const FORMATS: [(Inline, &str, fn() -> Svg, &str); 4] = [
 #[derive(Default)]
 pub struct Toolbar;
 
-#[component]
+#[view]
 impl View for Toolbar {
     type Vm = dyn ToolbarViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             // The window is also moved by the room around a bar that floats.
             <box style={AROUND}>
                 <box style={BAR.then(&floating())} role="toolbar" label="Formatting" on:keydown$window={|e| {
@@ -190,7 +190,7 @@ impl View for Toolbar {
                     }
                 }}>
                     {if vm.mode() == Mode::View {
-                        view! { <text style={NAME} role="heading">{vm.name()}</text> }
+                        template! { <text style={NAME} role="heading">{vm.name()}</text> }
                     } else if vm.linking() {
                         link_form(&vm)
                     } else {
@@ -215,7 +215,7 @@ fn mode_name(mode: Mode) -> &'static str {
 
 fn tools(vm: &Rc<dyn ToolbarViewModel>) -> Template {
     let vm = vm.clone();
-    view! {
+    template! {
         <box style={TOOLS} on:pointerdown={|e| e.prevent_default()}>
             <Tooltip text="Undo">
                 <IconButton style={TOOL} icon={undo()} label="Undo" shortcut="cmd+z" disabled={!vm.can_undo()} on:click={vm.undo} />
@@ -231,7 +231,7 @@ fn tools(vm: &Rc<dyn ToolbarViewModel>) -> Template {
                 disabled={vm.block().is_none()} items={blocks(&vm)}
             />
             <box style={LINE} />
-            {FORMATS.into_iter().map(|(kind, name, icon, keys)| view! {
+            {FORMATS.into_iter().map(|(kind, name, icon, keys)| template! {
                 <Tooltip text={name}>
                     <IconButton
                         style={TOOL} icon={icon()} label={name} shortcut={keys} disabled={!vm.has_words()}
@@ -253,7 +253,7 @@ fn tools(vm: &Rc<dyn ToolbarViewModel>) -> Template {
                 />
             </Tooltip>
             {match vm.comment() {
-                Some(Err(why)) => Some(view! { <text style={WHY}>{why.text()}</text> }),
+                Some(Err(why)) => Some(template! { <text style={WHY}>{why.text()}</text> }),
                 _ => None,
             }}
         </box>
@@ -285,14 +285,14 @@ fn block_name(kind: Option<Block>) -> &'static str {
 
 fn link_form(vm: &Rc<dyn ToolbarViewModel>) -> Template {
     let vm = vm.clone();
-    view! {
+    template! {
         <form
             style={LINKING} on:submit={vm.apply_link}
             on:keydown={|e| if &*e.key.key == "Escape" { e.prevent_default(); vm.cancel_link() }}
         >
             <TextField label="Link" bare placeholder="https://" style={FIELD} bind={vm.link().clone()} autofocus />
             <Button kind={Kind::Primary} on:click={vm.apply_link}>"Apply"</Button>
-            {vm.has_link().then(|| view! { <Button kind={Kind::Plain} on:click={vm.remove_link}>"Remove"</Button> })}
+            {vm.has_link().then(|| template! { <Button kind={Kind::Plain} on:click={vm.remove_link}>"Remove"</Button> })}
             <Button kind={Kind::Plain} on:click={vm.cancel_link}>"Cancel"</Button>
         </form>
     }

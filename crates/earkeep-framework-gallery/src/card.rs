@@ -12,7 +12,7 @@ pub struct CommentCard {
     card: ElementRef,
 }
 
-#[component]
+#[view]
 impl View for CommentCard {
     type Vm = dyn StageViewModel;
 
@@ -31,10 +31,10 @@ impl View for CommentCard {
 
     fn render(self: Rc<Self>, stage: Rc<Self::Vm>) -> Template {
         let vm = stage.gallery();
-        view! {
+        template! {
             <box style={CARD} role="dialog" label="Comment" ref={self.card} on:pointerdown={|e| e.stop()}>
                 {vm.card().map(|card| if card.editing { editor(&card, &vm) } else { reader(&card, &vm) })}
-                {vm.error().map(|e| view! { <text style={ERROR} role="alert">{e.clone()}</text> })}
+                {vm.error().map(|e| template! { <text style={ERROR} role="alert">{e.clone()}</text> })}
             </box>
         }
     }
@@ -44,9 +44,9 @@ fn head(card: &Card) -> Template {
     let name = card.comment.target.name();
     let name = card.number.map_or_else(|| name.clone(), |n| format!("#{n} · {name}"));
     let source = card.comment.target.source.clone();
-    view! {
+    template! {
         <text style={NAME}>{name.clone()}</text>
-        {source.clone().map(|s| view! { <text style={SOURCE}>{s.clone()}</text> })}
+        {source.clone().map(|s| template! { <text style={SOURCE}>{s.clone()}</text> })}
     }
 }
 
@@ -54,9 +54,9 @@ fn reader(card: &Card, vm: &Rc<dyn GalleryViewModel>) -> Template {
     let (vm, comment) = (vm.clone(), card.comment.clone());
     let change = comment.proposed_text.clone().map(|new| (comment.target.text.clone().unwrap_or_default(), new));
     let head = head(card);
-    let rest = view! {
-        {(!comment.comment.is_empty()).then(|| view! { <text style={SAID}>{comment.comment.clone()}</text> })}
-        {change.clone().map(|(old, new)| view! {
+    let rest = template! {
+        {(!comment.comment.is_empty()).then(|| template! { <text style={SAID}>{comment.comment.clone()}</text> })}
+        {change.clone().map(|(old, new)| template! {
             <text style={SAID}><span style={OLD}>{old.clone()}</span>" "<span style={NEW}>{new.clone()}</span></text>
         })}
         <box style={ACTIONS}>
@@ -87,10 +87,10 @@ fn editor(card: &Card, vm: &Rc<dyn GalleryViewModel>) -> Template {
         }
     };
     let head = head(card);
-    let rest = view! {
+    let rest = template! {
         <box style={FIELDS} on:keydown$capture={|e| keys(e)}>
             <textarea style={FIELD} label="Comment" placeholder="What should change here?" bind={vm.text()} autofocus />
-            {copy.then(|| view! {
+            {copy.then(|| template! {
                 <text style={HINT}>"Text: edit it to propose another one"</text>
                 <textarea style={COPY} label="Proposed text" bind={vm.copy()} />
             })}

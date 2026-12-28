@@ -67,19 +67,19 @@ fn arrow(key: &str, now: usize, count: usize) -> Option<usize> {
 
 pub fn button(props: Props<ButtonProps>, look: &'static ButtonLook) -> Template {
     let of = |kind: Kind| &look.kinds[Kind::ALL.iter().position(|k| *k == kind).unwrap_or(1)];
-    view! {
+    template! {
         <button
             style={[look.base.clone(), of(props.kind()).base.clone(), props.style()]} label={props.label()}
             disabled={props.disabled()} shortcut={props.shortcut()} on:click={|_| props.on_click().call(())}
         >
-            {props.icon().map(|icon| view! { <icon src={icon.clone()} style={of(props.kind()).icon.clone()} /> })}
+            {props.icon().map(|icon| template! { <icon src={icon.clone()} style={of(props.kind()).icon.clone()} /> })}
             {props.children()}
         </button>
     }
 }
 
 pub fn icon_button(props: Props<IconButtonProps>, look: &'static IconButtonLook) -> Template {
-    view! {
+    template! {
         <button
             style={[look.base.clone(), when(props.chosen(), &look.on), props.style()]} label={props.label()}
             disabled={props.disabled()} shortcut={props.shortcut()} on:click={|_| props.on_click().call(())}
@@ -100,7 +100,7 @@ pub fn switch(props: Props<ToggleProps>, look: &'static SwitchLook) -> Template 
         let props = props.clone();
         move || props.bind().get()
     };
-    view! {
+    template! {
         <button
             role="switch" label={props.label()} checked={props.bind().get()} disabled={props.disabled()}
             style={[look.track.clone(), when(props.bind().get(), &look.track_on), props.style()]}
@@ -134,12 +134,12 @@ pub fn checkbox(props: Props<ToggleProps>, look: &'static CheckboxLook) -> Templ
         let is_mixed = is_mixed.clone();
         move || {
             let path = if is_mixed() { DASH } else { CHECK };
-            view! { <icon path={path} stroke={3.0} style={look.check.clone()} /> }
+            template! { <icon path={path} stroke={3.0} style={look.check.clone()} /> }
         }
     };
     let (marked, drawn) = (is_marked.clone(), is_marked);
     let mixed = is_mixed;
-    view! {
+    template! {
         <button
             role="checkbox" label={props.label()} checked={props.bind().get()} indeterminate={mixed()}
             disabled={props.disabled()} style={[look.row.clone(), props.style()]} on:click={|_| click()}
@@ -147,7 +147,7 @@ pub fn checkbox(props: Props<ToggleProps>, look: &'static CheckboxLook) -> Templ
             <box style={[look.mark.clone(), when(marked(), &look.mark_on)]}>
                 {drawn().then(&tick)}
             </box>
-            {(!props.bare()).then(|| view! { <text style={look.text.clone()}>{props.label()}</text> })}
+            {(!props.bare()).then(|| template! { <text style={look.text.clone()}>{props.label()}</text> })}
         </button>
     }
 }
@@ -183,19 +183,19 @@ pub fn choice(props: Props<ChoiceProps>, look: &'static ChoiceLook, role: Choice
         let props = props.clone();
         move || props.options().into_iter().enumerate().collect::<Vec<_>>()
     };
-    view! {
+    template! {
         <box role={group} label={props.label()} style={[look.group.clone(), props.style()]} on:keydown={|e| keys(e)}>
-            {repeat(options(), |o| o.clone(), |(i, text)| view! {
+            {repeat(options(), |o| o.clone(), |(i, text)| template! {
                 <button
                     ref={refs.get(i)} role={item} checked={props.bind().get() == i} disabled={props.disabled()}
                     focusable={props.bind().get() == i} label={text.clone()}
                     style={[look.item.clone(), when(props.bind().get() == i, &look.item_on)]}
                     on:click={|_| { props.bind().set(i); props.on_change().call(i) }}
                 >
-                    {look.mark.as_ref().map(|mark| view! {
+                    {look.mark.as_ref().map(|mark| template! {
                         <box style={[mark.clone(), when(props.bind().get() == i, &look.mark_on)]} />
                     })}
-                    {look.check.as_ref().filter(|_| props.bind().get() == i).map(|check| view! {
+                    {look.check.as_ref().filter(|_| props.bind().get() == i).map(|check| template! {
                         <icon path={CHECK} stroke={2.5} style={check.clone()} />
                     })}
                     <text style={[look.text.clone(), when(props.bind().get() == i, &look.text_on)]}>{text.clone()}</text>
@@ -228,16 +228,16 @@ pub fn navigation(props: Props<NavigationProps>, look: &'static NavigationLook) 
         let props = props.clone();
         move || props.places().into_iter().enumerate().collect::<Vec<_>>()
     };
-    view! {
+    template! {
         <box role="navigation" label={props.label()} style={[look.group.clone(), props.style()]} on:keydown={|e| keys(e)}>
-            {repeat(places(), |p| (p.0, p.1.label.clone()), |(i, place)| view! {
+            {repeat(places(), |p| (p.0, p.1.label.clone()), |(i, place)| template! {
                 <button
                     ref={refs.get(i)} checked={props.bind().get() == i} focusable={props.bind().get() == i}
                     label={match count_of(&props, i) { Some(n) => format!("{}, {n}", place.label), None => place.label.clone() }}
                     style={[look.item.clone(), when(props.bind().get() == i, &look.item_on)]}
                     on:click={|_| { props.bind().set(i); props.on_change().call(i) }}
                 >
-                    {look.mark.as_ref().map(|mark| view! {
+                    {look.mark.as_ref().map(|mark| template! {
                         <box style={[mark.clone(), when(props.bind().get() == i, &look.mark_on)]} />
                     })}
                     <box style={[look.pill.clone(), when(props.bind().get() == i, &look.pill_on)]}>
@@ -249,7 +249,7 @@ pub fn navigation(props: Props<NavigationProps>, look: &'static NavigationLook) 
                     // Beside the label: under the icon in a rail, and at the far end of a wide row.
                     <box style={LABELLED}>
                         <text style={[look.text.clone(), when(props.bind().get() == i, &look.text_on)]}>{place.label.clone()}</text>
-                        {count_of(&props, i).map(|n| view! {
+                        {count_of(&props, i).map(|n| template! {
                             <text style={[look.text.clone(), when(props.bind().get() == i, &look.text_on), AT_END]}>{n}</text>
                         })}
                     </box>
@@ -335,7 +335,7 @@ pub fn slider(props: Props<SliderProps>, look: &'static SliderLook) -> Template 
         }
     };
     let (fill, thumb) = (part.clone(), part);
-    view! {
+    template! {
         <box
             role="slider" label={props.label()} focusable={!props.disabled()}
             range={Range { now: props.bind().get(), min: props.min(), max: props.max() }}
@@ -482,7 +482,7 @@ fn affix(text: Str, shown: bool, at: Style, wide: Value<f32>, size: Style) -> Te
     } else {
         css! { opacity: 0; }
     };
-    view! {
+    template! {
         <text ref={ruler.clone()} style={[AFFIX, size.clone(), at.clone(), seen.clone()]}
             on:resize={|_| wide.set(ruler.bounds().map_or(0.0, |b| b.w + 4.0))}>{text.clone()}</text>
     }
@@ -502,7 +502,7 @@ fn adorned(
         && props.prefix().is_empty()
         && props.suffix().is_empty();
     if bare {
-        return view! { {input.clone()} };
+        return template! { {input.clone()} };
     }
     let pad = inside.pad;
     let start = if props.leading().is_some() { inside.leading } else { 0.0 };
@@ -516,13 +516,13 @@ fn adorned(
     let (icon, trailing) = (props.leading(), props.clone());
     let low = drop_in(props, look) - 10.0;
     let (prefix, suffix) = (props.prefix(), props.suffix());
-    view! {
+    template! {
         <box style={ADORNED}>
             {input.clone()}
-            {icon.clone().map(|icon| view! { <icon src={icon.clone()} style={inside.icon.clone()} /> })}
+            {icon.clone().map(|icon| template! { <icon src={icon.clone()} style={inside.icon.clone()} /> })}
             {(!prefix.is_empty()).then(|| affix(prefix.clone(), shown(), css! { left: {pad + start}px; margin-top: {low}px; }, before.clone(), inside.affix.clone()))}
             {(!suffix.is_empty()).then(|| affix(suffix.clone(), also_shown(), css! { right: {end}px; margin-top: {low}px; }, after.clone(), inside.affix.clone()))}
-            {trailing.trailing().map(|within| view! { <box style={inside.button.clone()}>{within.clone()}</box> })}
+            {trailing.trailing().map(|within| template! { <box style={inside.button.clone()}>{within.clone()}</box> })}
         </box>
     }
 }
@@ -534,19 +534,19 @@ fn under(props: &Props<TextFieldProps>, look: &'static FieldLook) -> Template {
         move || {
             let text = below(&props);
             let role = if props.error().is_some() { Role::Alert } else { Role::Text };
-            (!text.is_empty()).then(|| view! {
+            (!text.is_empty()).then(|| template! {
                 <text role={role} style={[look.hint.clone(), when(props.error().is_some(), &look.hint_error)]}>{text.clone()}</text>
             })
         }
     };
-    let Some(most) = props.counter() else { return view! { {text()} } };
+    let Some(most) = props.counter() else { return template! { {text()} } };
     let props = props.clone();
     let count = move || props.bind().with(|text| text.chars().count());
     let over = {
         let count = count.clone();
         move || (count() > most).then_some(&look.hint_error)
     };
-    view! {
+    template! {
         <box style={COUNTED}>
             {text()}
             <text style={[Some(&look.hint), over(), Some(&AT_END)]}>{format!("{}/{most}", count())}</text>
@@ -566,9 +566,9 @@ pub fn compact_text_field(props: Props<TextFieldProps>, look: &'static FieldLook
 fn field(props: Props<TextFieldProps>, look: &'static FieldLook, inside: &'static Inside) -> Template {
     let has_focus = Value::new(false);
     let beside = Beside { prefix: Value::new(0.0), suffix: Value::new(0.0) };
-    view! {
+    template! {
         <box style={[look.column.clone(), props.style()]}>
-            {(!props.bare()).then(|| view! {
+            {(!props.bare()).then(|| template! {
                 <text decorative style={[
                     look.label.clone(), when(look.is_label_inside && props.leading().is_some(), &PAST_ICON),
                     when(is_up(&props, &has_focus), &look.label_up), when(has_focus.get(), &look.label_focus),
@@ -577,9 +577,9 @@ fn field(props: Props<TextFieldProps>, look: &'static FieldLook, inside: &'stati
             })}
             {adorned(&props, look, &has_focus, &beside, inside, Children::new({
             let (props, has_focus, beside) = (props.clone(), has_focus.clone(), beside.clone());
-            move || view! {
+            move || template! {
             {if props.multiline() {
-                view! {
+                template! {
                     <textarea
                         label={props.label()} placeholder={placeholder(&props, &has_focus, look)} disabled={props.disabled()} bind={props.bind()}
                         autofocus={props.autofocus()} shortcut={props.shortcut()}
@@ -589,7 +589,7 @@ fn field(props: Props<TextFieldProps>, look: &'static FieldLook, inside: &'stati
                     />
                 }
             } else if props.password() {
-                view! {
+                template! {
                     <box style={PASSWORD}>
                         <input
                             label={props.label()} placeholder={placeholder(&props, &has_focus, look)} disabled={props.disabled()} bind={props.bind()}
@@ -607,7 +607,7 @@ fn field(props: Props<TextFieldProps>, look: &'static FieldLook, inside: &'stati
                     </box>
                 }
             } else {
-                view! {
+                template! {
                     <input
                         label={props.label()} placeholder={placeholder(&props, &has_focus, look)} disabled={props.disabled()} bind={props.bind()}
                         autofocus={props.autofocus()} shortcut={props.shortcut()}
@@ -723,7 +723,7 @@ fn popup(popup: Popup, items: Vec<MenuItem>, chosen: Option<usize>) -> Template 
         }
     };
     let lines: Vec<_> = items.into_iter().enumerate().collect();
-    view! {
+    template! {
         <layer modal role={roles.0} label={label.clone()} on:dismiss={|_| open.set(false)} on:keydown={|e| keys(e)}>
             <box style={[look.list.clone(), place.clone()]}>
                 {repeat(lines.clone(), |l| l.0, |(i, item)| {
@@ -737,8 +737,8 @@ fn popup(popup: Popup, items: Vec<MenuItem>, chosen: Option<usize>) -> Template 
                     let leave = release.clone();
                     let line = [look.item.clone()].into_iter().chain(pick(&look.item_on, &look.item_danger)).chain([tall]).collect::<Vec<_>>();
                     let text = [look.text.clone()].into_iter().chain(pick(&look.text_on, &look.text_danger)).collect::<Vec<_>>();
-                    view! {
-                        {ruled.then(|| view! { <box style={RULE} /> })}
+                    template! {
+                        {ruled.then(|| template! { <box style={RULE} /> })}
                         <button
                             ref={refs.get(i)} role={roles.1} label={item.label.clone()} checked={is_on}
                             disabled={item.is_disabled} autofocus={i == first} style={line.clone()}
@@ -747,23 +747,23 @@ fn popup(popup: Popup, items: Vec<MenuItem>, chosen: Option<usize>) -> Template 
                         >
                             {layer.clone()}
                             {match item.icon.clone() {
-                                Some(icon) => view! { <icon src={icon.clone()} style={icon_style.clone()} /> },
-                                None if is_on => view! { <icon path={CHECK} stroke={2.5} style={icon_style.clone()} /> },
+                                Some(icon) => template! { <icon src={icon.clone()} style={icon_style.clone()} /> },
+                                None if is_on => template! { <icon path={CHECK} stroke={2.5} style={icon_style.clone()} /> },
                                 // Keeps the texts in one column.
-                                None if has_icons => view! { <box style={icon_style.clone()} /> },
+                                None if has_icons => template! { <box style={icon_style.clone()} /> },
                                 None => ().into_template(),
                             }}
                             {if item.detail.is_empty() {
-                                view! { <text style={text.clone()}>{item.label.clone()}</text> }
+                                template! { <text style={text.clone()}>{item.label.clone()}</text> }
                             } else {
-                                view! {
+                                template! {
                                     <box style={TWO_LINES}>
                                         <text style={text.clone()}>{item.label.clone()}</text>
                                         <text style={[look.keys.clone(), UNDER]}>{item.detail.clone()}</text>
                                     </box>
                                 }
                             }}
-                            {(!item.keys.is_empty()).then(|| view! { <text style={look.keys.clone()}>{item.keys.clone()}</text> })}
+                            {(!item.keys.is_empty()).then(|| template! { <text style={look.keys.clone()}>{item.keys.clone()}</text> })}
                         </button>
                     }
                 })}
@@ -812,7 +812,7 @@ pub fn select(props: Props<ChoiceProps>, look: &'static SelectLook) -> Template 
             popup(at, items.collect(), Some(chosen))
         }
     };
-    view! {
+    template! {
         <box style={[look.column.clone(), props.style()]}>
             <text decorative style={look.label.clone()}>{props.label()}</text>
             <button
@@ -849,7 +849,7 @@ pub fn menu_button(props: Props<MenuButtonProps>, button: &'static ButtonLook, l
             popup(at, items, None)
         }
     };
-    view! {
+    template! {
         <box style={props.style()}>
             <button
                 ref={anchor} style={[button.base.clone(), of(props.kind()).base.clone(), when(open.get(), &props.opened())]}
@@ -907,14 +907,14 @@ pub fn progress(props: Props<ProgressProps>, look: &'static ProgressLook) -> Tem
         let props = props.clone();
         move || props.value().map(|now| Range { now: now.clamp(0.0, 1.0), min: 0.0, max: 1.0 })
     };
-    view! {
+    template! {
         <box role="progressbar" label={props.label()} range={range()} style={[look.track.clone(), props.style()]}>
             {match props.value() {
                 Some(value) => {
                     let part = value.clamp(0.0, 1.0) * 100.0;
-                    view! { <box style={[look.fill.clone(), filled(props.tone()), css! { width: {part}%; }]} /> }
+                    template! { <box style={[look.fill.clone(), filled(props.tone()), css! { width: {part}%; }]} /> }
                 }
-                None => view! { <canvas style={look.canvas.clone()} draw={Draw::new(|p| draw_waiting(p, 1.8))} /> },
+                None => template! { <canvas style={look.canvas.clone()} draw={Draw::new(|p| draw_waiting(p, 1.8))} /> },
             }}
         </box>
     }
@@ -922,7 +922,7 @@ pub fn progress(props: Props<ProgressProps>, look: &'static ProgressLook) -> Tem
 
 pub fn spinner(props: Props<SpinnerProps>, look: &'static SpinnerLook) -> Template {
     let draw = look.draw;
-    view! {
+    template! {
         <box role="progressbar" label={props.label()} style={props.style()}>
             <canvas style={look.canvas.clone()} draw={Draw::new(draw)} />
         </box>
@@ -930,20 +930,20 @@ pub fn spinner(props: Props<SpinnerProps>, look: &'static SpinnerLook) -> Templa
 }
 
 pub fn card(props: Props<CardProps>, look: &'static Style) -> Template {
-    view! { <box style={[look.clone(), props.style()]}>{props.children()}</box> }
+    template! { <box style={[look.clone(), props.style()]}>{props.children()}</box> }
 }
 
 pub fn rows(props: Props<RowsProps>, look: &'static Style) -> Template {
-    view! { <box role="list" label={props.label()} style={[look.clone(), props.style()]}>{props.children()}</box> }
+    template! { <box role="list" label={props.label()} style={[look.clone(), props.style()]}>{props.children()}</box> }
 }
 
 fn in_row(props: Props<RowProps>, look: &'static RowLook) -> Template {
-    view! {
+    template! {
         {props.leading()}
-        {props.icon().map(|icon| view! { <icon src={icon.clone()} style={look.icon.clone()} /> })}
+        {props.icon().map(|icon| template! { <icon src={icon.clone()} style={look.icon.clone()} /> })}
         <box style={look.texts.clone()}>
             <text style={[look.title.clone(), props.title_style()]}>{props.title()}</text>
-            {(!props.detail().is_empty()).then(|| view! { <text style={look.detail.clone()}>{props.detail()}</text> })}
+            {(!props.detail().is_empty()).then(|| template! { <text style={look.detail.clone()}>{props.detail()}</text> })}
         </box>
         {props.children()}
     }
@@ -952,7 +952,7 @@ fn in_row(props: Props<RowProps>, look: &'static RowLook) -> Template {
 fn row_button(props: Props<RowProps>, look: &'static RowLook) -> Template {
     let Touch { press, release, layer } = touch(look.press);
     let leave = release.clone();
-    view! {
+    template! {
         <button
             style={[look.row.clone(), look.button.clone(), props.style()]} label={props.title()}
             on:click={|_| props.on_click().call(())}
@@ -969,20 +969,20 @@ pub fn row(props: Props<RowProps>, look: &'static RowLook) -> Template {
         let props = props.clone();
         move || props.on_click().is_set()
     };
-    view! {
+    template! {
         <box role="listitem" label={props.title()}>
             {if is_button() {
                 row_button(props.clone(), look)
             } else {
-                view! { <box style={[look.row.clone(), props.style()]}>{in_row(props.clone(), look)}</box> }
+                template! { <box style={[look.row.clone(), props.style()]}>{in_row(props.clone(), look)}</box> }
             }}
         </box>
     }
 }
 
 pub fn dialog(props: Props<DialogProps>, look: &'static DialogLook) -> Template {
-    view! {
-        {props.open().get().then(|| view! {
+    template! {
+        {props.open().get().then(|| template! {
             <layer
                 modal label={props.title()} style={look.backdrop.clone()}
                 on:dismiss={|_| { props.open().set(false); props.on_dismiss().call(()) }}
@@ -998,7 +998,7 @@ pub fn dialog(props: Props<DialogProps>, look: &'static DialogLook) -> Template 
 }
 
 pub fn badge(props: Props<BadgeProps>, look: &'static BadgeLook) -> Template {
-    view! { <text style={[look.base.clone(), look.tones[tone(props.tone())].clone(), props.style()]}>{props.text()}</text> }
+    template! { <text style={[look.base.clone(), look.tones[tone(props.tone())].clone(), props.style()]}>{props.text()}</text> }
 }
 
 pub fn banner(props: Props<BannerProps>, look: &'static BannerLook) -> Template {
@@ -1007,7 +1007,7 @@ pub fn banner(props: Props<BannerProps>, look: &'static BannerLook) -> Template 
         Tone::Success => CHECK,
         Tone::Warning | Tone::Danger => WARNING,
     };
-    view! {
+    template! {
         <box
             role={if props.tone() == Tone::Danger { Role::Alert } else { Role::Status }} label={props.title()}
             style={[look.base.clone(), look.tones[tone(props.tone())].base.clone(), props.style()]}
@@ -1015,12 +1015,12 @@ pub fn banner(props: Props<BannerProps>, look: &'static BannerLook) -> Template 
             <icon path={icon(props.tone())} stroke={2.0} style={look.tones[tone(props.tone())].icon.clone()} />
             <box style={look.texts.clone()}>
                 <text style={[look.title.clone(), look.tones[tone(props.tone())].text.clone()]}>{props.title()}</text>
-                {(!props.text().is_empty()).then(|| view! {
+                {(!props.text().is_empty()).then(|| template! {
                     <text style={[look.text.clone(), look.tones[tone(props.tone())].text.clone()]}>{props.text()}</text>
                 })}
             </box>
             {props.children()}
-            {props.on_close().is_set().then(|| view! {
+            {props.on_close().is_set().then(|| template! {
                 <button label="Close" style={look.close.clone()} on:click={|_| props.on_close().call(())}>
                     <icon path={CROSS} stroke={2.0} style={[look.close_icon.clone(), look.tones[tone(props.tone())].icon.clone()]} />
                 </button>
@@ -1046,7 +1046,7 @@ fn near(anchor: &ElementRef, width: f32) -> Style {
 pub fn tooltip(props: Props<TooltipProps>, look: &'static TooltipLook) -> Template {
     let (open, anchor) = (Value::new(reactive::untracked(|| props.open())), ElementRef::default());
     let (measured, width) = (Value::new(0u32), Value::new(0.0f32));
-    view! {
+    template! {
         <box
             ref={anchor} on:pointerenter={|_| open.set(true)} on:pointerleave={|_| open.set(false)}
             on:pointerdown={|_| open.set(false)} on:resize={|_| measured.update(|n| *n += 1)}
@@ -1057,7 +1057,7 @@ pub fn tooltip(props: Props<TooltipProps>, look: &'static TooltipLook) -> Templa
             {props.children()}
             {{
                 measured.get();
-                open.get().then(|| view! {
+                open.get().then(|| template! {
                     <layer style={css! { pointer-events: none; }}>
                         <text
                             role="tooltip" style={[look.bubble.clone(), near(&anchor, width.get())]}

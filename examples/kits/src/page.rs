@@ -19,7 +19,7 @@ macro_rules! page {
             #[derive(Default)]
             pub struct Page;
 
-            #[component]
+            #[view]
             impl View for Page {
                 type Props = PageProps;
                 fn render(&self, props: Props<PageProps>) -> Template {
@@ -27,17 +27,17 @@ macro_rules! page {
                         Place::new("Controls", icons::sliders()), Place::new("Forms", icons::form()),
                         Place::new("Messages", icons::message()), Place::new("Lists", icons::rows()),
                     ];
-                    view! {
+                    template! {
                         <box style={WINDOW}>
                             <Navigation label="Places" places={places()} bind={props.place()} style={UNDER_BUTTONS} />
                             <box style={MAIN}>
                                 <Bar settings={props.settings()} />
                                 <box style={SCROLL}>
                                     {match props.place().get() {
-                                        0 => view! { <Controls /> },
-                                        1 => view! { <Forms /> },
-                                        2 => view! { <Messages /> },
-                                        _ => view! { <Lists /> },
+                                        0 => template! { <Controls /> },
+                                        1 => template! { <Forms /> },
+                                        2 => template! { <Messages /> },
+                                        _ => template! { <Lists /> },
                                     }}
                                 </box>
                             </box>
@@ -53,11 +53,11 @@ macro_rules! page {
             /// What the window looks like, chosen with the controls of the kit.
             #[derive(Default)]
             pub struct Bar;
-            #[component]
+            #[view]
             impl View for Bar {
                 type Props = BarProps;
                 fn render(&self, props: Props<BarProps>) -> Template {
-                    view! {
+                    template! {
                         <box style={BAR}>
                             <Segmented
                                 label="Kit" bind={props.settings().kit} style={LOW}
@@ -83,11 +83,11 @@ macro_rules! page {
             /// The same in a narrow place, a line for each.
             #[derive(Default)]
             pub struct Options;
-            #[component]
+            #[view]
             impl View for Options {
                 type Props = BarProps;
                 fn render(&self, props: Props<BarProps>) -> Template {
-                    view! {
+                    template! {
                         <box role="group" label="Settings" style={OPTIONS}>
                             <Select label="Kit" bind={props.settings().kit} options={KITS.map(str::to_owned).to_vec()} />
                             <Select
@@ -111,18 +111,18 @@ macro_rules! page {
             pub fn state(component: &str, is_disabled: bool) -> Option<Template> {
                 let two = || ["Day", "Week"].map(str::to_owned).to_vec();
                 Some(match component {
-                    "Button" => view! { <Button kind={Kind::Primary} disabled={is_disabled}>"Save"</Button> },
-                    "Icon button" => view! { <IconButton icon={icons::bell()} label="Notifications" disabled={is_disabled} /> },
-                    "Menu button" => view! { <MenuButton text="More" items={Vec::new()} disabled={is_disabled} /> },
-                    "Switch" => view! { <Switch label="Sync" bind={Value::new(true)} disabled={is_disabled} /> },
-                    "Checkbox" => view! { <Checkbox label="Copy" bind={Value::new(true)} disabled={is_disabled} /> },
-                    "Radio group" => view! { <RadioGroup label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
-                    "Segmented" => view! { <Segmented label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
-                    "Tabs" => view! { <Tabs label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
-                    "Select" => view! { <Select label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
-                    "Slider" => view! { <Slider label="Volume" bind={Value::new(0.5)} disabled={is_disabled} /> },
-                    "Text field" => view! { <TextField label="Name" bind={Value::new("Sam".to_owned())} disabled={is_disabled} /> },
-                    "Number field" => view! { <NumberField label="Seats" bind={Value::new(Some(4.0))} disabled={is_disabled} /> },
+                    "Button" => template! { <Button kind={Kind::Primary} disabled={is_disabled}>"Save"</Button> },
+                    "Icon button" => template! { <IconButton icon={icons::bell()} label="Notifications" disabled={is_disabled} /> },
+                    "Menu button" => template! { <MenuButton text="More" items={Vec::new()} disabled={is_disabled} /> },
+                    "Switch" => template! { <Switch label="Sync" bind={Value::new(true)} disabled={is_disabled} /> },
+                    "Checkbox" => template! { <Checkbox label="Copy" bind={Value::new(true)} disabled={is_disabled} /> },
+                    "Radio group" => template! { <RadioGroup label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
+                    "Segmented" => template! { <Segmented label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
+                    "Tabs" => template! { <Tabs label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
+                    "Select" => template! { <Select label="View" options={two()} bind={Value::new(0)} disabled={is_disabled} /> },
+                    "Slider" => template! { <Slider label="Volume" bind={Value::new(0.5)} disabled={is_disabled} /> },
+                    "Text field" => template! { <TextField label="Name" bind={Value::new("Sam".to_owned())} disabled={is_disabled} /> },
+                    "Number field" => template! { <NumberField label="Seats" bind={Value::new(Some(4.0))} disabled={is_disabled} /> },
                     _ => return None,
                 })
             }
@@ -143,12 +143,12 @@ macro_rules! page {
                     }
                 }
             }
-            #[component]
+            #[view]
             impl View for Controls {
                 fn render(self: Rc<Self>) -> Template {
                     let sizes = || ["Small", "Medium", "Large"].map(str::to_owned).to_vec();
                     let views = || ["Day", "Week", "Month"].map(str::to_owned).to_vec();
-                    view! {
+                    template! {
                         <Card>
                             <text role="heading" style={HEADING}>"Buttons"</text>
                             <box style={LINE}>
@@ -207,10 +207,10 @@ macro_rules! page {
                     }
                 }
             }
-            #[component]
+            #[view]
             impl View for Forms {
                 fn render(self: Rc<Self>) -> Template {
-                    view! {
+                    template! {
                         <Card style={ROOMY}>
                             <TextField label="Name" bind={self.name.clone()} hint="As others see it" />
                             <TextField label="Email" bind={self.email.clone()} error={
@@ -235,10 +235,10 @@ macro_rules! page {
             pub struct Messages {
                 is_asking: Value<bool>,
             }
-            #[component]
+            #[view]
             impl View for Messages {
                 fn render(self: Rc<Self>) -> Template {
-                    view! {
+                    template! {
                         <Banner tone={Tone::Neutral} title="A new version is ready" text="It installs when you quit." on:close={|_| {}} />
                         <Banner tone={Tone::Accent} title="Three people are here" />
                         <Banner tone={Tone::Success} title="Everything is saved" />
@@ -246,7 +246,7 @@ macro_rules! page {
                         <Banner tone={Tone::Danger} title="Could not connect" text="Check the network." />
                         <Card>
                             <box style={LINE}>
-                                {repeat(Tone::ALL, |t| *t as usize, |tone| view! { <Badge tone={tone} text={format!("{tone:?}")} /> })}
+                                {repeat(Tone::ALL, |t| *t as usize, |tone| template! { <Badge tone={tone} text={format!("{tone:?}")} /> })}
                             </box>
                             <Progress label="Upload" value={Some(0.4)} />
                             <Progress label="Preparing" />
@@ -259,7 +259,7 @@ macro_rules! page {
                             let is_asking = self.is_asking.clone();
                             move || {
                                 let (no, yes) = (is_asking.clone(), is_asking.clone());
-                                view! {
+                                template! {
                                     <Button on:click={|_| no.set(false)}>"Cancel"</Button>
                                     <Button kind={Kind::Danger} on:click={|_| yes.set(false)}>"Delete"</Button>
                                 }
@@ -279,10 +279,10 @@ macro_rules! page {
                     Self { is_on: Value::new(true) }
                 }
             }
-            #[component]
+            #[view]
             impl View for Lists {
                 fn render(self: Rc<Self>) -> Template {
-                    view! {
+                    template! {
                         <Rows label="Settings">
                             <Row title="Wi-Fi" detail="Office" icon={icons::wifi()}>
                                 <Switch label="Wi-Fi" bind={self.is_on.clone()} />
@@ -308,24 +308,24 @@ macro_rules! page {
             }
             #[story]
             fn controls() -> Story<Framed> {
-                framed(|| view! { <Controls /> }, 660.0)
+                framed(|| template! { <Controls /> }, 660.0)
             }
             #[story]
             fn forms() -> Story<Framed> {
-                framed(|| view! { <Forms /> }, 480.0)
+                framed(|| template! { <Forms /> }, 480.0)
             }
             #[story]
             fn messages() -> Story<Framed> {
-                framed(|| view! { <Messages /> }, 580.0)
+                framed(|| template! { <Messages /> }, 580.0)
             }
             #[story]
             fn lists() -> Story<Framed> {
-                framed(|| view! { <Lists /> }, 260.0)
+                framed(|| template! { <Lists /> }, 260.0)
             }
             /// What the other kits do not have.
             #[story]
             fn only_here() -> Story<Framed> {
-                framed(|| view! { <crate::$extras /> }, 200.0)
+                framed(|| template! { <crate::$extras /> }, 200.0)
             }
         }
     };
@@ -341,11 +341,11 @@ pub struct FramedProps {
 }
 #[derive(Default)]
 pub struct Framed;
-#[component]
+#[view]
 impl View for Framed {
     type Props = FramedProps;
     fn render(&self, props: Props<FramedProps>) -> Template {
-        view! { <box style={SECTION}>{props.children()}</box> }
+        template! { <box style={SECTION}>{props.children()}</box> }
     }
 }
 pub fn framed(f: impl Fn() -> Template + 'static, height: f32) -> Story<Framed> {

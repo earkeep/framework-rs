@@ -238,7 +238,7 @@ impl Default for Placed {
 pub struct Origin {
     /// The view that drew it, with its path; empty outside of views.
     pub view: &'static str,
-    /// Where it is written, if `view!` made it.
+    /// Where it is written, if `template!` made it.
     pub place: Option<(&'static str, u32)>,
 }
 

@@ -120,12 +120,12 @@ container! {
 
 #[derive(Default)]
 pub struct Main;
-#[component(container = Page)]
+#[view(container = Page)]
 impl View for Main {
     type Vm = Timer;
 
     fn render(self: Rc<Self>, timer: Rc<Timer>) -> Template {
-        view! {
+        template! {
             <box style={PAGE}>
                 <text style={TIME}>{timer.time()}</text>
                 <Button kind={Kind::Primary} on:click={|_| timer.toggle()}>{timer.action()}</Button>

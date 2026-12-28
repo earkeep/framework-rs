@@ -158,7 +158,7 @@ pub struct WheelProps {
 #[derive(Default)]
 pub struct Wheel;
 
-#[component]
+#[view]
 impl View for Wheel {
     type Props = WheelProps;
     fn render(&self, props: Props<WheelProps>) -> Template {
@@ -231,7 +231,7 @@ fn wheel(props: Props<WheelProps>) -> Template {
                 if off == 0 { [look.item.clone(), look.item_on.clone()] } else { [look.item.clone(), Style::NONE] };
             let text_style = if off == 0 { look.text_on.clone() } else { Style::NONE };
             let (named, empty, shown) = (text.clone(), text.clone(), text);
-            view! {
+            template! {
                 <button
                     role="option" focusable={false} label={named()} checked={off == 0} style={style.clone()}
                     disabled={empty().is_empty()} on:click={|_| move_by(off)}
@@ -245,7 +245,7 @@ fn wheel(props: Props<WheelProps>) -> Template {
         let props = props.clone();
         move || format!("{}, {}", props.label(), props.items().get(props.at().get()).cloned().unwrap_or_default())
     };
-    view! {
+    template! {
         <box
             role="listbox" label={name()} focusable autofocus={props.autofocus()} style={[look.column.clone(), props.style()]}
             on:keydown={|e| keys(e)} on:wheel={|e| scroll(e)}
@@ -385,7 +385,7 @@ pub fn time_field(props: Props<TimeProps>, look: &'static TimeFieldLook) -> Temp
                 }
             };
             let focus = refs[at].clone();
-            view! {
+            template! {
                 <box
                     ref={refs[at].clone()} role="spinbutton" label={name()} range={range()} focusable={!props.disabled()}
                     style={look.segment.clone()} on:keydown={|e| keys(e)} on:click={|_| focus.focus()}
@@ -403,7 +403,7 @@ pub fn time_field(props: Props<TimeProps>, look: &'static TimeFieldLook) -> Temp
         let props = props.clone();
         move || [look.field.clone(), if props.disabled() { look.disabled.clone() } else { Style::NONE }]
     };
-    view! {
+    template! {
         <box style={[look.column.clone(), props.style()]}>
             <text decorative style={look.label.clone()}>{props.label()}</text>
             <box role="group" label={props.label()} style={style()}>
@@ -445,7 +445,7 @@ pub fn time_picker(props: Props<TimeProps>, look: &'static TimeLook) -> Template
         let (props, open, anchor) = (props.clone(), open.clone(), anchor.clone());
         move || picker_flyout(&props, &open, &anchor, look)
     };
-    view! {
+    template! {
         <box style={[look.column.clone(), props.style()]}>
             <text decorative style={look.label.clone()}>{props.label()}</text>
             <button
@@ -454,8 +454,8 @@ pub fn time_picker(props: Props<TimeProps>, look: &'static TimeLook) -> Template
             >
                 {repeat(parts(), |p| p.clone(), |(i, part)| {
                     let empty = part == "hour" || part == "minute";
-                    view! {
-                        {(i > 0).then(|| view! { <box style={look.divider.clone()} /> })}
+                    template! {
+                        {(i > 0).then(|| template! { <box style={look.divider.clone()} /> })}
                         <box style={look.part.clone()}>
                             <text style={[look.text.clone(), if empty { look.placeholder.clone() } else { Style::NONE }]}>
                                 {part.clone()}
@@ -520,14 +520,14 @@ fn picker_flyout(
     let minute_names: Vec<String> = all.iter().map(|m| format!("{m:02}")).collect();
     let dismiss = open.clone();
     let close = open.clone();
-    view! {
+    template! {
         <layer modal label={label.clone()} style={look.backdrop.clone()} on:dismiss={|_| close.set(false)}>
             <box style={[look.flyout.clone(), place.clone()]} on:keydown={|e| keys(e)}>
                 <box style={look.columns.clone()}>
                     <Wheel label="Hour" items={hours.clone()} at={hour.clone()} looping autofocus look={&look.wheel} />
                     <box style={look.divider.clone()} />
                     <Wheel label="Minute" items={minute_names.clone()} at={minute.clone()} looping look={&look.wheel} />
-                    {(!is_24h).then(|| view! {
+                    {(!is_24h).then(|| template! {
                         <box style={look.divider.clone()} />
                         <Wheel label="AM or PM" items={vec!["AM".to_owned(), "PM".to_owned()]} at={period.clone()} look={&look.wheel} />
                     })}

@@ -17,11 +17,11 @@ struct GridProps {
 }
 #[derive(Default)]
 struct Grid;
-#[component]
+#[view]
 impl View for Grid {
     type Props = GridProps;
     fn render(self: Rc<Self>, props: Props<GridProps>) -> Template {
-        view! {
+        template! {
             <box style={GRID}>
                 {repeat((0..common::LINES).collect::<Vec<_>>(), |i| *i, move |i| line(i, props.labels()))}
             </box>
@@ -30,10 +30,10 @@ impl View for Grid {
 }
 fn line(line: usize, labels: Rc<Labels>) -> Template {
     let cells: Vec<usize> = (line * COLUMNS..(line + 1) * COLUMNS).collect();
-    view! { <box style={GRID_LINE}>{repeat(cells.clone(), |i| *i, move |i| cell(i, labels[i].clone()))}</box> }
+    template! { <box style={GRID_LINE}>{repeat(cells.clone(), |i| *i, move |i| cell(i, labels[i].clone()))}</box> }
 }
 fn cell(i: usize, label: Value<String>) -> Template {
-    view! { <box style={[CELL, background(common::cell_color(i))]}><text style={CELL_TEXT}>{label.get()}</text></box> }
+    template! { <box style={[CELL, background(common::cell_color(i))]}><text style={CELL_TEXT}>{label.get()}</text></box> }
 }
 
 #[derive(Clone, PartialEq)]
@@ -49,15 +49,15 @@ struct ListProps {
 }
 #[derive(Default)]
 struct Rows;
-#[component]
+#[view]
 impl View for Rows {
     type Props = ListProps;
     fn render(self: Rc<Self>, props: Props<ListProps>) -> Template {
-        view! { <box style={LIST}>{repeat(props.rows().to_vec(), |row| row.i, row)}</box> }
+        template! { <box style={LIST}>{repeat(props.rows().to_vec(), |row| row.i, row)}</box> }
     }
 }
 fn row(row: RowData) -> Template {
-    view! {
+    template! {
         <box style={ROW}>
             <box style={[MARK, background(common::mark_color(row.i))]} />
             <text style={NAME}>{row.name.clone()}</text>

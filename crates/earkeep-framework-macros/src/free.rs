@@ -167,7 +167,7 @@ impl Visit<'_> for Free {
     fn visit_item(&mut self, _: &syn::Item) {}
     fn visit_macro(&mut self, m: &syn::Macro) {
         let name = m.path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default();
-        if name == "view" {
+        if name == "template" {
             if let Ok(nodes) = crate::markup::parse(m.tokens.clone()) {
                 self.nodes(&nodes);
             }
@@ -258,7 +258,7 @@ impl VisitMut for OwnClosures {
 
 fn draws(tokens: TokenStream) -> bool {
     tokens.into_iter().any(|token| match token {
-        TokenTree::Ident(ident) => ident == "view",
+        TokenTree::Ident(ident) => ident == "template",
         TokenTree::Group(group) => draws(group.stream()),
         _ => false,
     })

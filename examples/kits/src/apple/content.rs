@@ -21,7 +21,7 @@ fn chart(mark: Mark) -> Story<Framed> {
         move || {
             let data = [("Mon", 12.0), ("Tue", 19.0), ("Wed", 7.0), ("Thu", 22.0), ("Fri", 16.0)];
             let data: Vec<(String, f64)> = data.map(|(d, v)| (d.to_owned(), v)).to_vec();
-            view! { <Chart label="Meetings per day" data={data.clone()} mark={mark} /> }
+            template! { <Chart label="Meetings per day" data={data.clone()} mark={mark} /> }
         },
         180.0,
     )
@@ -45,14 +45,17 @@ fn point_chart() -> Story<Framed> {
 
 #[story]
 fn image_view() -> Story<Framed> {
-    small(|| view! { <box style={TOP}><ImageView label="A star" src={Picture::from(icons::star())} /></box> }, 130.0)
+    small(
+        || template! { <box style={TOP}><ImageView label="A star" src={Picture::from(icons::star())} /></box> },
+        130.0,
+    )
 }
 
 #[story]
 fn text_view() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <TextView label="Notes" bind={Value::new("Agreed to ship on Friday.\nSam writes the summary.".to_owned())} />
             }
         },
@@ -63,7 +66,7 @@ fn text_view() -> Story<Framed> {
 fn text_view_read_only() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <TextView label="Licence" readonly style={WIDE} bind={Value::new("Read and copy, but not change.".to_owned())} />
                 </box>

@@ -23,7 +23,7 @@ stories! {
 fn buttons(labels: [(&'static str, Kind); 2]) -> Children {
     Children::new(move || {
         let [a, b] = labels;
-        view! {
+        template! {
             <Button kind={a.1} style={size::LARGE}>{a.0}</Button>
             <Button kind={b.1} style={size::LARGE}>{b.0}</Button>
         }
@@ -34,7 +34,7 @@ fn buttons(labels: [(&'static str, Kind); 2]) -> Children {
 fn alert() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <Alert
                     title="Install the update?" message="The app restarts when it is done." open={Value::new(true)}
                     icon={Some(icons::bell().into())} suppression={Some(Value::new(false))}
@@ -49,7 +49,7 @@ fn alert() -> Story<Framed> {
 fn alert_destructive() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <Alert
                     title="Delete 3 recordings?" message="This cannot be undone." open={Value::new(true)}
                     actions={buttons([("Cancel", Kind::Normal), ("Delete", Kind::Danger)])}
@@ -63,7 +63,7 @@ fn alert_destructive() -> Story<Framed> {
 fn dialog() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <Dialog title="Save the changes?" open={Value::new(true)} actions={buttons([("Cancel", Kind::Normal), ("Save", Kind::Primary)])}>
                     <Label text="There are 2 changed files." />
                 </Dialog>
@@ -77,8 +77,8 @@ fn dialog() -> Story<Framed> {
 fn action_sheet() -> Story<Framed> {
     small(
         || {
-            let trigger = Children::new(|| view! { <Button>"Close the draft"</Button> });
-            view! {
+            let trigger = Children::new(|| template! { <Button>"Close the draft"</Button> });
+            template! {
                 <box style={TOP}>
                     <ActionSheet
                         title="Keep this draft?" open={Value::new(true)} trigger={trigger.clone()}
@@ -95,7 +95,7 @@ fn action_sheet() -> Story<Framed> {
 fn sheet() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <Sheet title="New folder" open={Value::new(true)} actions={buttons([("Cancel", Kind::Normal), ("Create", Kind::Primary)])}>
                     <TextField label="Name" bind={Value::new("Invoices".to_owned())} />
                 </Sheet>
@@ -109,8 +109,8 @@ fn sheet() -> Story<Framed> {
 fn popover() -> Story<Framed> {
     small(
         || {
-            let trigger = Children::new(|| view! { <Button>"Format"</Button> });
-            view! {
+            let trigger = Children::new(|| template! { <Button>"Format"</Button> });
+            template! {
                 <box style={TOP}>
                     <Popover label="Format" open={Value::new(true)} trigger={trigger.clone()}>
                         <Segmented label="Align" options={texts(["Left", "Centre", "Right"])} bind={Value::new(0)} />
@@ -126,7 +126,7 @@ fn popover() -> Story<Framed> {
 fn inspector(hud: bool) -> Story<Framed> {
     framed(
         move || {
-            view! {
+            template! {
                 <Panel title="Inspector" hud={hud} open={Value::new(true)} at={Value::new((30.0, 20.0))}>
                     <box style={if hud { INK } else { Style::NONE }}><Slider label="Opacity" bind={Value::new(0.7)} /></box>
                 </Panel>
@@ -147,17 +147,17 @@ fn panel_hud() -> Story<Framed> {
 
 #[story]
 fn page_control() -> Story<Framed> {
-    small(|| view! { <PageControl label="Pages" count={5usize} bind={Value::new(1)} /> }, 60.0)
+    small(|| template! { <PageControl label="Pages" count={5usize} bind={Value::new(1)} /> }, 60.0)
 }
 
 #[story]
 fn scroll_view() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <ScrollView label="Terms" style={SCROLL}>
                     {["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]
-                        .map(|n| view! { <Label text={format!("Paragraph {n}")} /> })
+                        .map(|n| template! { <Label text={format!("Paragraph {n}")} /> })
                         .into_iter()
                         .collect::<Vec<_>>()}
                 </ScrollView>

@@ -52,12 +52,12 @@ impl Map {
     }
 }
 
-#[component]
+#[view]
 impl View for Map {
     type Vm = dyn PartsViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box
                 style={MAP} role="img" label="Map of the folder"
                 on:resize={|e| { let r = e.bounds(); self.size.set((r.w - 2.0 * EDGE, r.h - 2.0 * EDGE)) }}
@@ -80,16 +80,16 @@ impl View for Map {
                             part_of(&partly, part.id).map_or(0.0, |size| (size as f32 / part.size.max(1) as f32).min(1.0))
                         }))
                     }} />
-                    {repeat(named(&self.all(&*vm)), |t| t.part.id, |t| view! {
+                    {repeat(named(&self.all(&*vm)), |t| t.part.id, |t| template! {
                         <box style={[LABEL, css! {
                             left: {t.rect.x}px; top: {t.rect.y}px; width: {t.rect.w}px; height: {t.rect.h.min(44.0)}px;
                         }]}>
                             <text style={NAME}>{t.part.name.clone()}</text>
                             {(t.rect.w > 110.0 || t.part.kind != Kind::Folder && t.rect.h > 40.0)
-                                .then(|| view! { <text style={SIZE}>{words::size(t.part.size)}</text> })}
+                                .then(|| template! { <text style={SIZE}>{words::size(t.part.size)}</text> })}
                         </box>
                     })}
-                    {self.at(&self.all(&*vm)).map(|t| view! { {tip(&t.part, self.pointer.get().unwrap_or_default(), self.size.get())} })}
+                    {self.at(&self.all(&*vm)).map(|t| template! { {tip(&t.part, self.pointer.get().unwrap_or_default(), self.size.get())} })}
                 </box>
             </box>
         }
@@ -153,7 +153,7 @@ fn tip(part: &Part, at: Point, (w, h): (f32, f32)) -> Template {
     let y = if at.y + 14.0 + TIP.1 > h { (at.y - 14.0 - TIP.1).max(0.0) } else { at.y + 14.0 };
     let about = format!("{} of this folder, {}", words::share(part.share), words::files(part.files));
     let (name, size) = (part.name.clone(), words::size(part.size));
-    view! {
+    template! {
         <box style={[TIP_BOX, css! { left: {x}px; top: {y}px; width: {TIP.0}px; }]}>
             <box style={TIP_HEAD}><text style={TIP_NAME}>{name.clone()}</text><text style={TIP_SIZE}>{size.clone()}</text></box>
             <text style={TIP_ABOUT}>{about.clone()}</text>

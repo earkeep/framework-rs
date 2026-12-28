@@ -57,12 +57,12 @@ pub struct Sidebar {
     settings: Value<bool>,
 }
 
-#[component]
+#[view]
 impl View for Sidebar {
     type Vm = dyn SidebarViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             // The window is also moved by the room around a sidebar that floats.
             <box style={AROUND}>
                 <box style={SIDE.then(&floating())}>
@@ -92,7 +92,7 @@ fn close(settings: &Value<bool>) -> Children {
     let settings = settings.clone();
     Children::new(move || {
         let settings = settings.clone();
-        view! { <Button kind={Kind::Primary} on:click={|_| settings.set(false)}>"Close"</Button> }
+        template! { <Button kind={Kind::Primary} on:click={|_| settings.set(false)}>"Close"</Button> }
     })
 }
 

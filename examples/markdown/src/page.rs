@@ -333,7 +333,7 @@ pub struct Page {
     dragging: Cell<bool>,
 }
 
-#[component(needs(dyn MarginViewModel, dyn PropertiesViewModel))]
+#[view(needs(dyn MarginViewModel, dyn PropertiesViewModel))]
 impl View for Page {
     type Vm = dyn PageViewModel;
 
@@ -367,7 +367,7 @@ impl View for Page {
     }
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box style={SCROLL} ref={self.places.desk().clone()}><box style={DESK}>
                 <box style={PAPER} ref={self.places.paper().clone()} on:resize={|_| self.places.moved()}>
                     <Properties />
@@ -387,9 +387,9 @@ impl View for Page {
                         on:pointermove={|e| if self.dragging.get() { vm.point(e, 1, true, &self.places) }}
                         on:pointerup={|_| self.dragging.set(false)}
                     >
-                        {repeat(vm.rows(), |r| r.at, |r| view! { {row(&r.get(), &self.places, &vm)} })}
+                        {repeat(vm.rows(), |r| r.at, |r| template! { {row(&r.get(), &self.places, &vm)} })}
                     </box>
-                    {vm.slash().map(|slash| view! { {self.menu(&slash, &vm)} })}
+                    {vm.slash().map(|slash| template! { {self.menu(&slash, &vm)} })}
                 </box>
                 <Margin places={self.places.clone()} />
             </box></box>
@@ -402,7 +402,7 @@ fn row(row: &Row, places: &Places, vm: &Rc<dyn PageViewModel>) -> Template {
         RowKind::Text(text) => line(text, places, row.marker.is_some()),
         RowKind::Rule => {
             let (vm, block) = (vm.clone(), row.block);
-            view! {
+            template! {
                 <box style={RULE_BOX} on:pointerdown={|e| { e.stop(); vm.hold(block) }}><box style={RULE} /></box>
             }
         }
@@ -415,11 +415,11 @@ fn row(row: &Row, places: &Places, vm: &Rc<dyn PageViewModel>) -> Template {
         RowKind::Image { src, alt } => {
             let (image, alt, src) = (vm.image(src), alt.clone(), src.clone());
             let (vm, block, from) = (vm.clone(), row.block, src.clone());
-            view! {
+            template! {
                 <box style={PICTURE} on:pointerdown={|e| { e.stop(); vm.press_picture(e, &from, block) }}>
                     {match image.clone() {
-                        Some(image) => view! { <image src={image.clone()} label={alt.clone()} style={IMAGE} /> },
-                        None => view! { <text style={NO_IMAGE}>{format!("Picture: {}", if alt.is_empty() { &src } else { &alt })}</text> },
+                        Some(image) => template! { <image src={image.clone()} label={alt.clone()} style={IMAGE} /> },
+                        None => template! { <text style={NO_IMAGE}>{format!("Picture: {}", if alt.is_empty() { &src } else { &alt })}</text> },
                     }}
                 </box>
             }
@@ -437,7 +437,7 @@ fn row(row: &Row, places: &Places, vm: &Rc<dyn PageViewModel>) -> Template {
             Nest::Quote(alert) => {
                 let title = alert.filter(|_| !row.joined).map(|a| {
                     let ink = alert_ink(a);
-                    view! { <text style={[ALERT, ink]}>{alert_title(a)}</text> }
+                    template! { <text style={[ALERT, ink]}>{alert_title(a)}</text> }
                 });
                 let bar = alert.map_or(Style::NONE, alert_bar);
                 boxed([QUOTE, bar], title.into_iter().chain([inside]))
@@ -448,7 +448,7 @@ fn row(row: &Row, places: &Places, vm: &Rc<dyn PageViewModel>) -> Template {
     boxed([if row.joined { Style::NONE } else { BLOCK }, held], [inside])
 }
 
-/// A box around what is already made, which a hole of `view!` could only make again.
+/// A box around what is already made, which a hole of `template!` could only make again.
 fn boxed<const N: usize>(styles: [Style; N], inside: impl IntoIterator<Item = Template>) -> Template {
     let made = el(Tag::Box).style(styles.to_vec());
     inside.into_iter().fold(made, |made, child| made.child(child)).into_template()
@@ -457,14 +457,14 @@ fn boxed<const N: usize>(styles: [Style; N], inside: impl IntoIterator<Item = Te
 fn marker(marker: &Marker, row: &Row, vm: &Rc<dyn PageViewModel>) -> Template {
     let gap = if row.joined { if row.tight { CLOSE } else { APART } } else { Style::NONE };
     match marker {
-        Marker::Bullet => view! { <text style={[gap, BULLET]} decorative>"•"</text> },
+        Marker::Bullet => template! { <text style={[gap, BULLET]} decorative>"•"</text> },
         Marker::Number(n) => {
             let n = n.clone();
-            view! { <text style={[gap, NUMBER]}>{n.clone()}</text> }
+            template! { <text style={[gap, NUMBER]}>{n.clone()}</text> }
         }
         Marker::Task { item, done } => {
             let (vm, item, done) = (vm.clone(), *item, *done);
-            view! {
+            template! {
                 <box style={[gap, TICK]} on:pointerdown={|e| { e.stop(); e.prevent_default() }}>
                     <Checkbox label="Done" bare bind={Value::new(done)} on:change={|_: bool| vm.tick(item)} />
                 </box>
@@ -500,8 +500,9 @@ fn line(text: &TextRow, places: &Places, marked: bool) -> Template {
     let made = el(Tag::Text).style(vec![LINE, style.clone(), done]).role(role).reference(element);
     let made = made.caret(text.caret).selected(text.selected.clone());
     let made = text.pieces.iter().fold(made, |made, p| made.child(piece(p)));
-    let hint = (text.hint && !marked)
-        .then(|| view! { <text style={[LINE, style.clone(), HINT]} decorative>"Write, or press / for more"</text> });
+    let hint = (text.hint && !marked).then(
+        || template! { <text style={[LINE, style.clone(), HINT]} decorative>"Write, or press / for more"</text> },
+    );
     fragment([made.into_template()].into_iter().chain(hint))
 }
 
@@ -525,7 +526,7 @@ fn piece(piece: &Piece) -> Template {
         on(piece.active, NOTED_ACTIVE),
     ];
     let text = piece.text.clone();
-    view! { <span style={style.clone()}>{text}</span> }
+    template! { <span style={style.clone()}>{text}</span> }
 }
 
 fn alert_title(alert: Alert) -> &'static str {
@@ -571,8 +572,8 @@ impl Page {
                 Section::Insert => "Insert",
             });
             let (i, label, vm) = (*i, c.label, vm.clone());
-            view! {
-                {title.map(|t| view! { <text style={SECTION}>{t}</text> })}
+            template! {
+                {title.map(|t| template! { <text style={SECTION}>{t}</text> })}
                 <box
                     role="menuitem" style={[COMMAND, if i == active { CHOSEN } else { Style::NONE }]}
                     on:pointerdown={|e| { e.stop(); e.prevent_default() }}

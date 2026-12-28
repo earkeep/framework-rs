@@ -4,7 +4,7 @@
 //! its own when something it read changes, and changes only what it made (VW-3). When a part
 //! gives a template of another shape, what is alike stays, with its state, focus and scroll.
 //!
-//! `view!` writes the calls to the builder in [`el`]; without macros you can write them yourself.
+//! `template!` writes the calls to the builder in [`el`]; without macros you can write them yourself.
 
 mod builder;
 mod motion;
@@ -18,7 +18,7 @@ pub use mount::{Root, mount};
 pub use template::{Children, IntoTemplate, Key, Template, dynamic, fragment, repeat};
 pub use view::{Callback, View, component, scoped};
 
-/// A clone, for `view!`: what it gives away once, it may have to give away again.
+/// A clone, for `template!`: what it gives away once, it may have to give away again.
 #[doc(hidden)]
 pub fn again<T: Clone>(value: &T) -> T {
     value.clone()

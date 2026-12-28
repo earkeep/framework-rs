@@ -7,10 +7,10 @@ use earkeep_framework::{prelude::*, shell::{quit, show_window, toggle_window}};
 
 #[derive(Default)]
 struct Page;
-#[component]
+#[view]
 impl View for Page {
     fn render(&self) -> Template {
-        view! { <text>"Syncing"</text> }
+        template! { <text>"Syncing"</text> }
     }
 }
 

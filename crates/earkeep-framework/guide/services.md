@@ -45,11 +45,11 @@ container! {
 
 #[derive(Default)]
 pub struct CartView;
-#[component(container = Shop)]
+#[view(container = Shop)]
 impl View for CartView {
     type Vm = dyn CartViewModel;
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <text>{vm.count()} " in the cart"</text>
             <button on:click={vm.clear}>"Empty it"</button>
         }

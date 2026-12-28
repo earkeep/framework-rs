@@ -15,10 +15,10 @@ struct Page {
     is_asking: Value<bool>,
     text: Value<String>,
 }
-#[component]
+#[view]
 impl View for Page {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <box role="toolbar" label="Bar" style={BAR}>
                 <text role="heading">"Notes"</text>
                 <button on:click={|_| self.is_asking.set(true)}>"Ask"</button>
@@ -26,7 +26,7 @@ impl View for Page {
                 <box role="status" label="Still" style={STILL}></box>
             </box>
             <box role="main" style={REST}></box>
-            {self.is_asking.get().then(|| view! { <layer modal label="Sure?" style={DIALOG}><button>"Yes"</button></layer> })}
+            {self.is_asking.get().then(|| template! { <layer modal label="Sure?" style={DIALOG}><button>"Yes"</button></layer> })}
         }
     }
 }
@@ -106,10 +106,10 @@ struct Form {
     texts: [Value<String>; 2],
     last: ElementRef,
 }
-#[component]
+#[view]
 impl View for Form {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <box style={FORM}>
                 <input label="First" bind={self.texts[0].clone()} />
                 <button on:click={|_| self.last.scroll_into_view()}>"Go"</button>

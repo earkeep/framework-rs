@@ -36,12 +36,12 @@ container! {
 #[derive(Default)]
 pub struct DiskApp;
 
-#[component(container = DiskAppContainer)]
+#[view(container = DiskAppContainer)]
 impl View for DiskApp {
     type Vm = ();
 
     fn render(self: Rc<Self>, _: Rc<()>) -> Template {
-        view! { <Page /> }
+        template! { <Page /> }
     }
 }
 
@@ -49,12 +49,12 @@ impl View for DiskApp {
 #[derive(Default)]
 pub struct Page;
 
-#[component(needs(dyn PartsViewModel, dyn BasketViewModel))]
+#[view(needs(dyn PartsViewModel, dyn BasketViewModel))]
 impl View for Page {
     type Vm = dyn TopViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box style={SHELL} on:keydown$window={|e| if &*e.key.key == "Backspace" { vm.up() }}>
                 <Top />
                 <box style={BODY}>

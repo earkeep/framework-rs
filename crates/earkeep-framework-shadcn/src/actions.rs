@@ -40,12 +40,12 @@ fn corners(corners: Option<Corners>) -> Style {
 }
 
 fn button(props: Props<ButtonProps>, look: fn(Kind) -> &'static Surface) -> Template {
-    view! {
+    template! {
         <button
             style={[BUTTON.base.clone(), look(props.kind()).base.clone(), size(props.size()), corners(props.corners()), props.style()]}
             label={props.label()} disabled={props.disabled()} shortcut={props.shortcut()} on:click={|_| props.on_click().call(())}
         >
-            {props.icon().map(|icon| view! { <icon src={icon.clone()} style={look(props.kind()).icon.clone()} /> })}
+            {props.icon().map(|icon| template! { <icon src={icon.clone()} style={look(props.kind()).icon.clone()} /> })}
             {props.children()}
         </button>
     }
@@ -59,7 +59,7 @@ component! {
     /// `variant="link"`: text that is underlined under the pointer. It ignores `kind`.
     LinkButton(ButtonProps) => |props| button(props, |_| &LINK);
     /// `size="icon"`: a button with only an icon.
-    IconButton(IconButtonProps) => |props| view! {
+    IconButton(IconButtonProps) => |props| template! {
         <button
             style={[
                 ICON_BUTTON.base.clone(), if props.chosen() { ICON_BUTTON.on.clone() } else { Style::NONE },
@@ -84,7 +84,7 @@ pub struct ButtonGroupProps {
 /// ButtonGroup: outlined buttons that share their edges.
 #[derive(Default)]
 pub struct ButtonGroup;
-#[component]
+#[view]
 impl View for ButtonGroup {
     type Props = ButtonGroupProps;
     fn render(&self, props: Props<ButtonGroupProps>) -> Template {
@@ -92,16 +92,16 @@ impl View for ButtonGroup {
             let props = props.clone();
             move || props.actions().into_iter().enumerate().collect::<Vec<_>>()
         };
-        view! {
+        template! {
             <box role="group" label={props.label()} style={[JOINED, props.style()]}>
                 {repeat(actions(), |a| (a.0, a.1.label.clone(), a.1.is_disabled), |(i, item)| {
                     let action = item.action.clone();
-                    view! {
+                    template! {
                         <button
                             style={[PART, if i > 0 { NEXT } else { Style::NONE }]} label={item.label.clone()} disabled={item.is_disabled}
                             on:click={|_| action.call(())}
                         >
-                            {item.icon.clone().map(|icon| view! { <icon src={icon.clone()} style={ICON} /> })}
+                            {item.icon.clone().map(|icon| template! { <icon src={icon.clone()} style={ICON} /> })}
                             <text style={PART_TEXT}>{item.label.clone()}</text>
                         </button>
                     }
@@ -144,11 +144,11 @@ pub struct ToggleProps {
 /// Toggle: a button that stays pressed.
 #[derive(Default)]
 pub struct Toggle;
-#[component]
+#[view]
 impl View for Toggle {
     type Props = ToggleProps;
     fn render(&self, props: Props<ToggleProps>) -> Template {
-        view! {
+        template! {
             <button
                 role="switch" checked={props.bind().get()} label={props.label()} disabled={props.disabled()}
                 style={[
@@ -158,8 +158,8 @@ impl View for Toggle {
                 on:click={|_| props.bind().update(|on| *on = !*on)}
             >
                 {match props.icon() {
-                    Some(icon) => view! { <icon src={icon.clone()} style={ICON} /> },
-                    None => view! { <text style={PART_TEXT}>{props.label()}</text> },
+                    Some(icon) => template! { <icon src={icon.clone()} style={ICON} /> },
+                    None => template! { <text style={PART_TEXT}>{props.label()}</text> },
                 }}
             </button>
         }
@@ -192,7 +192,7 @@ pub struct ToggleGroupProps {
 /// [`Segmented`](crate::Segmented).
 #[derive(Default)]
 pub struct ToggleGroup;
-#[component]
+#[view]
 impl View for ToggleGroup {
     type Props = ToggleGroupProps;
     fn render(&self, props: Props<ToggleGroupProps>) -> Template {
@@ -208,12 +208,12 @@ impl View for ToggleGroup {
             let props = props.clone();
             move || props.options().into_iter().enumerate().collect::<Vec<_>>()
         };
-        view! {
+        template! {
             <box role="group" label={props.label()} style={[JOINED, props.style()]}>
                 {repeat(options(), |o| o.clone(), |(i, option)| {
                     let (keys, part) = (props.clone(), part.clone());
                     let own = part(i);
-                    view! {
+                    template! {
                         <button
                             ref={own} role="switch" checked={props.bind().with(|on| on.contains(&i))} label={option.clone()}
                             disabled={props.disabled()}
@@ -237,8 +237,8 @@ impl View for ToggleGroup {
                             }}
                         >
                             {match props.icons().get(i).cloned() {
-                                Some(icon) => view! { <icon src={icon.clone()} style={ICON} /> },
-                                None => view! { <text style={PART_TEXT}>{option.clone()}</text> },
+                                Some(icon) => template! { <icon src={icon.clone()} style={ICON} /> },
+                                None => template! { <text style={PART_TEXT}>{option.clone()}</text> },
                             }}
                         </button>
                     }

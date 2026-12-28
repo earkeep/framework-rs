@@ -11,10 +11,10 @@ pub struct BadgeProps {
 }
 #[derive(Default)]
 pub struct Badge;
-#[component]
+#[view]
 impl View for Badge {
     fn render(&self, props: Props<BadgeProps>) -> Template {
-        view! { <text role="status">{props.text()}</text> }
+        template! { <text role="status">{props.text()}</text> }
     }
 }
 
@@ -51,10 +51,10 @@ use earkeep_framework::testing::mount_plain;
 struct Counter {
     count: Value<u32>,
 }
-#[component]
+#[view]
 impl View for Counter {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <button on:click={|_| self.count.update(|n| *n += 1)}>"Add"</button>
             <text role="status">{self.count.get()} " so far"</text>
         }

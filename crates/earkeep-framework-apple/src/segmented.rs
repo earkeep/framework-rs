@@ -43,7 +43,7 @@ fn refs_at(refs: &Rc<RefCell<Vec<ElementRef>>>, i: usize) -> ElementRef {
 #[derive(Default)]
 pub struct Segmented;
 
-#[component]
+#[view]
 impl View for Segmented {
     type Props = ChoiceProps;
     fn render(&self, props: Props<ChoiceProps>) -> Template {
@@ -106,10 +106,10 @@ impl View for Segmented {
                     let held = is_held.clone();
                     move || {
                         let on = when(is_on() && !held.get(), &look.icon_on);
-                        view! { <icon src={icon.clone()} style={[look.icon.clone(), on.clone()]} /> }
+                        template! { <icon src={icon.clone()} style={[look.icon.clone(), on.clone()]} /> }
                     }
                 });
-                view! {
+                template! {
                     <button
                         ref={refs_at(&refs, i)} role="radio" checked={is_on()} focusable={on_label()}
                         disabled={props.disabled()} label={label.clone()}
@@ -133,7 +133,7 @@ impl View for Segmented {
                 css! { width: {100.0 / count}%; transform: translate({across}%, 0px) scale({grown}); }.then(&held)
             }
         };
-        view! {
+        template! {
             <box role="radiogroup" label={props.label()} style={[look.group.clone(), props.style()]} on:keydown={|e| keys(e)}>
                 <box style={[look.pill.clone(), pill()]} />
                 {repeat(options(), |o| o.clone(), segment.clone())}
@@ -175,7 +175,7 @@ fn many_segment(props: Props<SegmentedManyProps>, i: usize, text: String) -> Tem
         }
     };
     let label = text.clone();
-    view! {
+    template! {
         <button
             role="checkbox" checked={is_on()} disabled={props.disabled()} label={label.clone()}
             style={[look.item.clone(), when(style_on(), &look.item_on)]} on:click={|_| toggle()}
@@ -185,7 +185,7 @@ fn many_segment(props: Props<SegmentedManyProps>, i: usize, text: String) -> Tem
     }
 }
 
-#[component]
+#[view]
 impl View for SegmentedMany {
     type Props = SegmentedManyProps;
     fn render(&self, props: Props<SegmentedManyProps>) -> Template {
@@ -197,7 +197,7 @@ impl View for SegmentedMany {
             let props = props.clone();
             move |(i, text): (usize, String)| many_segment(props.clone(), i, text)
         };
-        view! {
+        template! {
             <box role="group" label={props.label()} style={[looks::SEGMENTED.group.clone(), props.style()]}>
                 {repeat(options(), |o| o.clone(), segment.clone())}
             </box>
@@ -222,21 +222,21 @@ fn momentary(item: MenuItem) -> Template {
     let look = &looks::SEGMENTED;
     let (action, icon, text) = (item.action.clone(), item.icon.clone(), item.label.clone());
     let label = item.label.clone();
-    view! {
+    template! {
         <button
             label={label.clone()} disabled={item.is_disabled} style={[look.item.clone(), MOMENTARY]}
             on:click={|_| action.call(())}
         >
             {match icon.clone() {
-                Some(icon) => view! { <icon src={icon.clone()} style={looks::SEGMENTED.icon.clone()} /> },
-                None => view! { <text style={looks::SEGMENTED.text.clone()}>{text.clone()}</text> },
+                Some(icon) => template! { <icon src={icon.clone()} style={looks::SEGMENTED.icon.clone()} /> },
+                None => template! { <text style={looks::SEGMENTED.text.clone()}>{text.clone()}</text> },
             }}
         </button>
     }
 }
 const MOMENTARY: Style = css! { &:active { background: $control-press; transform: scale(1.06); } };
 
-#[component]
+#[view]
 impl View for ControlGroup {
     type Props = ControlGroupProps;
     fn render(&self, props: Props<ControlGroupProps>) -> Template {
@@ -244,7 +244,7 @@ impl View for ControlGroup {
             let props = props.clone();
             move || props.items().into_iter().enumerate().collect::<Vec<_>>()
         };
-        view! {
+        template! {
             <box role="group" label={props.label()} style={[looks::SEGMENTED.group.clone(), props.style()]}>
                 {repeat(items(), |i| (i.0, i.1.label.clone()), |(_, item)| momentary(item))}
             </box>

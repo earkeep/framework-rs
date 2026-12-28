@@ -13,11 +13,11 @@ macro_rules! page {
     ($name:ident, $vm:ident, $($view:tt)*) => {
         #[derive(Default)]
         struct $name;
-        #[component]
+        #[view]
         impl View for $name {
             fn render(&self) -> Template {
                 let $vm = Shared::new(State::default());
-                view! { $($view)* }
+                template! { $($view)* }
             }
         }
     };
@@ -53,11 +53,11 @@ fn a_checkbox_can_be_neither() {
 
 #[derive(Default)]
 struct Once;
-#[component]
+#[view]
 impl View for Once {
     fn render(&self) -> Template {
         let (all, some) = (Value::new(false), Value::new(true));
-        view! {
+        template! {
             <checkbox label="All" checked={all.get()} indeterminate={some.get()} on:change={move |e| {
                 all.set(e.checked());
                 some.set(false);
@@ -96,12 +96,12 @@ thread_local! {
 
 #[derive(Default)]
 struct Password;
-#[component]
+#[view]
 impl View for Password {
     fn render(&self) -> Template {
         let vm = SAID.with(Shared::clone);
         vm.masked.set(true);
-        view! {
+        template! {
             <input label="Password" bind={vm.secret} masked={vm.masked.get()} style={css! { width: 300px; }} />
         }
     }
@@ -209,12 +209,12 @@ fn menus_trees_and_grids_have_their_roles_and_states() {
 struct Field {
     has_button: Value<bool>,
 }
-#[component]
+#[view]
 impl View for Field {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <box style={css! { &:focus-within { background: #123456; } }}>
-                <box>{(!self.has_button.get()).then(|| view! { <button label="In" on:click={|_| self.has_button.set(true)}>"In"</button> })}</box>
+                <box>{(!self.has_button.get()).then(|| template! { <button label="In" on:click={|_| self.has_button.set(true)}>"In"</button> })}</box>
             </box>
             <button label="Out">"Out"</button>
         }

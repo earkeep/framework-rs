@@ -87,7 +87,7 @@ use earkeep_framework::prelude::*;
 
 #[derive(Default)]
 struct Sidebar { open: Value<bool> }
-#[component]
+#[view]
 impl View for Sidebar {
     type Props = ();
     fn render(&self, _: Props<()>) -> Template {
@@ -97,7 +97,7 @@ impl View for Sidebar {
             move || if open.get() { 280.0 } else { 48.0 }
         })
         .by(Spring::SNAPPY);
-        view! {
+        template! {
             <box style={css! { width: {width.get()}px; }}>
                 <button on:click={|_| open.toggle()}>"Menu"</button>
             </box>

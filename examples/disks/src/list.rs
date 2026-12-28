@@ -103,14 +103,14 @@ impl PartsViewModel for PartsVm {
 #[derive(Default)]
 pub struct PartList;
 
-#[component]
+#[view]
 impl View for PartList {
     type Vm = dyn PartsViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box style={LIST} role="list" label="Contents" on:pointerleave={|_| vm.point(None)}>
-                {vm.above().map(|above| view! {
+                {vm.above().map(|above| template! {
                     <box style={ROW} role="listitem" label="Up" on:pointermove={|_| vm.point(None)}>
                         // Built like the lines below it, so that its words are above theirs.
                         <button
@@ -125,7 +125,7 @@ impl View for PartList {
                 {repeat(vm.parts(), |p| p.id, |p| {
                     let (id, is_folder) = (p.id, p.kind == Kind::Folder);
                     let label = format!("{}, {}, {}", p.name, words::size(p.size), words::share(p.share));
-                    view! {
+                    template! {
                         <box
                             style={[
                                 ROW,
@@ -145,7 +145,7 @@ impl View for PartList {
                                     <box style={WORDS}>
                                         <box style={NAMES}>
                                             <text style={NAME}>{p.name.clone()}</text>
-                                            {id.map(|id| view! {
+                                            {id.map(|id| template! {
                                                 <box style={SHOW}>
                                                     <Tooltip text="Show in its folder">
                                                         <IconButton
@@ -157,10 +157,10 @@ impl View for PartList {
                                             })}
                                             {match part_of(&vm.partly(), id) {
                                                 // How much of it is selected.
-                                                Some(part) => view! {
+                                                Some(part) => template! {
                                                     <text style={[SIZE, GOES]}>{format!("{} of {}", words::size(part), words::size(p.size))}</text>
                                                 },
-                                                None => view! { <text style={SIZE}>{words::size(p.size)}</text> },
+                                                None => template! { <text style={SIZE}>{words::size(p.size)}</text> },
                                             }}
                                         </box>
                                         <box style={TRACK}><box style={[FILL, css! { width: {p.share * 100.0}%; }]} /></box>
@@ -168,7 +168,7 @@ impl View for PartList {
                                 </box>
                             </box>
                             <box style={CHECK}>
-                                {id.map(|id| view! {
+                                {id.map(|id| template! {
                                     <Checkbox
                                         label={format!("Select {}", p.name)} bare disabled={vm.is_covered()}
                                         bind={Value::new(vm.is_covered() || vm.selected().contains(&id))}
@@ -181,7 +181,7 @@ impl View for PartList {
                         </box>
                     }
                 })}
-                {vm.parts().is_empty().then(|| view! {
+                {vm.parts().is_empty().then(|| template! {
                     <text style={EMPTY}>{if vm.is_scanning() { "Reading…" } else { "Nothing in here." }}</text>
                 })}
             </box>

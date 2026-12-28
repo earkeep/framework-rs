@@ -29,7 +29,7 @@ pub struct InfoBadgeProps {
 #[derive(Default)]
 pub struct InfoBadge;
 
-#[component]
+#[view]
 impl View for InfoBadge {
     type Props = InfoBadgeProps;
     fn render(&self, props: Props<InfoBadgeProps>) -> Template {
@@ -51,10 +51,10 @@ impl View for InfoBadge {
             let props = props.clone();
             move || props.value().map(|v| if v > 99 { "99+".to_owned() } else { v.to_string() })
         };
-        view! {
+        template! {
             <box role="status" label={props.label()} style={[BADGE, back(), if is_dot() { DOT } else { Style::NONE }, props.style()]}>
-                {props.icon().filter(|_| props.value().is_none()).map(|icon| view! { <icon src={icon.clone()} style={BADGE_ICON} /> })}
-                {count().map(|count| view! { <text decorative style={BADGE_TEXT}>{count.clone()}</text> })}
+                {props.icon().filter(|_| props.value().is_none()).map(|icon| template! { <icon src={icon.clone()} style={BADGE_ICON} /> })}
+                {count().map(|count| template! { <text decorative style={BADGE_TEXT}>{count.clone()}</text> })}
             </box>
         }
     }
@@ -111,7 +111,7 @@ fn ring(p: &mut Painter, from: f32, turns: f32) {
     });
 }
 
-#[component]
+#[view]
 impl View for ProgressRing {
     type Props = ProgressRingProps;
     fn render(&self, props: Props<ProgressRingProps>) -> Template {
@@ -132,7 +132,7 @@ impl View for ProgressRing {
                 }),
             }
         };
-        view! {
+        template! {
             <box role="progressbar" label={props.label()} range={range()} style={props.style()}>
                 <canvas draw={drawn()} style={[RING, css! { width: {props.size()}px; height: {props.size()}px; }]} />
             </box>
@@ -168,7 +168,7 @@ pub fn initials(name: &str) -> String {
 #[derive(Default)]
 pub struct PersonPicture;
 
-#[component]
+#[view]
 impl View for PersonPicture {
     type Props = PersonPictureProps;
     fn render(&self, props: Props<PersonPictureProps>) -> Template {
@@ -188,21 +188,21 @@ impl View for PersonPicture {
             }
         };
         let (faced, pictured) = (size.clone(), size);
-        view! {
+        template! {
             <box style={[PERSON, props.style()]}>
                 <box role="img" label={props.name()} style={[FACE, faced()]}>
                     {match props.picture() {
                         Some(picture) => {
                             let style = pictured();
-                            view! { <icon src={picture.clone()} style={style.clone()} /> }
+                            template! { <icon src={picture.clone()} style={style.clone()} /> }
                         }
                         None => {
                             let style = letters();
-                            view! { <text decorative style={[INITIALS, style.clone()]}>{initials(&props.name())}</text> }
+                            template! { <text decorative style={[INITIALS, style.clone()]}>{initials(&props.name())}</text> }
                         }
                     }}
                 </box>
-                {props.badge().map(|count| view! {
+                {props.badge().map(|count| template! {
                     <InfoBadge value={Some(count)} label={format!("{count} new")} tone={crate::Tone::Accent} style={CORNER} />
                 })}
             </box>
@@ -240,7 +240,7 @@ fn first_shown(chosen: usize, pages: usize, visible: usize) -> usize {
 #[derive(Default)]
 pub struct PipsPager;
 
-#[component]
+#[view]
 impl View for PipsPager {
     type Props = PipsPagerProps;
     fn render(&self, props: Props<PipsPagerProps>) -> Template {
@@ -288,7 +288,7 @@ impl View for PipsPager {
                 };
                 let (checked, sized, tab, style) = (is_on.clone(), is_on.clone(), is_on, props.clone());
                 let go = go.clone();
-                view! {
+                template! {
                     <button
                         ref={pip_of(i)} label={format!("Page {}", i + 1)} checked={checked()} focusable={tab()}
                         style={if style.vertical() { PIP_V } else { PIP }} on:click={|_| go(i)}
@@ -302,10 +302,10 @@ impl View for PipsPager {
             let (props, go) = (props.clone(), go.clone());
             move |by: isize, name: &'static str, path: &'static str, vertical_path: &'static str| {
                 let (props, go, shown, end) = (props.clone(), go.clone(), props.clone(), props.clone());
-                view! {
+                template! {
                     {shown.buttons().then(|| {
                         let (props, go, end) = (props.clone(), go.clone(), end.clone());
-                        view! {
+                        template! {
                             <button
                                 label={name} focusable={false} style={STEP}
                                 disabled={if by < 0 { end.bind().get() == 0 } else { end.bind().get() + 1 >= end.pages() }}
@@ -318,7 +318,7 @@ impl View for PipsPager {
                 }
             }
         };
-        view! {
+        template! {
             <box
                 role="group" label={props.label()} on:keydown={|e| keys(e)}
                 style={[PIPS, if props.vertical() { UPRIGHT } else { Style::NONE }, props.style()]}
@@ -372,7 +372,7 @@ pub struct TeachingTipProps {
 #[derive(Default)]
 pub(crate) struct TipBubble;
 
-#[component]
+#[view]
 impl View for TipBubble {
     type Props = PopoverProps;
     fn render(&self, props: Props<PopoverProps>) -> Template {
@@ -384,7 +384,7 @@ impl View for TipBubble {
 #[derive(Default)]
 pub struct TeachingTip;
 
-#[component]
+#[view]
 impl View for TeachingTip {
     type Props = TeachingTipProps;
     fn render(&self, props: Props<TeachingTipProps>) -> Template {
@@ -402,7 +402,7 @@ impl View for TeachingTip {
                 Children::new(move || props.children().into_template())
             }
         };
-        view! {
+        template! {
             <TipBubble label={props.title()} open={props.open()} trigger={trigger()} children={content()} />
         }
     }
@@ -410,13 +410,13 @@ impl View for TeachingTip {
 
 fn tip_content(props: &Props<TeachingTipProps>) -> Template {
     let props = props.clone();
-    view! {
+    template! {
         <box style={TIP}>
-            {props.icon().map(|icon| view! { <icon src={icon.clone()} style={TIP_ICON} /> })}
+            {props.icon().map(|icon| template! { <icon src={icon.clone()} style={TIP_ICON} /> })}
             <box style={TIP_TEXTS}>
                 <text role="heading" style={TIP_TITLE}>{props.title()}</text>
-                {(!props.text().is_empty()).then(|| view! { <text style={TIP_BODY}>{props.text()}</text> })}
-                {(!props.action().is_empty()).then(|| view! {
+                {(!props.text().is_empty()).then(|| template! { <text style={TIP_BODY}>{props.text()}</text> })}
+                {(!props.action().is_empty()).then(|| template! {
                     <box style={TIP_ACTIONS}>
                         <button style={STANDARD} on:click={|_| {
                             props.open().set(false);

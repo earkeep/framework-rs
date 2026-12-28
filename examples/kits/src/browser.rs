@@ -131,16 +131,16 @@ impl Places {
     }
 }
 
-#[component]
+#[view]
 impl View for Browser {
     type Props = BrowserProps;
     fn render(&self, props: Props<BrowserProps>) -> Template {
         let places = untracked(|| Places::new(props.settings(), props.chosen(), Value::default()));
         let menu = untracked(|| props.menu());
-        view! {
+        template! {
             <box style={WINDOW}>
                 <box style={ASIDE}><Side settings={places.settings.clone()} chosen={places.chosen.clone()} /></box>
-                {menu.get().then(|| view! {
+                {menu.get().then(|| template! {
                     <layer modal label="Components" style={SHADE} on:dismiss={|_| menu.set(false)}>
                         <box style={DRAWER}>
                             <Side
@@ -157,7 +157,7 @@ impl View for Browser {
                         </button>
                     </box>
                     // A new one for each component, so that it begins at its top.
-                    {repeat([(places.kit(), places.name())], |k| *k, |(kit, _)| view! {
+                    {repeat([(places.kit(), places.name())], |k| *k, |(kit, _)| template! {
                         <Explained page={places.current()} kit={kit} settings={places.settings.clone()} />
                     })}
                 </box>
@@ -184,22 +184,22 @@ pub struct SideProps {
 /// looks like.
 #[derive(Default)]
 pub struct Side;
-#[component]
+#[view]
 impl View for Side {
     type Props = SideProps;
     fn render(&self, props: Props<SideProps>) -> Template {
         let places = untracked(|| Places::new(props.settings(), props.chosen(), props.query()));
-        view! {
+        template! {
             <box style={SIDE}>
                 <box style={UNDER_BUTTONS} />
                 <box style={FIND} on:keydown={|e| if places.take_first(e) { props.on_choose().call(()) }}>
                     {finder(places.kit(), places.query.clone())}
                 </box>
                 <box role="navigation" label="Components" style={LIST} on:keydown={|e| places.move_by(e)}>
-                    {places.names().is_empty().then(|| view! { <text role="status" style={[SMALL, NOTHING]}>"Nothing is called that."</text> })}
-                    {repeat(places.groups(), |g| g.clone(), |(group, names)| view! {
+                    {places.names().is_empty().then(|| template! { <text role="status" style={[SMALL, NOTHING]}>"Nothing is called that."</text> })}
+                    {repeat(places.groups(), |g| g.clone(), |(group, names)| template! {
                         <text style={GROUP}>{group}</text>
-                        {repeat(names.clone(), |n| *n, |own| view! {
+                        {repeat(names.clone(), |n| *n, |own| template! {
                             <button
                                 ref={places.part(own)} checked={places.name() == own} focusable={places.takes_focus(own)}
                             autofocus={props.is_menu() && places.takes_focus(own)}
@@ -210,10 +210,10 @@ impl View for Side {
                     })}
                 </box>
                 {match places.kit() {
-                    0 => view! { <apple::Options settings={places.settings.clone()} /> },
-                    1 => view! { <material::Options settings={places.settings.clone()} /> },
-                    2 => view! { <fluent::Options settings={places.settings.clone()} /> },
-                    _ => view! { <shadcn::Options settings={places.settings.clone()} /> },
+                    0 => template! { <apple::Options settings={places.settings.clone()} /> },
+                    1 => template! { <material::Options settings={places.settings.clone()} /> },
+                    2 => template! { <fluent::Options settings={places.settings.clone()} /> },
+                    _ => template! { <shadcn::Options settings={places.settings.clone()} /> },
                 }}
             </box>
         }
@@ -228,11 +228,11 @@ fn finder(kit: usize, query: Value<String>) -> Template {
     use earkeep_framework_shadcn::TextField;
     const FIND: &str = "Find a component";
     match kit {
-        0 => view! { <SearchField label={FIND} bind={query} /> },
-        1 => view! { <SearchBar label={FIND} placeholder={FIND} bind={query} /> },
+        0 => template! { <SearchField label={FIND} bind={query} /> },
+        1 => template! { <SearchBar label={FIND} placeholder={FIND} bind={query} /> },
         // What it finds is in the list below, so it suggests nothing itself.
-        2 => view! { <AutoSuggestBox label={FIND} placeholder={FIND} bare bind={query} options={Vec::new()} /> },
-        _ => view! { <TextField label={FIND} placeholder={FIND} bare leading={icons::search()} bind={query} /> },
+        2 => template! { <AutoSuggestBox label={FIND} placeholder={FIND} bare bind={query} options={Vec::new()} /> },
+        _ => template! { <TextField label={FIND} placeholder={FIND} bare leading={icons::search()} bind={query} /> },
     }
 }
 
@@ -261,7 +261,7 @@ pub struct ExplainedProps {
 /// Everything about one component.
 #[derive(Default)]
 pub struct Explained;
-#[component]
+#[view]
 impl View for Explained {
     type Props = ExplainedProps;
     fn render(&self, props: Props<ExplainedProps>) -> Template {
@@ -273,7 +273,7 @@ impl View for Explained {
         let copied = used.clone();
         let stories: Vec<_> = page.stories.iter().map(|s| Of(s)).collect();
         let states: Vec<_> = Forced::ALL.into_iter().filter(|s| state(kit, doc.name, *s).is_some()).collect();
-        view! {
+        template! {
             <box role="main" label={doc.name} style={SCROLL}>
                 <box style={HEAD}>
                     <text style={SMALL}>{format!("{} · {}", KITS[kit], doc.group)}</text>
@@ -281,20 +281,20 @@ impl View for Explained {
                     <text style={WHAT}>{plain(doc.what)}</text>
                     <box role="group" label="Documentation" style={LINKS}>
                         <text style={SMALL}>{format!("{}:", SITES[kit].title)}</text>
-                        {repeat(pages_about(kit, doc.name), |l| l.url, |l| view! {
+                        {repeat(pages_about(kit, doc.name), |l| l.url, |l| template! {
                             <button role="link" style={LINKED} on:click={|e| e.open(l.url)}>
                                 {l.title}<icon src={icons::outside()} style={LINK_ICON} />
                             </button>
                         })}
                     </box>
                 </box>
-                {(!doc.when.is_empty()).then(|| view! {
+                {(!doc.when.is_empty()).then(|| template! {
                     <box style={ABOUT}><text role="heading" style={HEADING}>{if is_example { "Good to know" } else { "When to use it" }}</text><text style={BODY}>{plain(doc.when)}</text></box>
                 })}
-                {(!doc.keys.is_empty()).then(|| view! {
+                {(!doc.keys.is_empty()).then(|| template! {
                     <box style={ABOUT}><text role="heading" style={HEADING}>"Keyboard"</text><text style={BODY}>{plain(doc.keys)}</text></box>
                 })}
-                {(!is_example).then(|| view! {
+                {(!is_example).then(|| template! {
                     <box style={ABOUT}>
                         <box style={LINE}>
                             <text role="heading" style={HEADING}>"How to use it"</text>
@@ -303,11 +303,11 @@ impl View for Explained {
                         <text style={CODE}>{used.clone()}</text>
                     </box>
                 })}
-                {(!states.is_empty()).then(|| view! {
+                {(!states.is_empty()).then(|| template! {
                     <box style={ABOUT}>
                         <text role="heading" style={HEADING}>"States"</text>
                         <box style={STATES}>
-                            {repeat(states.clone(), |s| *s, |forced| view! {
+                            {repeat(states.clone(), |s| *s, |forced| template! {
                                 <State component={doc.name} kit={kit} forced={forced} settings={props.settings()} />
                             })}
                         </box>
@@ -315,7 +315,7 @@ impl View for Explained {
                 })}
                 <text role="heading" style={HEADING}>{if stories.len() == 1 { "Example" } else { "Variants and examples" }}</text>
                 <box style={STORIES}>
-                    {repeat(stories.clone(), |s| *s, |story| view! { <Shows story={story} settings={props.settings()} /> })}
+                    {repeat(stories.clone(), |s| *s, |story| template! { <Shows story={story} settings={props.settings()} /> })}
                 </box>
             </box>
         }
@@ -360,7 +360,7 @@ pub struct Copy {
     times: Value<u32>,
     is_done: Value<bool>,
 }
-#[component]
+#[view]
 impl View for Copy {
     type Props = CopyProps;
     fn connected(self: Rc<Self>, life: Life) {
@@ -378,7 +378,7 @@ impl View for Copy {
         });
     }
     fn render(self: Rc<Self>, props: Props<CopyProps>) -> Template {
-        view! {
+        template! {
             <button label={if self.is_done.get() { "Copied".to_owned() } else { props.label() }} style={QUIET} on:click={|e| { e.copy(&props.text()); self.times.update(|n| *n += 1) }}>
                 {if self.is_done.get() { "Copied" } else { "Copy" }}
             </button>
@@ -414,7 +414,7 @@ pub struct Shows {
     is_open: Value<bool>,
     button: ElementRef,
 }
-#[component]
+#[view]
 impl View for Shows {
     type Props = ShowsProps;
     fn render(self: Rc<Self>, props: Props<ShowsProps>) -> Template {
@@ -425,23 +425,23 @@ impl View for Shows {
         let Example { note, code, helpers, .. } = example(entry);
         let code = if helpers.is_empty() { code } else { format!("{code}\n\n{helpers}") };
         let copied = code.clone();
-        view! {
+        template! {
             <box style={[STORY, css! { width: {width + 2.0}px; }]}>
                 <box style={LINE}>
                     <text style={LABEL}>{entry.label}</text>
-                    {self.is_open.get().then(|| view! { <Copy text={copied.clone()} label={format!("Copy the code of {}", entry.label)} /> })}
+                    {self.is_open.get().then(|| template! { <Copy text={copied.clone()} label={format!("Copy the code of {}", entry.label)} /> })}
                     <button
                         ref={self.button} label={format!("Code of {}", entry.label)} expanded={self.is_open.get()} style={QUIET}
                         on:click={|_| self.is_open.update(|on| *on = !*on)}
                     >{if self.is_open.get() { "Hide the code" } else { "Code" }}</button>
                 </box>
-                {(!note.is_empty()).then(|| view! { <text style={BODY}>{plain(&note)}</text> })}
+                {(!note.is_empty()).then(|| template! { <text style={BODY}>{plain(&note)}</text> })}
                 // Tab goes around in what is shown. Escape that it has no use for leaves it.
                 <box on:keydown={|e| if &*e.key.key == "Escape" { self.button.focus() }}>
                     <Themed tree={self.tree.clone()} settings={props.settings()} />
                     <embed tree={self.tree.clone()} label={entry.label} focusable style={[EMBED, css! { height: {height + 2.0}px; }]} />
                 </box>
-                {self.is_open.get().then(|| view! { <text style={CODE}>{code.clone()}</text> })}
+                {self.is_open.get().then(|| template! { <text style={CODE}>{code.clone()}</text> })}
             </box>
         }
     }
@@ -468,11 +468,11 @@ impl From<Tree> for Handle {
 /// Keeps what is embedded in the colours of the window.
 #[derive(Default)]
 pub struct Themed;
-#[component]
+#[view]
 impl View for Themed {
     type Props = ThemedProps;
     fn render(&self, props: Props<ThemedProps>) -> Template {
-        view! {
+        template! {
             {{
                 props.tree().0.set_theme(props.settings().theme());
                 Template::Fragment(Vec::new())
@@ -530,7 +530,7 @@ pub struct State {
     forced: Cell<Option<Forced>>,
     size: Cell<(f32, f32)>,
 }
-#[component]
+#[view]
 impl View for State {
     type Props = StateProps;
     fn connected(self: Rc<Self>, life: Life) {
@@ -555,7 +555,7 @@ impl View for State {
         self.forced.set(Some(forced));
         // Fields are as wide as there is room.
         let is_wide = ["Text field", "Number field", "Select", "Slider"].contains(&component);
-        let held = view! { <box style={[HELD, if is_wide { FILLED } else { Style::NONE }]}>{state(kit, component, forced)}</box> };
+        let held = template! { <box style={[HELD, if is_wide { FILLED } else { Style::NONE }]}>{state(kit, component, forced)}</box> };
         self.root.replace(Some(Root::new(&self.tree, &Store::root("state", |_| ()), held)));
         let (width, height) = match component {
             "Text field" | "Number field" | "Select" => (150.0, 110.0),
@@ -568,7 +568,7 @@ impl View for State {
         self.size.set((width, height));
         // With its edge around it.
         let size = css! { width: {width + 2.0}px; height: {height + 2.0}px; };
-        view! {
+        template! {
             <box style={HOLD}>
                 <Themed tree={self.tree.clone()} settings={props.settings()} />
                 <embed tree={self.tree.clone()} label={format!("{component}, {forced:?}")} style={[EMBED, INERT, size.clone()]} />

@@ -264,9 +264,9 @@ fn collection(props: Props<CollectionProps>, is_grid: bool) -> Template {
             let base = if is_grid { TILE } else { LINE };
             let on = if is_grid { TILE_ON } else { LINE_ON };
             let (icon, detail) = (item.icon.clone(), item.detail.clone());
-            view! {
+            template! {
                 <box style={if is_grid { Style::NONE } else { ENTRY }}>
-                {heading().then(|| view! { <text role="heading" style={HEADING}>{group.clone()}</text> })}
+                {heading().then(|| template! { <text role="heading" style={HEADING}>{group.clone()}</text> })}
                 <button
                     ref={refs.get(i)} role="option" label={item.title.clone()} checked={checked()} focusable={tab.get() == i}
                     style={[base.clone(), if styled() { on.clone() } else { Style::NONE },
@@ -284,28 +284,28 @@ fn collection(props: Props<CollectionProps>, is_grid: bool) -> Template {
                 >
                     {(!is_grid).then(|| {
                         let pilled = pilled.clone();
-                        view! { <box style={[PILL, if pilled() { SHOWN } else { Style::NONE }]} /> }
+                        template! { <box style={[PILL, if pilled() { SHOWN } else { Style::NONE }]} /> }
                     })}
                     {(mode.mode() == SelectionMode::Multiple).then(|| {
                         let ticked = ticked.clone();
                         let (boxed, marked) = (ticked.clone(), ticked);
-                        view! {
+                        template! {
                             <box style={[MARK, if boxed() { MARK_ON } else { Style::NONE }, if is_grid { CORNER } else { Style::NONE }]}>
-                                {marked().then(|| view! { <icon path={CHECK} stroke={2.0} style={TICK} /> })}
+                                {marked().then(|| template! { <icon path={CHECK} stroke={2.0} style={TICK} /> })}
                             </box>
                         }
                     })}
-                    {icon.clone().map(|icon| view! { <icon src={icon.clone()} style={if is_grid { BIG_ICON } else { ICON }} /> })}
+                    {icon.clone().map(|icon| template! { <icon src={icon.clone()} style={if is_grid { BIG_ICON } else { ICON }} /> })}
                     <box style={if is_grid { CAPTIONS } else { TEXTS }}>
                         <text style={TITLE}>{item.title.clone()}</text>
-                        {(!detail.is_empty()).then(|| view! { <text style={DETAIL}>{detail.clone()}</text> })}
+                        {(!detail.is_empty()).then(|| template! { <text style={DETAIL}>{detail.clone()}</text> })}
                     </box>
                 </button>
                 </box>
             }
         }
     };
-    view! {
+    template! {
         <box role="listbox" label={props.label()} style={[if is_grid { GRID } else { LIST }, props.style()]} on:keydown={|e| keys(e)}>
             {repeat(items(), |i| (i.0, i.1.title.clone(), i.1.detail.clone()), one.clone())}
         </box>
@@ -316,7 +316,7 @@ fn collection(props: Props<CollectionProps>, is_grid: bool) -> Template {
 #[derive(Default)]
 pub struct ListView;
 
-#[component]
+#[view]
 impl View for ListView {
     type Props = CollectionProps;
     fn render(&self, props: Props<CollectionProps>) -> Template {
@@ -328,7 +328,7 @@ impl View for ListView {
 #[derive(Default)]
 pub struct GridView;
 
-#[component]
+#[view]
 impl View for GridView {
     type Props = CollectionProps;
     fn render(&self, props: Props<CollectionProps>) -> Template {
@@ -392,7 +392,7 @@ pub struct FlipViewProps {
 #[derive(Default)]
 pub struct FlipView;
 
-#[component]
+#[view]
 impl View for FlipView {
     type Props = FlipViewProps;
     fn render(&self, props: Props<FlipViewProps>) -> Template {
@@ -444,7 +444,7 @@ impl View for FlipView {
             move |(at, is_back): (usize, bool)| {
                 let from = if is_back { FROM_LEFT } else { FROM_RIGHT };
                 let props = props.clone();
-                view! {
+                template! {
                     <box style={[PAGE, from]}>{props.pages().into_iter().nth(at).map(|page| page.into_template())}</box>
                 }
             }
@@ -455,7 +455,7 @@ impl View for FlipView {
         };
         let (back, forth) = (go.clone(), go);
         let (first, last) = (props.clone(), props.clone());
-        view! {
+        template! {
             <box role="group" label={name()} focusable style={[FLIP, props.style()]} on:keydown={|e| keys(e)} on:wheel={|e| wheel(e)}>
                 {repeat(now(), |p| p.0, page.clone())}
                 <button label="Previous" style={[SIDE, LEFT]} focusable={false} disabled={first.bind().get() == 0} on:click={|_| back(-1)}>
@@ -538,7 +538,7 @@ const ACTION: f32 = 68.0;
 #[derive(Default)]
 pub struct SwipeControl;
 
-#[component]
+#[view]
 impl View for SwipeControl {
     type Props = SwipeControlProps;
     fn render(&self, props: Props<SwipeControlProps>) -> Template {
@@ -622,7 +622,7 @@ impl View for SwipeControl {
                         all.into_iter().enumerate().collect::<Vec<_>>()
                     }
                 };
-                view! {
+                template! {
                     {shown().then(|| {
                         let (items, shift, room, at) = (items.clone(), shift.clone(), room.clone(), shift.clone());
                         // Beside the row, which pushes them in and out.
@@ -630,7 +630,7 @@ impl View for SwipeControl {
                             let x = if is_left { at.get() - room().0 } else { at.get() + room().1 };
                             css! { transform: translate({x}px, 0px); }
                         };
-                        view! {
+                        template! {
                             <box style={[ACTIONS, if is_left { AT_LEFT } else { AT_RIGHT }, beside()]}>
                                 {repeat(items(), |i| (i.0, i.1.label.clone()), move |(_, item)| swipe_action(item, &shift))}
                             </box>
@@ -646,7 +646,7 @@ impl View for SwipeControl {
                 css! { transform: translate({x}px, 0px); }
             }
         };
-        view! {
+        template! {
             <box style={[SWIPE, props.style()]} on:keydown={|e| keys(e)}>
                 {side.clone()(true)}
                 {side.clone()(false)}
@@ -664,7 +664,7 @@ impl View for SwipeControl {
 fn swipe_action(item: SwipeItem, shift: &Value<f32>) -> Template {
     let shift = shift.clone();
     let action = item.action.clone();
-    view! {
+    template! {
         <button
             label={item.label.clone()} style={[SWIPE_ACTION, if item.is_danger { DANGEROUS } else { Style::NONE }]}
             on:click={|_| {
@@ -717,7 +717,7 @@ pub struct SemanticZoomProps {
 #[derive(Default)]
 pub struct SemanticZoom;
 
-#[component]
+#[view]
 impl View for SemanticZoom {
     type Props = SemanticZoomProps;
     fn render(&self, props: Props<SemanticZoomProps>) -> Template {
@@ -751,11 +751,11 @@ impl View for SemanticZoom {
             move |is_out: bool| {
                 let (inside, from) =
                     if is_out { (props.overview(), FROM_AFAR) } else { (props.zoomed_in(), FROM_NEARBY) };
-                view! { <box style={[LEVEL, from]}>{inside}</box> }
+                template! { <box style={[LEVEL, from]}>{inside}</box> }
             }
         };
         let (toggle, shown, named, level) = (out.clone(), out.clone(), out, props.clone());
-        view! {
+        template! {
             <box role="group" label={props.label()} style={[ZOOM, props.style()]} on:keydown={|e| keys(e)} on:wheel={|e| wheel(e)}>
                 {repeat([level.zoomed_out().get()], |out| *out, body.clone())}
                 <button

@@ -32,7 +32,7 @@ struct FormProps {
 #[derive(Default)]
 struct Page;
 
-#[component]
+#[view]
 impl View for Page {
     type Props = FormProps;
     fn render(&self, props: Props<FormProps>) -> Template {
@@ -53,22 +53,22 @@ impl View for Page {
             WRAP.with(Clone::clone)
         }
         match props.part() {
-            "number" => view! {
+            "number" => template! {
                 <NumberField label="Count" bind={out.number.clone()} min={0.0} max={100.0} step={2.0} />
             },
-            "time" => view! { <TimeField label="Start" bind={out.time.clone()} /> },
-            "picker" => view! { <TimePicker label="End" bind={out.time.clone()} minute_step={15} /> },
-            "combo" => view! {
+            "time" => template! { <TimeField label="Start" bind={out.time.clone()} /> },
+            "picker" => template! { <TimePicker label="End" bind={out.time.clone()} minute_step={15} /> },
+            "combo" => template! {
                 <ComboBox label="Fruit" bind={out.fruit.clone()} options={fruit()} strict on:choose={|t| out.chosen.set(t)} />
             },
-            "tokens" => view! { <TokenField label="Tags" bind={out.tokens.clone()} options={fruit()} /> },
-            "bar" => view! {
+            "tokens" => template! { <TokenField label="Tags" bind={out.tokens.clone()} options={fruit()} /> },
+            "bar" => template! {
                 <MenuBar label="Menu" menus={vec![
                     ("File".to_owned(), entries()),
                     ("Edit".to_owned(), vec![Entry::radio("Small", out.zoom.clone(), 0), Entry::radio("Large", out.zoom.clone(), 1)]),
                 ]} />
             },
-            _ => view! {
+            _ => template! {
                 <ContextMenu label="Actions" entries={entries()}><Button>"Target"</Button></ContextMenu>
             },
         }

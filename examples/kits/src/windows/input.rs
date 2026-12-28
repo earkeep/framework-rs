@@ -28,7 +28,7 @@ fn fruit() -> Vec<String> {
 fn drop_down_button() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <DropDownButton text="Email" entries={entries()} />
                     <DropDownButton text="Email" entries={entries()} icon={icons::message()} />
@@ -43,7 +43,7 @@ fn drop_down_button() -> Story<Framed> {
 fn split_button() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <SplitButton text="Reply" entries={entries()} />
                     <SplitButton text="Numbering" entries={entries()} checked={Some(Value::new(true))} />
@@ -58,7 +58,7 @@ fn split_button() -> Story<Framed> {
 fn toggle_button() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <ToggleButton bind={Value::new(false)}>"Off"</ToggleButton>
                     <ToggleButton bind={Value::new(true)}>"On"</ToggleButton>
@@ -76,7 +76,7 @@ fn repeat_button() -> Story<Framed> {
         || {
             let count = Value::new(0);
             let add = count.clone();
-            view! {
+            template! {
                 <box style={LINE}>
                     <RepeatButton on:click={|_| add.update(|c| *c += 1)}>"Hold to count"</RepeatButton>
                     <text>{format!("{} times", count.get())}</text>
@@ -90,7 +90,7 @@ fn repeat_button() -> Story<Framed> {
 fn hyperlink_button() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <HyperlinkButton text="Privacy statement" />
                     <HyperlinkButton text="Disabled" disabled />
@@ -104,7 +104,7 @@ fn hyperlink_button() -> Story<Framed> {
 fn toggle_switch() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <ToggleSwitch header="Wi-Fi" bind={Value::new(true)} />
                     <ToggleSwitch header="Bluetooth" bind={Value::new(false)} />
@@ -120,7 +120,7 @@ fn toggle_switch() -> Story<Framed> {
 fn rating() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <RatingControl label="Your rating" bind={Value::new(0)} caption="Not rated" />
                     <RatingControl label="Your rating" bind={Value::new(3)} />
@@ -134,7 +134,7 @@ fn rating() -> Story<Framed> {
 fn rating_read_only() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <RatingControl label="Average" bind={Value::new(4)} read_only caption="312 ratings" />
                     <RatingControl label="What others gave" bind={Value::new(0)} average={3.5} caption="3.5, 312 ratings" />
@@ -147,13 +147,13 @@ fn rating_read_only() -> Story<Framed> {
 }
 #[story]
 fn number_box() -> Story<Framed> {
-    small(|| view! { <NumberField label="Copies" bind={Value::new(Some(2.0))} min={0.0} max={99.0} /> }, 120.0)
+    small(|| template! { <NumberField label="Copies" bind={Value::new(Some(2.0))} min={0.0} max={99.0} /> }, 120.0)
 }
 #[story]
 fn number_box_states() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <NumberField label="Empty" bind={Value::new(None)} placeholder="Type a sum" />
                     <NumberField label="Wrong" bind={Value::new(Some(120.0))} error={Some("At most 100".to_owned())} />
@@ -168,7 +168,7 @@ fn number_box_states() -> Story<Framed> {
 fn combo_box() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <ComboBox label="Fruit" bind={Value::new("Banana".to_owned())} options={fruit()} />
                     <ComboBox label="Disabled" bind={Value::new(String::new())} options={fruit()} placeholder="Pick one" disabled />
@@ -182,7 +182,7 @@ fn combo_box() -> Story<Framed> {
 fn auto_suggest_box() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <AutoSuggestBox label="Search fruit" bind={Value::new("Ap".to_owned())} options={fruit()} none="No results found" />
             }
         },
@@ -193,7 +193,7 @@ fn auto_suggest_box() -> Story<Framed> {
 fn token_field() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <TokenField label="Fruit" bind={Value::new(vec!["Apple".to_owned(), "Cherry".to_owned()])} options={fruit()} />
             }
         },
@@ -204,7 +204,7 @@ fn token_field() -> Story<Framed> {
 fn password_box() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <TextField label="Password" bind={Value::new("correct horse".to_owned())} password />
                     <TextField label="Shown" bind={Value::new("correct horse".to_owned())} password shown={Value::new(true)} />
@@ -218,7 +218,7 @@ fn password_box() -> Story<Framed> {
 fn check_box_three_states() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <Checkbox label="Unchecked" bind={Value::new(false)} />
                     <Checkbox label="Checked" bind={Value::new(true)} />
@@ -233,7 +233,7 @@ fn check_box_three_states() -> Story<Framed> {
 fn slider_ticks() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <TickSlider label="Volume" bind={Value::new(40.0)} max={100.0} step={10.0} ticks={10.0} />
                 <Slider label="Brightness" bind={Value::new(0.7)} />
             }
@@ -246,7 +246,7 @@ fn radio_columns() -> Story<Framed> {
     small(
         || {
             let colours = ["Red", "Green", "Blue", "Yellow", "Violet", "Orange"].map(str::to_owned).to_vec();
-            view! { <RadioButtons label="Colour" options={colours.clone()} bind={Value::new(1usize)} columns={3usize} /> }
+            template! { <RadioButtons label="Colour" options={colours.clone()} bind={Value::new(1usize)} columns={3usize} /> }
         },
         140.0,
     )
@@ -257,7 +257,7 @@ fn drop_down_button_open() -> Story<Framed> {
         || {
             super::stage(
                 260.0,
-                || view! { <box style={super::PANEL}><DropDownButton text="Email" entries={entries()} open={Value::new(true)} /></box> },
+                || template! { <box style={super::PANEL}><DropDownButton text="Email" entries={entries()} open={Value::new(true)} /></box> },
             )
         },
         260.0,
@@ -269,7 +269,7 @@ fn split_button_open() -> Story<Framed> {
         || {
             super::stage(
                 260.0,
-                || view! { <box style={super::PANEL}><SplitButton text="Reply" entries={entries()} open={Value::new(true)} /></box> },
+                || template! { <box style={super::PANEL}><SplitButton text="Reply" entries={entries()} open={Value::new(true)} /></box> },
             )
         },
         260.0,
@@ -281,7 +281,7 @@ fn combo_box_open() -> Story<Framed> {
         || {
             super::stage(
                 260.0,
-                || view! { <box style={super::PANEL}><ComboBox label="Fruit, open" bind={Value::new(String::new())} options={fruit()} open={Value::new(true)} /></box> },
+                || template! { <box style={super::PANEL}><ComboBox label="Fruit, open" bind={Value::new(String::new())} options={fruit()} open={Value::new(true)} /></box> },
             )
         },
         260.0,
@@ -294,7 +294,7 @@ fn select_open() -> Story<Framed> {
         || {
             super::stage(
                 260.0,
-                || view! { <box style={ABOVE} /> <box style={super::PANEL}><Select label="Chosen item in place" options={fruit()} bind={Value::new(2usize)} open /></box> },
+                || template! { <box style={ABOVE} /> <box style={super::PANEL}><Select label="Chosen item in place" options={fruit()} bind={Value::new(2usize)} open /></box> },
             )
         },
         260.0,
@@ -307,7 +307,7 @@ fn auto_suggest_box_open() -> Story<Framed> {
         || {
             super::stage(
                 260.0,
-                || view! { <box style={super::PANEL}><AutoSuggestBox label="Search, open" bind={Value::new("Ap".to_owned())} options={fruit()} open={Value::new(true)} /></box> },
+                || template! { <box style={super::PANEL}><AutoSuggestBox label="Search, open" bind={Value::new("Ap".to_owned())} options={fruit()} open={Value::new(true)} /></box> },
             )
         },
         260.0,
@@ -316,14 +316,17 @@ fn auto_suggest_box_open() -> Story<Framed> {
 /// The buttons come in a flyout while the field has the focus.
 #[story]
 fn number_box_compact() -> Story<Framed> {
-    small(|| view! { <NumberField label="Narrow" bind={Value::new(Some(8.0))} compact style={NARROW_BOX} /> }, 150.0)
+    small(
+        || template! { <NumberField label="Narrow" bind={Value::new(Some(8.0))} compact style={NARROW_BOX} /> },
+        150.0,
+    )
 }
 const NARROW_BOX: Style = css! { width: 120px; align-self: flex-start; };
 #[story]
 fn slider_vertical() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <Slider label="Bass" bind={Value::new(0.3)} vertical />
                     <Slider label="Middle" bind={Value::new(0.6)} vertical />

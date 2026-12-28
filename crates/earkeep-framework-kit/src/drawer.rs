@@ -53,13 +53,13 @@ pub fn drawer(props: Props<DrawerProps>, look: &'static DrawerLook) -> Template 
         let props = props.clone();
         move || props.open().get() && props.standard()
     };
-    view! {
-        {over().then(|| view! {
+    template! {
+        {over().then(|| template! {
             <layer modal label={props.label()} style={look.backdrop.clone()} on:dismiss={|_| props.open().set(false)}>
                 <box style={[look.panels[side(props.side())].clone(), props.style()]}>{props.children()}</box>
             </layer>
         })}
-        {beside().then(|| view! {
+        {beside().then(|| template! {
             <box role="group" label={props.label()} style={[look.standard[side(props.side())].clone(), props.style()]}>
                 {props.children()}
             </box>

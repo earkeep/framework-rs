@@ -46,7 +46,7 @@ fn line(props: Props<ChoiceProps>, open: Value<bool>, reference: ElementRef, i: 
         props.bind().set(i);
         props.on_change().call(i);
     };
-    view! {
+    template! {
         <button
             ref={reference.clone()} role="option" label={label.clone()} checked={is_on} autofocus={is_on}
             style={look.item.clone()} on:click={|_| choose()}
@@ -99,7 +99,7 @@ fn list(props: Props<ChoiceProps>, open: Value<bool>, anchor: ElementRef) -> Tem
         move |(i, text): (usize, String)| line(props.clone(), open.clone(), at(&refs, i), i, text)
     };
     let dismiss = open.clone();
-    view! {
+    template! {
         <layer modal role="listbox" label={props.label()} on:dismiss={|_| dismiss.set(false)} on:keydown={|e| keys(e)}>
             <box style={[looks::POPUP.list.clone(), place.clone()]}>
                 {repeat(lines(), |l| l.0, one.clone())}
@@ -112,7 +112,7 @@ fn list(props: Props<ChoiceProps>, open: Value<bool>, anchor: ElementRef) -> Tem
 #[derive(Default)]
 pub struct Select;
 
-#[component]
+#[view]
 impl View for Select {
     type Props = ChoiceProps;
     fn render(&self, props: Props<ChoiceProps>) -> Template {
@@ -148,7 +148,7 @@ impl View for Select {
                 open.get().then(&opened)
             }
         };
-        view! {
+        template! {
             <box style={[look.column.clone(), props.style()]} on:resize={|_| measured.update(|n| *n += 1)}>
                 <text decorative style={look.label.clone()}>{props.label()}</text>
                 <button

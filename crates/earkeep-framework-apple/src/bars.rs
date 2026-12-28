@@ -33,19 +33,19 @@ pub struct ToolbarProps {
 pub struct Toolbar;
 
 fn title(props: Props<ToolbarProps>) -> Template {
-    view! {
+    template! {
         <box style={TITLES}>
             <text role="heading" style={TITLE}>{props.title()}</text>
-            {(!props.subtitle().is_empty()).then(|| view! { <text style={SUBTITLE}>{props.subtitle()}</text> })}
+            {(!props.subtitle().is_empty()).then(|| template! { <text style={SUBTITLE}>{props.subtitle()}</text> })}
         </box>
     }
 }
 
-#[component]
+#[view]
 impl View for Toolbar {
     type Props = ToolbarProps;
     fn render(&self, props: Props<ToolbarProps>) -> Template {
-        view! {
+        template! {
             <box role="toolbar" label={props.label()} style={[TOOLBAR, props.style()]}>
                 {props.leading()}
                 {(!props.title().is_empty()).then(|| title(props.clone()))}
@@ -79,11 +79,11 @@ pub struct ToolbarGroupProps {
 #[derive(Default)]
 pub struct ToolbarGroup;
 
-#[component]
+#[view]
 impl View for ToolbarGroup {
     type Props = ToolbarGroupProps;
     fn render(&self, props: Props<ToolbarGroupProps>) -> Template {
-        view! {
+        template! {
             <box role="group" label={props.label()} style={[crate::glass::CONTAINER, props.style()]}>
                 {props.children()}
             </box>
@@ -102,11 +102,11 @@ pub struct ToolbarSpacerProps {
 #[derive(Default)]
 pub struct ToolbarSpacer;
 
-#[component]
+#[view]
 impl View for ToolbarSpacer {
     type Props = ToolbarSpacerProps;
     fn render(&self, props: Props<ToolbarSpacerProps>) -> Template {
-        view! { <box style={if props.flexible() { SPRING } else { FIXED }} /> }
+        template! { <box style={if props.flexible() { SPRING } else { FIXED }} /> }
     }
 }
 const FIXED: Style = css! { width: 4px; flex-shrink: 0; };
@@ -236,7 +236,7 @@ fn item(model: Model, n: usize, place: Place) -> Template {
         move || model.props.bind().set(n)
     };
     let count = place.count;
-    view! {
+    template! {
         <button
             ref={model.at(n)} checked={is_on()} focusable={home()} label={name.clone()}
             style={[look.item.clone(), if on_item() { look.item_on.clone() } else { Style::NONE }]}
@@ -244,7 +244,7 @@ fn item(model: Model, n: usize, place: Place) -> Template {
         >
             <icon src={place.icon.clone()} style={[look.icon.clone(), if on_icon() { look.icon_on.clone() } else { Style::NONE }]} />
             <text style={[look.text.clone(), if on_text() { look.text_on.clone() } else { Style::NONE }]}>{place.label.clone()}</text>
-            {count.map(|count| view! { <text style={COUNT}>{count}</text> })}
+            {count.map(|count| template! { <text style={COUNT}>{count}</text> })}
         </button>
     }
 }
@@ -257,7 +257,7 @@ fn heading(
     toggle: impl Fn() + Clone + 'static,
 ) -> Template {
     let name = title.clone();
-    view! {
+    template! {
         <button label={name.clone()} style={HEADING} on:click={|_| toggle()} checked={!is_closed()}>
             <text style={HEADING_TEXT}>{name.clone()}</text>
             <icon
@@ -289,10 +289,10 @@ fn section(model: Model, first: usize, section: SidebarSection) -> Template {
         move || {
             let model = model.clone();
             let one = move |(n, place)| item(model.clone(), n, place);
-            view! { <box style={PLACES}>{repeat(places.clone(), |p| (p.0, p.1.label.clone(), p.1.count), one.clone())}</box> }
+            template! { <box style={PLACES}>{repeat(places.clone(), |p| (p.0, p.1.label.clone(), p.1.count), one.clone())}</box> }
         }
     };
-    view! {
+    template! {
         {(!title.is_empty()).then(&heading)}
         {(!hidden()).then(&items)}
     }
@@ -304,7 +304,7 @@ const HEADING: Style = css! {
 const HEADING_TEXT: Style = css! { font-family: $sans; font-size: $text-small; font-weight: 700; color: $text-2; };
 const CHEVRON: Style = css! { width: 11px; height: 11px; color: $text-2; transition: transform 140ms ease; };
 
-#[component]
+#[view]
 impl View for Sidebar {
     type Props = SidebarProps;
     fn render(&self, props: Props<SidebarProps>) -> Template {
@@ -332,7 +332,7 @@ impl View for Sidebar {
             let model = model.clone();
             move |(first, s): (usize, SidebarSection)| section(model.clone(), first, s)
         };
-        view! {
+        template! {
             <box role="navigation" label={props.label()} style={[looks::NAVIGATION.group.clone(), props.style()]} on:keydown={|e| keys(e)}>
                 <box style={SCROLLS}>
                     {repeat(sections(), |s| (s.0, s.1.title.clone(), s.1.places.len()), one.clone())}
@@ -361,7 +361,7 @@ pub struct TabViewProps {
 #[derive(Default)]
 pub struct TabView;
 
-#[component]
+#[view]
 impl View for TabView {
     type Props = TabViewProps;
     fn render(&self, props: Props<TabViewProps>) -> Template {
@@ -369,7 +369,7 @@ impl View for TabView {
             let props = props.clone();
             move || props.options().get(props.bind().get()).cloned().unwrap_or_default()
         };
-        view! {
+        template! {
             <box style={[TAB_VIEW, props.style()]}>
                 <box style={TAB_ROW}>
                     <crate::Tabs label={props.label()} options={props.options()} bind={props.bind()} />
@@ -414,7 +414,7 @@ fn dot(props: Props<PageControlProps>, refs: Rc<RefCell<HashMap<usize, ElementRe
             reference.focus();
         }
     };
-    view! {
+    template! {
         <button
             ref={reference} role="tab" checked={is_on()} focusable={home()} label={format!("Page {}", i + 1)} style={DOT_HIT}
             on:click={|_| choose()}
@@ -424,7 +424,7 @@ fn dot(props: Props<PageControlProps>, refs: Rc<RefCell<HashMap<usize, ElementRe
     }
 }
 
-#[component]
+#[view]
 impl View for PageControl {
     type Props = PageControlProps;
     fn render(&self, props: Props<PageControlProps>) -> Template {
@@ -457,7 +457,7 @@ impl View for PageControl {
             let (props, refs) = (props.clone(), refs.clone());
             move |i: usize| dot(props.clone(), refs.clone(), i)
         };
-        view! {
+        template! {
             <box role="tablist" label={props.label()} style={[DOTS, props.style()]} on:keydown={|e| keys(e)}>
                 {repeat(dots(), |i| *i, one.clone())}
             </box>
@@ -500,7 +500,7 @@ fn tab(
         None => place.label.clone(),
     };
     let count = place.count;
-    view! {
+    template! {
         <button
             ref={reference.clone()} checked={is_on()} focusable={home()} label={name.clone()}
             style={[look.item.clone(), RELATIVE, if on_item() { look.item_on.clone() } else { Style::NONE }]}
@@ -508,7 +508,7 @@ fn tab(
         >
             <icon src={place.icon.clone()} style={[look.icon.clone(), if on_icon() { look.icon_on.clone() } else { Style::NONE }]} />
             <text style={[look.text.clone(), if on_text() { look.text_on.clone() } else { Style::NONE }]}>{place.label.clone()}</text>
-            {count.map(|count| view! { <box style={BADGE}><text style={BADGE_TEXT}>{count}</text></box> })}
+            {count.map(|count| template! { <box style={BADGE}><text style={BADGE_TEXT}>{count}</text></box> })}
         </button>
     }
 }
@@ -519,7 +519,7 @@ const BADGE: Style = css! {
 };
 const BADGE_TEXT: Style = css! { font-family: $sans; font-size: 10px; font-weight: 700; color: $on-accent; };
 
-#[component]
+#[view]
 impl View for TabBar {
     type Props = NavigationProps;
     fn render(&self, props: Props<NavigationProps>) -> Template {
@@ -553,7 +553,7 @@ impl View for TabBar {
             let (props, refs) = (props.clone(), refs.clone());
             move |(i, place): (usize, Place)| tab(props.clone(), refs.clone(), i, place)
         };
-        view! {
+        template! {
             <box role="navigation" label={props.label()} style={[looks::TAB_BAR.group.clone(), props.style()]} on:keydown={|e| keys(e)}>
                 {repeat(places(), |p| (p.0, p.1.label.clone(), p.1.count), one.clone())}
             </box>

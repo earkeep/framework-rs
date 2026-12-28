@@ -62,7 +62,7 @@ fn found(groups: Vec<CommandGroup>, query: &str) -> Vec<(String, Vec<(usize, Men
 /// Command: type to find, arrows to choose, Enter to run.
 #[derive(Default)]
 pub struct Command;
-#[component]
+#[view]
 impl View for Command {
     type Props = CommandProps;
     fn render(&self, props: Props<CommandProps>) -> Template {
@@ -105,7 +105,7 @@ impl View for Command {
             let shown = shown.clone();
             move || shown().is_empty()
         };
-        view! {
+        template! {
             <box style={[COMMAND, props.style()]}>
                 <box style={SEARCH}>
                     <icon path="M11 3a8 8 0 1 0 0 16a8 8 0 1 0 0-16M21 21l-4.3-4.3" stroke={2.0} style={GLASS} />
@@ -115,22 +115,22 @@ impl View for Command {
                     />
                 </box>
                 <box role="listbox" label={props.label()} style={LIST}>
-                    {is_empty().then(|| view! { <text role="status" style={[MUTED_TEXT, NONE]}>{props.none()}</text> })}
+                    {is_empty().then(|| template! { <text role="status" style={[MUTED_TEXT, NONE]}>{props.none()}</text> })}
                     {repeat(shown(), |g| (g.0.clone(), g.1.iter().map(|i| (i.0, i.1.label.clone())).collect::<Vec<_>>()), |(title, items)| {
                         let (run, active) = (run.clone(), active.clone());
-                        view! {
-                            {(!title.is_empty()).then(|| view! { <text style={HEADING}>{title.clone()}</text> })}
+                        template! {
+                            {(!title.is_empty()).then(|| template! { <text style={HEADING}>{title.clone()}</text> })}
                             {repeat(items.clone(), |i| (i.0, i.1.label.clone()), |(i, item)| {
                                 let (run, own) = (run.clone(), item.clone());
-                                view! {
+                                template! {
                                     <button
                                         role="option" focusable={false} label={item.label.clone()} disabled={item.is_disabled}
                                         checked={active.get() == i} style={[LINE, if active.get() == i { ON } else { Style::NONE }]}
                                         on:pointermove={|_| if active.get() != i { active.set(i) }} on:click={|_| run(own.clone())}
                                     >
-                                        {item.icon.clone().map(|icon| view! { <icon src={icon.clone()} style={ICON} /> })}
+                                        {item.icon.clone().map(|icon| template! { <icon src={icon.clone()} style={ICON} /> })}
                                         <text style={[TEXT, WORDS]}>{item.label.clone()}</text>
-                                        {(!item.keys.is_empty()).then(|| view! { <text style={KEYS}>{item.keys.clone()}</text> })}
+                                        {(!item.keys.is_empty()).then(|| template! { <text style={KEYS}>{item.keys.clone()}</text> })}
                                     </button>
                                 }
                             })}
@@ -172,12 +172,12 @@ pub struct CommandDialogProps {
 /// CommandDialog: the same over the page. It closes once something has been run.
 #[derive(Default)]
 pub struct CommandDialog;
-#[component]
+#[view]
 impl View for CommandDialog {
     type Props = CommandDialogProps;
     fn render(&self, props: Props<CommandDialogProps>) -> Template {
-        view! {
-            {props.open().get().then(|| view! {
+        template! {
+            {props.open().get().then(|| template! {
                 <layer modal label={props.label()} style={OVER} on:dismiss={|_| props.open().set(false)}>
                     <Command
                         label={props.label()} groups={props.groups()} autofocus style={RAISED} on:run={|_| props.open().set(false)}

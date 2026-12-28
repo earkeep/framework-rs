@@ -101,10 +101,10 @@ fn offers(
         lines as f32 * look.item_height + look.edges,
     );
     let is_empty = items.is_empty();
-    view! {
+    template! {
         <layer>
             <box role="listbox" label={label.clone()} style={[look.list.clone(), place.clone()]} on:pointerdown={|e| e.prevent_default()}>
-                {is_empty.then(|| view! { <box style={look.item.clone()}><text style={look.text.clone()}>{none.clone()}</text></box> })}
+                {is_empty.then(|| template! { <box style={look.item.clone()}><text style={look.text.clone()}>{none.clone()}</text></box> })}
                 {repeat(items.clone().into_iter().enumerate(), |(i, o)| (*i, o.clone()), move |(i, option)| {
                     let (take, active, seen) = (take.clone(), active.clone(), seen.clone());
                     let is_on = {
@@ -114,7 +114,7 @@ fn offers(
                     let line = seen.line(i);
                     let text = option.clone();
                     let (checked, styled) = (is_on.clone(), is_on);
-                    view! {
+                    template! {
                         <button
                             ref={line.clone()} role="option" focusable={false} label={option.clone()} checked={checked()}
                             style={[look.item.clone(), if styled() { look.item_on.clone() } else { Style::NONE }]}
@@ -285,7 +285,7 @@ pub fn suggest(props: Props<SuggestProps>, look: &'static SuggestLook) -> Templa
     let pointed = Rc::new(Cell::new(false));
     let button = move |glyph: &'static str| {
         let (down, click, pointed, was) = (press.clone(), press.clone(), pointed.clone(), pointed.clone());
-        view! {
+        template! {
             <button
                 label={if look.is_toggle { "Show options" } else { "Search" }} focusable={false}
                 style={look.button.clone()}
@@ -303,9 +303,9 @@ pub fn suggest(props: Props<SuggestProps>, look: &'static SuggestLook) -> Templa
             </button>
         }
     };
-    view! {
+    template! {
         <box style={[look.column.clone(), props.style()]}>
-            {(!props.bare()).then(|| view! { <text decorative style={look.label.clone()}>{props.label()}</text> })}
+            {(!props.bare()).then(|| template! { <text decorative style={look.label.clone()}>{props.label()}</text> })}
             <box ref={anchor} style={look.row.clone()} on:resize={|_| measured.update(|n| *n += 1)}>
                 <input
                     ref={at.clone()} role="combobox" label={input_name()} placeholder={props.placeholder()}
@@ -494,7 +494,7 @@ pub fn token_field(props: Props<TokensProps>, look: &'static TokensLook) -> Temp
                 }
             };
             let remove = remove.clone();
-            view! {
+            template! {
                 <box style={look.token.clone()}>
                     <button
                         ref={token(i)} label={name.clone()} focusable={at_token.get() == Some(i)} disabled={props.disabled()}
@@ -514,7 +514,7 @@ pub fn token_field(props: Props<TokensProps>, look: &'static TokensLook) -> Temp
     };
     let (typing, edited, hidden) = (text.clone(), active.clone(), text.clone());
     let at = field.clone();
-    view! {
+    template! {
         <box style={[look.column.clone(), props.style()]}>
             <text decorative style={look.label.clone()}>{props.label()}</text>
             <box ref={anchor} role="group" label={props.label()} style={look.field.clone()}>

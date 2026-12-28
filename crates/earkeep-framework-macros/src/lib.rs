@@ -22,7 +22,7 @@ fn done(result: syn::Result<proc_macro2::TokenStream>) -> TokenStream {
 /// Markup for a view. A hole, `{…}`, holds any expression. It runs again on its own when
 /// something it read changes.
 #[proc_macro]
-pub fn view(input: TokenStream) -> TokenStream {
+pub fn template(input: TokenStream) -> TokenStream {
     done(template::expand(input.into()))
 }
 
@@ -75,7 +75,7 @@ pub fn view_model(_args: TokenStream, input: TokenStream) -> TokenStream {
 /// On `impl View for …`. `needs(…)` lists the ViewModels of the views inside; `container = …`
 /// opens a container for them.
 #[proc_macro_attribute]
-pub fn component(args: TokenStream, input: TokenStream) -> TokenStream {
+pub fn view(args: TokenStream, input: TokenStream) -> TokenStream {
     done(view::expand(parse_macro_input!(args as view::Args), parse_macro_input!(input as syn::ItemImpl)))
 }
 

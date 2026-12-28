@@ -72,7 +72,7 @@ pub struct DropDownButtonProps {
 #[derive(Default)]
 pub struct DropDownButton;
 
-#[component]
+#[view]
 impl View for DropDownButton {
     type Props = DropDownButtonProps;
     fn render(&self, props: Props<DropDownButtonProps>) -> Template {
@@ -83,13 +83,13 @@ impl View for DropDownButton {
             let (props, open, anchor) = (props.clone(), open.clone(), anchor.clone());
             move || flyout_menu(open.clone(), &anchor, props.text(), props.entries(), &MENU)
         };
-        view! {
+        template! {
             <box style={props.style()} on:resize={|_| measured.update(|n| *n += 1)}>
                 <button
                     ref={anchor} label={format!("{}", props.text())} disabled={props.disabled()} style={STANDARD}
                     on:click={|_| open.set(true)}
                 >
-                    {props.icon().map(|icon| view! { <icon src={icon.clone()} style={ICON} /> })}
+                    {props.icon().map(|icon| template! { <icon src={icon.clone()} style={ICON} /> })}
                     {props.text()}
                     <icon path={CHEVRON} stroke={1.6} style={SMALL} />
                 </button>
@@ -127,7 +127,7 @@ pub struct SplitButtonProps {
 #[derive(Default)]
 pub struct SplitButton;
 
-#[component]
+#[view]
 impl View for SplitButton {
     type Props = SplitButtonProps;
     fn render(&self, props: Props<SplitButtonProps>) -> Template {
@@ -154,7 +154,7 @@ impl View for SplitButton {
         let (first_on, second_on) = (is_on.clone(), is_on.clone());
         let (checked_on, label_on, chevron_on) = (is_on.clone(), is_on.clone(), is_on);
         let keys = open.clone();
-        view! {
+        template! {
             <box style={[SPLIT, props.style()]} ref={anchor} on:resize={|_| measured.update(|n| *n += 1)} on:keydown={|e| {
                 if &*e.key.key == "ArrowDown" && !keys.get() {
                     e.prevent_default();
@@ -230,7 +230,7 @@ pub struct CommandBarProps {
 #[derive(Default)]
 pub struct CommandBar;
 
-#[component]
+#[view]
 impl View for CommandBar {
     type Props = CommandBarProps;
     fn render(&self, props: Props<CommandBarProps>) -> Template {
@@ -334,7 +334,7 @@ impl View for CommandBar {
                 has_more().then(|| {
                     let (i, place) = (props.commands().len().min(fit.get()), props.commands().len());
                     let (open, at) = (open.clone(), at.clone());
-                    view! {
+                    template! {
                         <box ref={anchor.clone()} style={END}>
                             <button
                                 ref={of(place)} label="More" focusable={at.get() == i} style={COMMAND}
@@ -347,7 +347,7 @@ impl View for CommandBar {
                 })
             }
         };
-        view! {
+        template! {
             <box
                 ref={bar} role="toolbar" label={props.label()} style={[BAR, props.style()]} on:keydown={|e| keys(e)}
                 on:resize={|_| measure()}
@@ -391,8 +391,8 @@ fn command_button(i: usize, command: Command, labels: LabelPosition, at: &Value<
     let (at, focus) = (at.clone(), at.clone());
     let (styled, iconed, texted) = (is_on.clone(), is_on.clone(), is_on.clone());
     let label = command.label.clone();
-    view! {
-        {command.starts_group.then(|| view! { <box role="separator" style={SEPARATOR} /> })}
+    template! {
+        {command.starts_group.then(|| template! { <box role="separator" style={SEPARATOR} /> })}
         <button
             ref={this} label={label.clone()} checked={is_on()} disabled={command.is_disabled} focusable={at.get() == i}
             style={[COMMAND, layout.clone(), if styled() { HALF_ON } else { Style::NONE }]}
@@ -401,7 +401,7 @@ fn command_button(i: usize, command: Command, labels: LabelPosition, at: &Value<
             <icon src={command.icon.clone()} style={[ICON, if iconed() { TEXT_ON } else { Style::NONE }]} />
             {(labels != LabelPosition::Collapsed).then(|| {
                 let texted = texted.clone();
-                view! {
+                template! {
                     <text style={[
                         if labels == LabelPosition::Bottom { SMALL_TEXT } else { TEXT },
                         if texted() { TEXT_ON } else { Style::NONE },
@@ -445,7 +445,7 @@ pub struct CommandBarFlyoutProps {
 #[derive(Default)]
 pub struct CommandBarFlyout;
 
-#[component]
+#[view]
 impl View for CommandBarFlyout {
     type Props = CommandBarFlyoutProps;
     fn render(&self, props: Props<CommandBarFlyoutProps>) -> Template {
@@ -465,7 +465,7 @@ impl View for CommandBarFlyout {
             }
         };
         let (pointed, keyed) = (open.clone(), open.clone());
-        view! {
+        template! {
             <box
                 ref={area} style={props.style()} on:resize={|_| measured.update(|n| *n += 1)}
                 on:contextmenu={|e| {
@@ -514,7 +514,7 @@ fn bar_at(props: &Props<CommandBarFlyoutProps>, open: &Value<Option<Point>>, are
     let listed: Vec<_> = props.more().into_iter().enumerate().collect();
     let (dismiss, label, shut) = (open.clone(), props.label(), open.clone());
     let line = move |(_, entry): (usize, Entry)| listed_line(entry, &shut);
-    view! {
+    template! {
         <layer modal label={label.clone()} on:dismiss={|_| dismiss.set(None)}>
             <box style={[FLYOUT_BAR, place.clone()]} on:click={|e| e.stop()} on:contextmenu={|e| e.stop()}>
                 <box role="toolbar" label={label.clone()} style={ROW}>
@@ -522,7 +522,7 @@ fn bar_at(props: &Props<CommandBarFlyoutProps>, open: &Value<Option<Point>>, are
                 </box>
                 {(!listed.is_empty()).then(|| {
                     let (listed, line) = (listed.clone(), line.clone());
-                    view! { <box role="menu" label="More" style={LIST}>{repeat(listed.clone(), |l| l.0, line.clone())}</box> }
+                    template! { <box role="menu" label="More" style={LIST}>{repeat(listed.clone(), |l| l.0, line.clone())}</box> }
                 })}
             </box>
         </layer>
@@ -533,7 +533,7 @@ fn listed_line(entry: Entry, open: &Value<Option<Point>>) -> Template {
     let (item, check) = match entry {
         Entry::Item(item) => (item, None),
         Entry::Check(item, on) => (item, Some(on)),
-        Entry::Separator => return view! { <box role="separator" style={RULE} /> },
+        Entry::Separator => return template! { <box role="separator" style={RULE} /> },
         _ => return Template::Empty,
     };
     let shut = open.clone();
@@ -542,7 +542,7 @@ fn listed_line(entry: Entry, open: &Value<Option<Point>>) -> Template {
         move || check.as_ref().is_some_and(Value::get)
     };
     let (action, label) = (item.action.clone(), item.label.clone());
-    view! {
+    template! {
         <button
             role="menuitem" label={label.clone()} checked={is_on()} disabled={item.is_disabled} style={LINE}
             on:click={|_| {

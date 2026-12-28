@@ -303,7 +303,7 @@ impl Grid {
             move || (date.year, date.month) != (month.get().year, month.get().month)
         };
         if look.day_outside.is_none() && outside() {
-            return view! { <box role="gridcell" label="" style={look.cell.clone()} /> };
+            return template! { <box role="gridcell" label="" style={look.cell.clone()} /> };
         }
         let reference = self.reference(date);
         let autofocus = self.props.autofocus();
@@ -342,7 +342,7 @@ impl Grid {
         let (picked, number) = (grid.clone(), date.day.to_string());
         let Touch { press, release, layer } = touch(look.press);
         let leave = release.clone();
-        view! {
+        template! {
             <box role="gridcell" label={number.clone()} chosen={picked.is_chosen(date)} style={cell()}>
                 <button
                     ref={reference} label={g.props.names().full(date)} checked={h.is_chosen(date)}
@@ -378,7 +378,7 @@ impl Grid {
         let (look, names, first) = (self.look, self.props.names(), self.props.first_weekday() as usize);
         let head = move |i: usize| {
             let letter: String = names.weekdays[(i + first) % 7].chars().take(1).collect();
-            view! { <box role="columnheader" style={look.weekday.clone()}><text style={look.weekday_text.clone()}>{letter.clone()}</text></box> }
+            template! { <box role="columnheader" style={look.weekday.clone()}><text style={look.weekday_text.clone()}>{letter.clone()}</text></box> }
         };
         Template::Fragment((0..7).map(head).collect())
     }
@@ -387,14 +387,14 @@ impl Grid {
         let (grid, look) = (self.clone(), self.look);
         let (weeks, keys, label) = (self.clone(), self.clone(), self.props.label());
         let heads = self.clone();
-        view! {
+        template! {
             <box role="grid" label={label.clone()} on:keydown={|e| keys.keys(e)}>
                 <box role="row" style={look.week.clone()}>
                     {heads.weekdays()}
                 </box>
                 {repeat(weeks.weeks(), |start| *start, |start| {
                     let grid = grid.clone();
-                    view! {
+                    template! {
                         <box role="row" style={look.week.clone()}>
                             {(0..7).map(|i| grid.day(start.add_days(i))).collect::<Vec<_>>()}
                         </box>
@@ -414,7 +414,7 @@ impl Grid {
         let title = move || format!("{} {}", props.names().month(props.month().get()), props.month().get().year);
         let (name, shown) = (title.clone(), title);
         let (back, forth) = (self.clone(), self.clone());
-        view! {
+        template! {
             <box style={look.header.clone()}>
                 <button label={format!("{}, choose a year", name())} style={look.title.clone()}
                     on:click={|_| years.update(|on| *on = !*on)}
@@ -438,12 +438,12 @@ impl Grid {
         let years: Vec<i32> = (now - YEARS..=now + YEARS)
             .filter(|y| self.props.min().is_none_or(|d| *y >= d.year) && self.props.max().is_none_or(|d| *y <= d.year))
             .collect();
-        view! {
+        template! {
             <box role="group" label="Year" style={look.years.clone()}>
                 {years.iter().map(|&year| {
                     let (month, open, cursor) = (grid.props.month(), open.clone(), grid.cursor.clone());
                     let chosen = year == now;
-                    view! {
+                    template! {
                         <button
                             label={year.to_string()} checked={chosen} autofocus={chosen}
                             style={[look.year.clone(), when(chosen, &look.year_selected)]}
@@ -475,7 +475,7 @@ pub fn calendar(props: Props<CalendarProps>, look: &'static CalendarLook) -> Tem
         let (grid, years) = (grid.clone(), years.clone());
         move || if years.get() { grid.year_list(years.clone()) } else { grid.month_grid() }
     };
-    view! {
+    template! {
         <box style={[look.base.clone(), props.style()]}>
             {(!props.bare()).then(|| header.header(years.clone()))}
             {body()}

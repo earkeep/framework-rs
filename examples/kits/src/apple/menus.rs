@@ -25,7 +25,7 @@ stories! {
 fn buttons() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button kind={Kind::Primary}>"Primary"</Button>
                     <Button>"Normal"</Button>
@@ -43,7 +43,7 @@ fn buttons() -> Story<Framed> {
 fn buttons_disabled() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button kind={Kind::Primary} disabled>"Primary"</Button>
                     <Button disabled>"Normal"</Button>
@@ -60,7 +60,7 @@ fn buttons_disabled() -> Story<Framed> {
 fn control_sizes() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button size={ControlSize::ExtraSmall}>"Mini"</Button>
                     <Button size={ControlSize::Small}>"Small"</Button>
@@ -78,7 +78,7 @@ fn control_sizes() -> Story<Framed> {
 fn glass_buttons() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={COLOURS}>
                     <Button style={glass::BUTTON}>"Glass"</Button>
                     <Button style={glass::PROMINENT}>"Prominent"</Button>
@@ -100,7 +100,7 @@ const COLOURS: Style = css! {
 fn help_and_square_buttons() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <HelpButton />
                     <box style={ROW}>
@@ -118,7 +118,7 @@ fn help_and_square_buttons() -> Story<Framed> {
 fn toggle_button() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <ToggleButton label="Unread" bind={Value::new(true)} />
                     <ToggleButton label="Flagged" bind={Value::new(false)} />
@@ -133,7 +133,7 @@ fn toggle_button() -> Story<Framed> {
 fn control_group() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <ControlGroup label="Answer" items={vec![
                         MenuItem::new("Reply", || {}), MenuItem::new("Reply all", || {}),
@@ -161,7 +161,7 @@ fn entries() -> Vec<Entry> {
 fn context_menu() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <ContextMenu label="File" entries={entries()}>
                     <box style={TARGET}><Button>"Right click me"</Button></box>
                 </ContextMenu>
@@ -177,7 +177,7 @@ const TARGET: Style =
 fn pop_up_button() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <Select label="Sort by" options={texts(["Name", "Date", "Size"])} bind={Value::new(1)} />
                 </box>
@@ -190,7 +190,7 @@ fn pop_up_button() -> Story<Framed> {
 fn pull_down_button() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <MenuButton text="More" items={vec![
                         MenuItem::new("Rename", || {}).keys("⌘R"), MenuItem::new("Share", || {}).disabled(true),
@@ -208,7 +208,7 @@ fn pull_down_button() -> Story<Framed> {
 fn menu_bar() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <MenuBar label="Main menu" menus={vec![
                     ("File".to_owned(), entries()), ("Edit".to_owned(), entries()), ("View".to_owned(), entries()),
                 ]} />
@@ -222,7 +222,7 @@ fn menu_bar() -> Story<Framed> {
 fn toolbar() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <Toolbar label="Document" title="Meetings" subtitle="42 items">
                     <ToolbarGroup label="History">
                         <ToolbarButton icon={icons::star()} label="Favourite" />
@@ -247,8 +247,8 @@ fn activity_view() -> Story<Framed> {
                 MenuItem::new("Favourite", || {}).icon(icons::star()),
                 MenuItem::new("Copy link", || {}).icon(icons::rows()),
             ];
-            let trigger = Children::new(|| view! { <Button>"Share"</Button> });
-            view! {
+            let trigger = Children::new(|| template! { <Button>"Share"</Button> });
+            template! {
                 <box style={TOP}>
                     <ActivityView label="Share" subject="Minutes.md" activities={activities.clone()} open={Value::new(true)} trigger={trigger.clone()} />
                 </box>
@@ -262,7 +262,7 @@ fn activity_view() -> Story<Framed> {
 fn context_menu_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <ContextMenu label="File" open entries={entries()}>
                     <box style={TARGET}><Button>"Right click me"</Button></box>
                 </ContextMenu>
@@ -277,7 +277,7 @@ fn context_menu_open() -> Story<Framed> {
 fn pop_up_button_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={DOWN}>
                     <Select label="Sort by" options={texts(["Name", "Date", "Size"])} bind={Value::new(1)} open />
                 </box>
@@ -292,7 +292,7 @@ const DOWN: Style = css! { display: flex; align-items: flex-start; padding: 24px
 fn pull_down_button_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <MenuButton text="More" open={Some(Value::new(true))} items={vec![
                         MenuItem::new("Rename", || {}).keys("⌘R"), MenuItem::new("Share", || {}).disabled(true),
@@ -308,7 +308,7 @@ fn pull_down_button_open() -> Story<Framed> {
 #[story]
 fn menu_bar_open() -> Story<Framed> {
     framed(
-        || view! { <MenuBar label="Main menu" open={Some(0)} menus={vec![("File".to_owned(), entries()), ("Edit".to_owned(), entries())]} /> },
+        || template! { <MenuBar label="Main menu" open={Some(0)} menus={vec![("File".to_owned(), entries()), ("Edit".to_owned(), entries())]} /> },
         260.0,
     )
 }

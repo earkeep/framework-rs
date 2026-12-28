@@ -72,7 +72,7 @@ fn combo_list(props: &Props<ChoiceProps>, open: &Value<bool>, anchor: &ElementRe
             let look = &looks::POPUP;
             let is_on = chosen == i;
             let (props, open) = (props.clone(), open.clone());
-            view! {
+            template! {
                 <button
                     ref={nth(&refs, i)} role="option" label={text.clone()} checked={is_on} autofocus={is_on}
                     style={[look.item.clone(), if is_on { look.item_on.clone() } else { Style::NONE }]}
@@ -89,7 +89,7 @@ fn combo_list(props: &Props<ChoiceProps>, open: &Value<bool>, anchor: &ElementRe
         }
     };
     let (dismiss, label) = (open.clone(), props.label());
-    view! {
+    template! {
         <layer modal role="listbox" label={label.clone()} on:dismiss={|_| dismiss.set(false)} on:keydown={|e| keys(e)}>
             <box style={[looks::POPUP.list.clone(), place.clone()]}>
                 {repeat(lines.clone(), |l| l.0, one.clone())}
@@ -105,7 +105,7 @@ const SHOWN: Style = css! { opacity: 1; };
 #[derive(Default)]
 pub struct Select;
 
-#[component]
+#[view]
 impl View for Select {
     type Props = ChoiceProps;
     fn render(&self, props: Props<ChoiceProps>) -> Template {
@@ -134,7 +134,7 @@ impl View for Select {
             let (props, open, anchor) = (props.clone(), open.clone(), anchor.clone());
             move || combo_list(&props, &open, &anchor)
         };
-        view! {
+        template! {
             <box style={[look.column.clone(), props.style()]}>
                 <text decorative style={look.label.clone()}>{props.label()}</text>
                 <button
@@ -284,7 +284,7 @@ fn scale(all: impl Fn() -> Scale + Clone + 'static) -> Template {
     let (fill, thumb, tipped) = (part.clone(), part.clone(), part);
     let (first, second, third, fourth) = (all.clone(), all.clone(), all.clone(), all);
     let (shown, let_go, away) = (held.clone(), held, keyed.clone());
-    view! {
+    template! {
         <box
             role="slider" label={first().label} focusable={!second().disabled}
             range={{ let s = third(); Range { now: s.bind.get(), min: s.min, max: s.max } }}
@@ -294,7 +294,7 @@ fn scale(all: impl Fn() -> Scale + Clone + 'static) -> Template {
             on:keydown={|e| keys(e)} on:blur={|_| away.set(false)}
         >
             <box ref={rail} style={turned(&look.rail, UPRIGHT_RAIL)}>
-                {repeat(ticks(), |t| t.to_bits(), move |t| view! {
+                {repeat(ticks(), |t| t.to_bits(), move |t| template! {
                     <box style={[if vertical { SIDE_TICK } else { TICK }, along(t)]} />
                 })}
                 <box style={turned(&look.track, UPRIGHT_TRACK)} />
@@ -302,7 +302,7 @@ fn scale(all: impl Fn() -> Scale + Clone + 'static) -> Template {
                 <box style={[look.thumb.clone(), if vertical { UPRIGHT_THUMB } else { Style::NONE }, along(thumb())]} />
                 {(shown.get() || keyed.get()).then(|| {
                     let (tipped, value) = (tipped.clone(), value.clone());
-                    view! {
+                    template! {
                         <box style={[TIP_AT, if vertical { TIP_BESIDE } else { Style::NONE }, along(tipped())]}>
                             <text decorative style={TIP}>{value()}</text>
                         </box>
@@ -336,7 +336,7 @@ const TIP: Style = css! {
 #[derive(Default)]
 pub struct Slider;
 
-#[component]
+#[view]
 impl View for Slider {
     type Props = SliderProps;
     fn render(&self, props: Props<SliderProps>) -> Template {
@@ -377,7 +377,7 @@ pub struct TickSliderProps {
 #[derive(Default)]
 pub struct TickSlider;
 
-#[component]
+#[view]
 impl View for TickSlider {
     type Props = TickSliderProps;
     fn render(&self, props: Props<TickSliderProps>) -> Template {
@@ -402,7 +402,7 @@ const TRAVEL: f32 = 20.0;
 #[derive(Default)]
 pub struct Switch;
 
-#[component]
+#[view]
 impl View for Switch {
     type Props = ToggleProps;
     fn render(&self, props: Props<ToggleProps>) -> Template {
@@ -463,7 +463,7 @@ impl View for Switch {
             }
         };
         let (on_track, on_thumb, followed) = (props.clone(), props.clone(), dragged);
-        view! {
+        template! {
             <button
                 role="switch" label={props.label()} checked={props.bind().get()} disabled={props.disabled()}
                 style={[look.track.clone(), if on_track.bind().get() { look.track_on.clone() } else { Style::NONE },
@@ -496,7 +496,7 @@ pub struct RadioButtonsProps {
 #[derive(Default)]
 pub struct RadioButtons;
 
-#[component]
+#[view]
 impl View for RadioButtons {
     type Props = RadioButtonsProps;
     fn render(&self, props: Props<RadioButtonsProps>) -> Template {
@@ -532,7 +532,7 @@ impl View for RadioButtons {
             let (props, refs) = (props.clone(), refs.clone());
             move |(_, options): (usize, Vec<(usize, String)>)| {
                 let (props, refs) = (props.clone(), refs.clone());
-                view! {
+                template! {
                     <box style={look.group.clone()}>
                         {repeat(options.clone(), |o| o.clone(), move |(i, text)| {
                             let props = props.clone();
@@ -541,7 +541,7 @@ impl View for RadioButtons {
                                 move || props.bind().get() == i
                             };
                             let (checked, tab, marked) = (is_on.clone(), is_on.clone(), is_on);
-                            view! {
+                            template! {
                                 <button
                                     ref={nth(&refs, i)} role="radio" label={text.clone()} checked={checked()}
                                     focusable={tab()} disabled={props.disabled()} style={look.item.clone()}
@@ -557,7 +557,7 @@ impl View for RadioButtons {
                 }
             }
         };
-        view! {
+        template! {
             <box style={[HEADED, props.style()]}>
                 <text decorative style={looks::SELECT.label.clone()}>{props.label()}</text>
                 <box role="radiogroup" label={props.label()} style={SIDE_BY_SIDE} on:keydown={|e| keys(e)}>
@@ -575,7 +575,7 @@ const SIDE_BY_SIDE: Style = css! { display: flex; align-items: flex-start; gap: 
 #[derive(Default)]
 pub struct Tabs;
 
-#[component]
+#[view]
 impl View for Tabs {
     type Props = ChoiceProps;
     fn render(&self, props: Props<ChoiceProps>) -> Template {
@@ -614,7 +614,7 @@ impl View for Tabs {
                 let props = props.clone();
                 let icon = props.icons().get(i).cloned();
                 let label = text.clone();
-                view! {
+                template! {
                     <button
                         ref={nth(&refs, i)} role="tab" label={label.clone()} checked={checked()} focusable={tab()}
                         disabled={props.disabled()}
@@ -624,7 +624,7 @@ impl View for Tabs {
                             props.on_change().call(i);
                         }}
                     >
-                        {icon.clone().map(|icon| view! { <icon src={icon.clone()} style={TAB_ICON} /> })}
+                        {icon.clone().map(|icon| template! { <icon src={icon.clone()} style={TAB_ICON} /> })}
                         <text style={[look.text.clone(), if texted() { look.text_on.clone() } else { Style::NONE }]}>
                             {text.clone()}
                         </text>
@@ -634,7 +634,7 @@ impl View for Tabs {
                 }
             }
         };
-        view! {
+        template! {
             <box
                 role="tablist" label={props.label()} on:keydown={|e| keys(e)}
                 style={[look.group.clone(), if props.scrollable() { SCROLLED } else { Style::NONE }, props.style()]}

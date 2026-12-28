@@ -150,14 +150,14 @@ impl BasketViewModel for BasketVm {
 #[derive(Default)]
 pub struct Basket;
 
-#[component]
+#[view]
 impl View for Basket {
     type Vm = dyn BasketViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box style={ALL}>
-                {vm.outcome().map(|o| view! {
+                {vm.outcome().map(|o| template! {
                     <box style={RESULT}>
                         <Banner
                             title={result(&o)} text={still_there(&o)}
@@ -165,7 +165,7 @@ impl View for Basket {
                         />
                     </box>
                 })}
-                {(vm.count() > 0).then(|| view! {
+                {(vm.count() > 0).then(|| template! {
                     <box style={BAR.then(&floating())} role="group" label="Selected">
                         <text style={[TEXT, WORDS]}>{format!("{} selected, {}", vm.count(), words::size(vm.taken().size))}</text>
                         <Button kind={ButtonKind::Plain} disabled={is_removing(vm.state())} on:click={vm.clear}>"Clear"</Button>
@@ -179,14 +179,14 @@ impl View for Basket {
                         }}</Button>
                     </box>
                 })}
-                {vm.is_asking().then(|| view! {
+                {vm.is_asking().then(|| template! {
                     <Dialog
                         title={format!("Remove {}?", words::things(vm.count()))} open={Value::new(true)}
                         on:dismiss={|_| vm.ask(false)} style={PANEL} actions={actions(&vm)}
                     >
                         <box style={QUESTION}>
                             <box style={LIST} role="list" label="To be removed">
-                                {repeat(vm.lines(), |l| (l.id, l.within), |l| view! { {line(&vm, &l)} })}
+                                {repeat(vm.lines(), |l| (l.id, l.within), |l| template! { {line(&vm, &l)} })}
                             </box>
                             <text style={ABOUT}>{space(vm.taken())}</text>
                             <box style={CARE}>
@@ -211,10 +211,10 @@ fn actions(vm: &Rc<dyn BasketViewModel>) -> Children {
     Children::new(move || {
         let (cancel, delete, trash) = (vm.clone(), vm.clone(), vm.clone());
         dialog_actions([
-            view! { <Button on:click={|_| cancel.ask(false)}>"Cancel"</Button> },
-            view! { <Button kind={ButtonKind::Danger} on:click={|_| delete.remove(How::ForGood)}>"Delete now"</Button> },
-            view! {
-                {trash.has_trash().then(|| view! {
+            template! { <Button on:click={|_| cancel.ask(false)}>"Cancel"</Button> },
+            template! { <Button kind={ButtonKind::Danger} on:click={|_| delete.remove(How::ForGood)}>"Delete now"</Button> },
+            template! {
+                {trash.has_trash().then(|| template! {
                     <Button kind={ButtonKind::Primary} on:click={|_| trash.remove(How::Trash)}>"Move to Trash"</Button>
                 })}
             },
@@ -234,26 +234,26 @@ fn line(vm: &Rc<dyn BasketViewModel>, l: &Line) -> Template {
         Kind::File => FILE,
         Kind::Rest => REST,
     };
-    view! {
+    template! {
         <box style={[LINE, css! { padding-left: {4.0 + 20.0 * l.depth as f32}px; }]} role="listitem" label={l.name.clone()}>
             {match l.id.filter(|_| l.kind == Kind::Folder) {
-                Some(id) => view! {
+                Some(id) => template! {
                     <IconButton
                         style={SMALL} label={format!("{} what is in {}", if l.is_unfolded { "Hide" } else { "Show" }, l.name)}
                         icon={if l.is_unfolded { open() } else { shut() }} on:click={|_| vm.unfold(id)}
                     />
                 },
-                None => view! { <box style={NO_BUTTON} /> },
+                None => template! { <box style={NO_BUTTON} /> },
             }}
             <icon path={icon} stroke={2.0} style={KIND} />
             <text style={PATH}>{l.name.clone()}</text>
             <text style={SIZE}>{words::size(l.size)}</text>
             // Only what is selected itself: the rest goes with it.
             {match l.id.filter(|_| l.within.is_none()) {
-                Some(id) => view! {
+                Some(id) => template! {
                     <IconButton style={SMALL} icon={cross()} label={format!("Keep {}", l.name)} on:click={|_| vm.unchoose(id)} />
                 },
-                None => view! { <box style={NO_BUTTON} /> },
+                None => template! { <box style={NO_BUTTON} /> },
             }}
         </box>
     }

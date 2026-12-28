@@ -75,7 +75,7 @@ figure{margin:0 0 18px;display:flex;flex-direction:column;padding-top:23px}figca
 <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><title>Earkeep framework</title><defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><polygon points="473,500 473,622 700,622 700,370 528,370 528,500"/></mask></defs><rect width="1024" height="1024" rx="224" fill="#4a9eff"/><g transform="translate(552.48 512) scale(.92) translate(-395.5 -516.5)" fill="#fff"><g mask="url(#m)"><path transform="translate(0 1024) scale(.1 -.1)" d="M3293 7664 c-272 -39 -496 -124 -713 -269 -434 -290 -714 -776 -789 -1364 -16 -121 -13 -399 4 -527 62 -456 249 -879 596 -1350 102 -139 222 -321 266 -404 41 -78 102 -225 133 -320 107 -325 179 -464 318 -612 298 -318 758 -434 1167 -296 393 133 655 437 731 850 18 98 15 243 -6 313 -16 54 -102 139 -155 154 -130 36 -265 -12 -317 -112 -25 -49 -47 -143 -48 -207 -2 -129 -56 -248 -156 -346 -163 -160 -399 -212 -610 -133 -68 26 -180 105 -233 166 -53 60 -108 174 -155 320 -108 339 -226 567 -454 881 -195 269 -268 385 -355 564 -143 297 -201 530 -200 818 0 189 15 290 69 468 163 537 599 882 1116 882 347 0 655 -141 870 -398 84 -100 114 -145 178 -270 69 -133 114 -185 186 -211 108 -41 202 -23 281 54 68 66 91 137 74 226 -21 104 -71 210 -174 364 -250 374 -606 631 -1003 726 -199 47 -439 60 -621 33z M3320 6679 c-318 -83 -535 -331 -607 -694 -30 -150 -20 -403 22 -560 64 -238 151 -388 225 -388 57 0 57 1 45 308 -9 218 1 343 36 473 45 171 146 306 274 367 64 31 81 35 153 35 103 0 173 -25 241 -86 94 -84 137 -224 112 -359 -20 -105 -52 -155 -188 -288 -204 -199 -263 -299 -299 -502 -18 -102 -18 -161 1 -270 41 -236 175 -419 380 -521 213 -105 429 -120 705 -48 333 88 606 211 904 409 362 241 686 715 770 1125 8 41 20 89 26 105 6 19 9 131 8 305 l-3 275 -24 -95 c-59 -237 -148 -439 -269 -610 -152 -215 -441 -462 -712 -608 -105 -57 -183 -95 -198 -96 -9 -1 -50 -23 -91 -49 -307 -200 -676 -310 -842 -252 -91 33 -129 95 -129 214 0 96 5 104 156 257 162 163 231 283 285 492 27 104 33 330 10 422 -44 184 -110 307 -227 424 -160 159 -345 235 -574 235 -82 0 -137 -6 -190 -20z"/></g><path d="M450 578l33-14" stroke="#fff" stroke-width="54" stroke-linecap="round"/></g><g fill="none" stroke="#fff" stroke-width="50.6" stroke-linecap="round" stroke-linejoin="round"><path d="M258.5 345.9L175.7 511.5l82.8 165.6M770.1 345.9l82.8 165.6-82.8 165.6"/></g></svg><span>Earkeep framework for Rust</span></div>
 <h1>Native views that know only an interface</h1>
 <p class="lead">A design for a GPU-rendered Rust GUI framework that keeps what makes the Earkeep framework itself: ViewModel interfaces, a container checked at build time, and updates that touch only what changed. Styling is CSS without the cascade.</p>
-<p class="status">Third draft, 22 December 2026, for macOS, Windows, Linux, iOS and Android. The desktop part is now built; the README lists what is there and what is not. Where the code differs, the code is right: the attribute on a view is <code>#[component]</code> and not <code>#[view]</code>, and story tests are plain functions and not <code>async</code>. The ideas that depend on what Rust allows were tried in a throwaway prototype, and are marked <span class="tried">tried</span>.</p>
+<p class="status">Third draft, 22 December 2026, for macOS, Windows, Linux, iOS and Android. The desktop part is now built; the README lists what is there and what is not. Where the code differs, the code is right: story tests are plain functions and not <code>async</code>. The ideas that depend on what Rust allows were tried in a throwaway prototype, and are marked <span class="tried">tried</span>.</p>
 
 <div class="demo" id="demo">
   <div class="win"><div class="bar"><i></i><i></i><i></i><b>Todos</b></div>
@@ -101,7 +101,7 @@ figure{margin:0 0 18px;display:flex;flex-direction:column;padding-top:23px}figca
 <tr><td>What runs on a change?</td><td>Only the template parts that read the changed value, on a retained element tree</td><td>Same as Earkeep. No virtual tree to diff, and no whole-view re-run.</td></tr>
 <tr><td>How is state observed?</td><td>Explicit field types (<code>Value&lt;T&gt;</code>, <code>List&lt;T&gt;</code>) in plain structs, and <code>#[computed]</code> on getters</td><td>Rust cannot intercept a field access. A visible type is more honest than a macro that rewrites <code>self.x = y</code>.</td></tr>
 <tr><td>Who checks the wiring?</td><td><code>rustc</code>, through trait bounds the macros emit</td><td>There is no whole-program plugin in Rust, and none is needed for the important checks.</td></tr>
-<tr><td>How are views written?</td><td>A <code>view!</code> macro with Earkeep's JSX names, lowered to a public builder API</td><td>One mental model across both frameworks. The builder is there for people who do not want the macro.</td></tr>
+<tr><td>How are views written?</td><td>A <code>template!</code> macro with Earkeep's JSX names, lowered to a public builder API</td><td>One mental model across both frameworks. The builder is there for people who do not want the macro.</td></tr>
 <tr><td>How are they styled?</td><td><code>css!</code> blocks that compile to constants and are set on elements directly</td><td>CSS names and values, with no selectors, specificity or inheritance between boxes.</td></tr>
 <tr><td>Who does layout and text?</td><td>Taffy for flexbox, grid and block; Parley for shaping and line breaking</td><td>Both are hard to write well and exist already.</td></tr>
 <tr><td>How do we know the CSS is right?</td><td>Cases measured in browsers, frozen to files</td><td>1,106 cases from the browsers' own suite already run on Taffy without a browser</td></tr>
@@ -117,7 +117,7 @@ figure{margin:0 0 18px;display:flex;flex-direction:column;padding-top:23px}figca
 <tr><td>Plain fields, made observable by the plugin</td><td><code>Value&lt;T&gt;</code>, <code>List&lt;T&gt;</code>, <code>Dict&lt;K, V&gt;</code></td><td>You write the type, and <code>.get()</code> and <code>.set()</code></td></tr>
 <tr><td>Getters cached automatically</td><td><code>#[computed]</code> on the method</td><td>Opt in, one attribute</td></tr>
 <tr><td><code>@container&lt;Provides, Needs&gt;()</code> and a services file</td><td><code>container!</code>, or <code>#[view(needs(…))]</code></td><td>The two are one item, because one macro must see both lists</td></tr>
-<tr><td><code>html`…`</code> or JSX</td><td><code>view!</code></td><td>Text is quoted, since a macro does not receive whitespace</td></tr>
+<tr><td><code>html`…`</code> or JSX</td><td><code>template!</code></td><td>Text is quoted, since a macro does not receive whitespace</td></tr>
 <tr><td><code>AbortSignal</code></td><td><code>Life</code></td><td>Better: dropping a future cancels it</td></tr>
 <tr><td>A story's mock is a plain object</td><td>A stub struct from <code>#[view_model]</code></td><td>Generated, with a settable value per getter</td></tr>
 <tr><td>Global CSS, <code>static styles</code></td><td><code>css!</code> on the element</td><td>No cascade</td></tr>
@@ -147,15 +147,15 @@ figure{margin:0 0 18px;display:flex;flex-direction:column;padding-top:23px}figca
 
     <span class="k">fn</span> render(<span class="k">self</span>: Rc&lt;<span class="k">Self</span>&gt;, vm: Rc&lt;<span class="k">Self</span>::Vm&gt;) -&gt; Template {
         <span class="k">if</span> vm.loading() {
-            <span class="k">return</span> <span class="k">view!</span> { &lt;text&gt;<span class="s">"Loading…"</span>&lt;/text&gt; };
+            <span class="k">return</span> <span class="k">template!</span> { &lt;text&gt;<span class="s">"Loading…"</span>&lt;/text&gt; };
         }
-        <span class="k">view!</span> {
+        <span class="k">template!</span> {
             &lt;box style={PANEL}&gt;
                 &lt;form style={ROW} on:submit={vm.add}&gt;
                     &lt;input style={FIELD} bind={vm.draft()} label=<span class="s">"New todo"</span> /&gt;
                     &lt;button style={BUTTON} disabled={vm.draft().get().is_empty()}&gt;<span class="s">"Add"</span>&lt;/button&gt;
                 &lt;/form&gt;
-                {repeat(vm.items(), |t| t.id, |t| <span class="k">view!</span> { &lt;TodoItem todo={t} /&gt; })}
+                {repeat(vm.items(), |t| t.id, |t| <span class="k">template!</span> { &lt;TodoItem todo={t} /&gt; })}
                 &lt;text style={COUNT}&gt;{vm.remaining()} <span class="s">" left"</span>&lt;/text&gt;
             &lt;/box&gt;
         }
@@ -273,10 +273,10 @@ figure{margin:0 0 18px;display:flex;flex-direction:column;padding-top:23px}figca
     <span class="k">type</span> Events = TagChipEvent;
 
     <span class="k">fn</span> render(<span class="k">self</span>: Rc&lt;<span class="k">Self</span>&gt;, props: Props&lt;TagChipProps&gt;) -&gt; Template {
-        <span class="k">view!</span> {
+        <span class="k">template!</span> {
             &lt;box style={CHIP}&gt;
                 &lt;text&gt;{props.label()}&lt;/text&gt;
-                {props.removable().then(|| <span class="k">view!</span> {
+                {props.removable().then(|| <span class="k">template!</span> {
                     &lt;button label=<span class="s">"Remove"</span> on:click={emit(TagChipEvent::Remove)}&gt;&lt;Icon name=<span class="s">"close"</span> /&gt;&lt;/button&gt;
                 })}
             &lt;/box&gt;
@@ -329,10 +329,10 @@ figure{margin:0 0 18px;display:flex;flex-direction:column;padding-top:23px}figca
 }
 
 match vm.notes() {
-    Op::Idle        =&gt; <span class="k">view!</span> { &lt;button on:click={vm.write_notes}&gt;<span class="s">"Write notes"</span>&lt;/button&gt; },
-    Op::Running     =&gt; <span class="k">view!</span> { &lt;Spinner label=<span class="s">"Writing notes"</span> /&gt; },
-    Op::Done(notes) =&gt; <span class="k">view!</span> { &lt;NotesBody notes={notes} /&gt; },
-    Op::Failed(e)   =&gt; <span class="k">view!</span> { &lt;Failure text={e.to_string()} on:retry={|_| vm.write_notes()} /&gt; },
+    Op::Idle        =&gt; <span class="k">template!</span> { &lt;button on:click={vm.write_notes}&gt;<span class="s">"Write notes"</span>&lt;/button&gt; },
+    Op::Running     =&gt; <span class="k">template!</span> { &lt;Spinner label=<span class="s">"Writing notes"</span> /&gt; },
+    Op::Done(notes) =&gt; <span class="k">template!</span> { &lt;NotesBody notes={notes} /&gt; },
+    Op::Failed(e)   =&gt; <span class="k">template!</span> { &lt;Failure text={e.to_string()} on:retry={|_| vm.write_notes()} /&gt; },
 }</code></pre>
 <h3 id="alt-vm">Alternatives: what a ViewModel is</h3>
 <div class="alts">
@@ -370,7 +370,7 @@ match vm.notes() {
 
 <span class="k">impl</span>&lt;V: TodoListViewModel&gt; View <span class="k">for</span> TodoList&lt;V&gt; { <span class="k">type</span> Vm = V; <span class="c">/* … */</span> }
 
-<span class="k">view!</span> { &lt;TodoList::&lt;TodoListVm&gt; /&gt; }   <span class="c">// the parent must now name the implementation</span></code></pre>
+<span class="k">template!</span> { &lt;TodoList::&lt;TodoListVm&gt; /&gt; }   <span class="c">// the parent must now name the implementation</span></code></pre>
 <p><b>For:</b> fastest calls. <b>Against:</b> every parent names its children's implementations, so the separation is gone, and views compile once per ViewModel. A virtual call costs nothing you could notice here.</p></section>
 <section data-t="State and messages"><h4>State and messages</h4><p>As in Elm and iced: one state, an enum of messages, one update function.</p>
 <p class="file">D</p>
@@ -411,7 +411,7 @@ match vm.notes() {
 <div class="alts">
 <section data-t="JSX-like macro" data-best><h4>JSX-like macro</h4>
 <p class="file">A</p>
-<pre tabindex="0"><code><span class="k">view!</span> {
+<pre tabindex="0"><code><span class="k">template!</span> {
     &lt;box style={[ROW, vm.done().then_some(DONE)]}&gt;
         &lt;checkbox checked={vm.done()} on:change={vm.toggle} /&gt;
         &lt;text&gt;{vm.title()}&lt;/text&gt;
@@ -427,7 +427,7 @@ match vm.notes() {
 <p><b>For:</b> plain Rust: formatting, completion and errors all work, and Rune and GPUI users will feel at home. <b>Against:</b> each part needs its own closure and clone, which <code>bind!</code> only shortens. Forget it, and the value is read once and never updates.</p></section>
 <section data-t="Brace macro"><h4>Brace macro</h4>
 <p class="file">C</p>
-<pre tabindex="0"><code><span class="k">view!</span> {
+<pre tabindex="0"><code><span class="k">template!</span> {
     box { style: [ROW, vm.done().then_some(DONE)],
         checkbox { checked: vm.done(), on_change: vm.toggle }
         text { <span class="s">"{vm.title()}"</span> }
@@ -859,7 +859,7 @@ app.run(TodoApp::new(list, item));</code></pre>
 <tr><td><b>Frames</b></td><td>Each story has its own root, container, theme and clock. Units such as <code>vw</code> and <code>@media</code> refer to the frame. No iframes are needed (GAL-10)</td></tr>
 <tr><td><b>Picks</b></td><td>Theme, platform, text size, width and language, plus your own. The iOS pick on a Mac gives safe areas, a keyboard inset, touch input and larger targets. Fonts and the native keyboard stay the Mac's (GAL-12)</td></tr>
 <tr><td><b>Entering a frame</b></td><td>Double click to use a story, Esc to leave, so a story that takes focus never steals the canvas shortcuts (GAL-11)</td></tr>
-<tr><td><b>Comments</b></td><td>The same <code>.earkeep/&lt;id&gt;.md</code> files and skill as today. Each also carries the element's source file and line, which the <code>view!</code> macro knows, so an agent does not have to search (GAL-14)</td></tr>
+<tr><td><b>Comments</b></td><td>The same <code>.earkeep/&lt;id&gt;.md</code> files and skill as today. Each also carries the element's source file and line, which the <code>template!</code> macro knows, so an agent does not have to search (GAL-14)</td></tr>
 <tr><td><b>Inspector</b></td><td>Pick an element to see its box, the styles set on it with the line of each, and which parts ran last. With no cascade, "where does this style come from?" has one answer</td></tr>
 <tr><td><b>On a phone</b></td><td><code>cargo earkeep gallery --device</code> installs the same gallery on an iPhone or Android phone. Selecting a story on the desktop opens it there too, over the local network</td></tr>
 <tr><td><b>Links and shots</b></td><td><code>earkeep://story/…?theme=dark</code> opens one story; <code>cargo earkeep screenshot</code> renders it to a PNG with no window (GAL-13)</td></tr>
@@ -936,7 +936,7 @@ app.run(TodoApp::new(list, item));</code></pre>
 </div>
 <h2 id="hmr">Live editing</h2>
 <p>MVVM helps here. A view holds almost no state: the draft, the selection and the loaded data live in services. So a view can be replaced while the app runs, and the new one picks up where the old one stopped. The question is only how the new code gets in, and Rust has no single good answer. This design uses four, and always takes the fastest one that is safe for the edit.</p>
-<ol class="pipe four"><li><b>1. Values</b><span>Styles, tokens, text, images. Sent as data</span></li><li><b>2. Markup</b><span>The new <code>view!</code> is run without compiling</span></li><li><b>3. Code</b><span>Function bodies are compiled and swapped in</span></li><li><b>4. Restart</b><span>A new process, with its state put back</span></li></ol>
+<ol class="pipe four"><li><b>1. Values</b><span>Styles, tokens, text, images. Sent as data</span></li><li><b>2. Markup</b><span>The new <code>template!</code> is run without compiling</span></li><li><b>3. Code</b><span>Function bodies are compiled and swapped in</span></li><li><b>4. Restart</b><span>A new process, with its state put back</span></li></ol>
 <div class="tw"><table><tr><th>You edit</th><th>Level</th><th>Target time</th><th>What survives</th></tr>
 <tr><td>A colour, a gap, a token, a label, an icon</td><td>1</td><td>Next frame</td><td>Everything</td></tr>
 <tr><td>Elements, order, conditions, bindings to the ViewModel</td><td>2</td><td>Under 50 ms</td><td>Everything. Unchanged elements keep focus, scroll position and half-typed text</td></tr>
@@ -947,9 +947,9 @@ app.run(TodoApp::new(list, item));</code></pre>
 <h3>Level 2: markup without a compiler</h3>
 <p>This is the level that matters most, as most view edits are markup, and it follows from the ViewModel being a trait. In dev builds <code>#[view_model]</code> and <code>#[derive(Props)]</code> also emit a table from member name to function. The dev server sends the new markup as text, and the app reads it and calls members by name. So an edit may use a member the old view never touched. <span class="tried">tried</span></p>
 <p class="file">an edit that needs no compile</p>
-<pre tabindex="0"><code>  <span class="k">view!</span> {
+<pre tabindex="0"><code>  <span class="k">template!</span> {
       &lt;box style={PANEL}&gt;
-+         {(vm.remaining() &gt; 1).then(|| <span class="k">view!</span> {
++         {(vm.remaining() &gt; 1).then(|| <span class="k">template!</span> {
 +             &lt;button on:click={vm.clear}&gt;<span class="s">"Clear all"</span>&lt;/button&gt;      <span class="c">// clear is in the trait, new to this view</span>
 +         })}
           &lt;text&gt;{vm.remaining()} <span class="s">" to go"</span>&lt;/text&gt;
@@ -1089,7 +1089,7 @@ app.run(TodoApp::new(list, item));</code></pre>
 <h2 id="risks">What could go wrong</h2>
 <div class="tw"><table><tr><th>Risk</th><th>How likely it bites</th><th>Answer</th></tr>
 <tr><td>Text editing (selection, IME, bidirectional text) takes longer than the rest together</td><td>High</td><td>Start it early, on Parley's editor support where that holds up</td></tr>
-<tr><td>Errors inside <code>view!</code> are hard to read, and completion is weak</td><td>High</td><td>Keep source spans on every token, recover from half-typed markup, and keep the builder API first class</td></tr>
+<tr><td>Errors inside <code>template!</code> are hard to read, and completion is weak</td><td>High</td><td>Keep source spans on every token, recover from half-typed markup, and keep the builder API first class</td></tr>
 <tr><td>Two phone hosts in Swift and Kotlin, each with its own text input, are a lot of platform work</td><td>High</td><td>Prove pixels on phones early with winit, then replace it with own hosts behind the same trait</td></tr>
 <tr><td>Markup run by name behaves differently from compiled markup</td><td>Medium</td><td>The compiled version replaces it within seconds, and CI draws every story both ways and compares</td></tr>
 <tr><td>Code swapping corrupts memory in a case the checks miss</td><td>Low, but costly to debug</td><td>Dev builds only, a restart whenever unsure, and a switch to turn it off</td></tr>
@@ -1103,7 +1103,7 @@ app.run(TodoApp::new(list, item));</code></pre>
 <ol class="steps">
 <li><b>Core.</b> Reactivity, container and lifecycle, with Earkeep's rule tests ported by ID. One real screen's logic in two styles. <span>Done when the first three decisions below are settled.</span></li>
 <li><b>First pixels, everywhere.</b> <code>css!</code>, Taffy, rectangles and text, in a window on all five platforms and in a PNG. <code>css-cases</code> begins here. <span>Done when the converted WPT cases run in CI and on a phone.</span></li>
-<li><b>Views, stories and live markup.</b> <code>view!</code>, parts, <code>repeat</code>, events, focus, stubs, story checks. Live editing levels 1, 2 and 4, since they shape what the macros emit. <span>Done when a story runs as a test and a screenshot, and an edit shows on an iPhone without a build.</span></li>
+<li><b>Views, stories and live markup.</b> <code>template!</code>, parts, <code>repeat</code>, events, focus, stubs, story checks. Live editing levels 1, 2 and 4, since they shape what the macros emit. <span>Done when a story runs as a test and a screenshot, and an edit shows on an iPhone without a build.</span></li>
 <li><b>Gallery.</b> Canvas, picks, comments, and level 3 if restarts prove too slow. Early, since every later step is easier with it. <span>Done when the gallery is itself written in the framework.</span></li>
 <li><b>Text input and phone hosts.</b> Selection, undo, IME, AccessKit, safe areas, gestures. <span>Done when Czech dead keys, Japanese input, VoiceOver and TalkBack work in the todo app.</span></li>
 <li><b>One real screen, then a release.</b> A meeting screen from Earkeep, on desktop and phone. <span>Done when we can say honestly whether it is better than what it replaces.</span></li>

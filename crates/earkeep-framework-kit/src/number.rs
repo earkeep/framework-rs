@@ -269,7 +269,7 @@ pub fn number_field(props: Props<NumberProps>, look: &'static NumberLook) -> Tem
                 }
             };
             // The field keeps the focus, and the keyboard has its own keys for this.
-            view! {
+            template! {
                 <button
                     label={format!("{name} {}", props.label())} focusable={false} style={look.button.clone()}
                     disabled={props.disabled() || is_at_end()}
@@ -321,16 +321,16 @@ pub fn number_field(props: Props<NumberProps>, look: &'static NumberLook) -> Tem
         let (focused, pair) = (focused.clone(), pair.clone());
         move || {
             let pair = pair.clone();
-            view! {
+            template! {
                 <icon path={BOTH} stroke={1.6} style={[look.icon.clone(), MARKER]} />
                 {focused.get().then(|| {
                     let pair = pair.clone();
-                    view! { <box style={ASIDE}>{pair()}</box> }
+                    template! { <box style={ASIDE}>{pair()}</box> }
                 })}
             }
         }
     };
-    view! {
+    template! {
         <box style={[look.column.clone(), props.style()]}>
             <text decorative style={look.label.clone()}>{props.label()}</text>
             <box style={[look.row.clone(), if props.error().is_some() { look.row_error.clone() } else { Style::NONE }, ROOM]}>
@@ -348,7 +348,7 @@ pub fn number_field(props: Props<NumberProps>, look: &'static NumberLook) -> Tem
                 />
                 {(look.has_buttons && props.buttons()).then(|| if props.compact() { compact() } else { pair() })}
             </box>
-            {Some(message()).filter(|text| !text.is_empty()).map(|text| view! {
+            {Some(message()).filter(|text| !text.is_empty()).map(|text| template! {
                 <text
                     role={if props.error().is_some() { Role::Alert } else { Role::Text }}
                     style={[look.hint.clone(), if props.error().is_some() { look.hint_error.clone() } else { Style::NONE }]}

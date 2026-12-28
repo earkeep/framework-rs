@@ -59,11 +59,12 @@ fn checkbox(props: Props<ToggleProps>) -> Template {
     };
     let mark = move || {
         let is_mixed = is_mixed.clone();
-        is_marked()
-            .then(|| view! { <icon path={if is_mixed() { DASH } else { paths::CHECK }} stroke={3.0} style={CHECK} /> })
+        is_marked().then(
+            || template! { <icon path={if is_mixed() { DASH } else { paths::CHECK }} stroke={3.0} style={CHECK} /> },
+        )
     };
     let (mixed, boxed) = (props.clone(), props.clone());
-    view! {
+    template! {
         <button
             role="checkbox" label={props.label()} checked={props.bind().get()} indeterminate={mixed.indeterminate().get()}
             disabled={props.disabled()} style={[ROW, props.style()]} on:click={|_| click()}
@@ -73,7 +74,7 @@ fn checkbox(props: Props<ToggleProps>) -> Template {
                 {layer.layer(color())}
                 <box style={[BOX, when(boxed.indeterminate().get() || boxed.bind().get(), &BOX_ON)]}>{mark()}</box>
             </box>
-            {(!props.bare()).then(|| view! { <text style={TEXT}>{props.label()}</text> })}
+            {(!props.bare()).then(|| template! { <text style={TEXT}>{props.label()}</text> })}
         </button>
     }
 }
@@ -106,7 +107,7 @@ fn radio(props: Props<ChoiceProps>, i: usize, text: String, at: ElementRef, choo
         move || if is_on() { PRIMARY } else { INK }
     };
     let (checked, focusable, ring, dot) = (is_on.clone(), is_on.clone(), is_on.clone(), is_on);
-    view! {
+    template! {
         <button
             ref={at} role="radio" checked={checked()} disabled={props.disabled()} focusable={focusable()} label={text.clone()}
             style={ROW} on:click={|_| choose(i)} on:pointerdown={|e| down.press(e)} on:pointerup={|_| up.release()}
@@ -114,7 +115,7 @@ fn radio(props: Props<ChoiceProps>, i: usize, text: String, at: ElementRef, choo
         >
             <box style={HALO}>
                 {layer.layer(color())}
-                <box style={[RING, when(ring(), &RING_ON)]}>{dot().then(|| view! { <box style={DOT} /> })}</box>
+                <box style={[RING, when(ring(), &RING_ON)]}>{dot().then(|| template! { <box style={DOT} /> })}</box>
             </box>
             <text style={TEXT}>{text.clone()}</text>
         </button>
@@ -167,7 +168,7 @@ component! {
             let props = props.clone();
             move |(i, text): (usize, String)| radio(props.clone(), i, text, at(i), Rc::new(choose.clone()))
         };
-        view! {
+        template! {
             <box role="radiogroup" label={props.label()} style={[GROUP, props.style()]} on:keydown={|e| keys(e)}>
                 {repeat(options(), |o| o.clone(), line.clone())}
             </box>

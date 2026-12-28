@@ -8,14 +8,14 @@ use crate::{
 };
 
 fn clear() -> Template {
-    view! { <IconButton label="Clear" icon={icons::plus()} /> }
+    template! { <IconButton label="Clear" icon={icons::plus()} /> }
 }
 
 #[story]
 fn text_field_icons() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <TextField label="Search" leading={icons::sliders()} bind={Value::new(String::new())} style={WIDE} />
                     <TextField label="Title" leading={icons::form()} trailing={Children::new(clear)} bind={Value::new("Notes".to_owned())} style={WIDE} />
@@ -32,7 +32,7 @@ fn text_field_icons() -> Story<Framed> {
 fn text_field_affixes() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <TextField label="Price" prefix="$" suffix="USD" bind={Value::new("120".to_owned())} style={WIDE} />
                     <OutlinedTextField label="Weight" suffix="kg" bind={Value::new("12".to_owned())} style={WIDE} />
@@ -57,7 +57,7 @@ stories! {
 fn text_field_filled() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <TextField label="Name" bind={Value::new(String::new())} style={WIDE} />
                     <TextField label="Email" bind={Value::new("alex@example.com".to_owned())} hint="We do not share it" style={WIDE} />
@@ -74,7 +74,7 @@ fn text_field_filled() -> Story<Framed> {
 fn text_field_outlined() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <OutlinedTextField label="Name" bind={Value::new(String::new())} style={WIDE} />
                     <OutlinedTextField label="Email" bind={Value::new("alex@example.com".to_owned())} hint="We do not share it" style={WIDE} />
@@ -90,7 +90,7 @@ fn text_field_outlined() -> Story<Framed> {
 fn other_fields() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <Select label="Brand" options={texts(["Plain", "Teal", "Plum"])} bind={Value::new(0)} style={WIDE} />
                     <ComboBox label="City" options={texts(["Brno", "Prague"])} bind={Value::new(String::new())} />
@@ -107,7 +107,7 @@ fn other_fields() -> Story<Framed> {
 fn select_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Select label="Brand" options={texts(["Plain", "Teal", "Plum"])} bind={Value::new(1)} open style={WIDE} />
                 </box>
@@ -121,7 +121,7 @@ fn select_open() -> Story<Framed> {
 fn combo_box_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <ComboBox label="City" options={texts(["Brno", "Prague"])} bind={Value::new(String::new())} open={Value::new(true)} />
                 </box>
@@ -135,7 +135,7 @@ fn combo_box_open() -> Story<Framed> {
 fn search_view() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <SearchView label="Search mail" open={Value::new(true)} bind={Value::new("a".to_owned())}
                     options={texts(["Agenda", "Alex Doe", "Invoices", "Sam Roe"])} />
             }
@@ -148,7 +148,7 @@ fn search_view() -> Story<Framed> {
 fn search_bar() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <SearchBar label="Search mail" bind={Value::new(String::new())} style={WIDE} />
                 </box>
@@ -162,7 +162,7 @@ fn search_bar() -> Story<Framed> {
 fn password_fields() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <TextField label="Password" password bind={Value::new("secret".to_owned())} style={WIDE} />
                     <OutlinedTextField label="Shown" password shown={Value::new(true)} bind={Value::new("secret".to_owned())} style={WIDE} />

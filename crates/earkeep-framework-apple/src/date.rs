@@ -38,7 +38,7 @@ fn button(props: Props<DatePickerProps>, open: Value<bool>) -> Template {
         let props = props.clone();
         move || shown(props.bind().get())
     };
-    view! {
+    template! {
         <button label={name()} disabled={props.disabled()} style={FIELD} on:click={|_| open.toggle()}>
             <text style={TEXT}>{text()}</text>
         </button>
@@ -51,7 +51,7 @@ const TEXT: Style = css! { font-family: $sans; font-size: $text-size; color: $in
 
 fn graphical(props: Props<DatePickerProps>, open: Value<bool>, month: Value<Date>) -> Template {
     let close = open.clone();
-    view! {
+    template! {
         <crate::Calendar
             label={props.label()} month={month.clone()} selected={props.bind()} today={props.today()}
             min={props.min()} max={props.max()} on_select={Callback::new(move |_| close.set(false))}
@@ -59,7 +59,7 @@ fn graphical(props: Props<DatePickerProps>, open: Value<bool>, month: Value<Date
     }
 }
 
-#[component]
+#[view]
 impl View for DatePicker {
     type Props = DatePickerProps;
     fn render(&self, props: Props<DatePickerProps>) -> Template {
@@ -73,7 +73,7 @@ impl View for DatePicker {
             let (props, open, month) = (props.clone(), open.clone(), month.clone());
             Children::new(move || graphical(props.clone(), open.clone(), month.clone()))
         };
-        view! {
+        template! {
             <box style={props.style()}>
                 <crate::Popover label={props.label()} open={open.clone()} trigger={trigger.clone()}>
                     {inside.clone()}

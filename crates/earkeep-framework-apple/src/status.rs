@@ -62,7 +62,7 @@ fn part(value: f32, min: f32, max: f32) -> f32 {
 #[derive(Default)]
 pub struct Gauge;
 
-#[component]
+#[view]
 impl View for Gauge {
     type Props = GaugeProps;
     fn render(&self, props: Props<GaugeProps>) -> Template {
@@ -88,7 +88,7 @@ impl View for Gauge {
                 })
             }
         };
-        view! {
+        template! {
             <box
                 role="progressbar" label={props.label()} range={Some(Range { now: props.value(), min: props.min(), max: props.max() })}
                 style={[GAUGE, props.style()]}
@@ -117,7 +117,7 @@ const END_TEXT: Style = css! { font-family: $sans; font-size: 9px; color: $text-
 #[derive(Default)]
 pub struct CircularProgress;
 
-#[component]
+#[view]
 impl View for CircularProgress {
     type Props = earkeep_framework_kit::ProgressProps;
     fn render(&self, props: Props<earkeep_framework_kit::ProgressProps>) -> Template {
@@ -139,7 +139,7 @@ impl View for CircularProgress {
                 })
             }
         };
-        view! {
+        template! {
             <box
                 role="progressbar" label={props.label()}
                 range={props.value().map(|now| Range { now: now.clamp(0.0, 1.0), min: 0.0, max: 1.0 })}
@@ -195,7 +195,7 @@ fn tone(value: f32, warning: f32, critical: f32) -> Style {
     }
 }
 
-#[component]
+#[view]
 impl View for LevelIndicator {
     type Props = LevelIndicatorProps;
     fn render(&self, props: Props<LevelIndicatorProps>) -> Template {
@@ -233,7 +233,7 @@ impl View for LevelIndicator {
             let (bar, filled_tone) = (bar.clone(), filled_tone.clone());
             move || {
                 let (bar, filled_tone) = (bar.clone(), filled_tone.clone());
-                view! { <box style={[FILL, bar(), filled_tone()]} /> }
+                template! { <box style={[FILL, bar(), filled_tone()]} /> }
             }
         };
         let kind = {
@@ -249,10 +249,10 @@ impl View for LevelIndicator {
             move |i: usize| {
                 let filled = filled.clone();
                 let thin = if props.level() == Level::Relevance { THIN } else { SEGMENT };
-                view! { <box style={[thin.clone(), filled(i)]} /> }
+                template! { <box style={[thin.clone(), filled(i)]} /> }
             }
         };
-        view! {
+        template! {
             <box
                 role="progressbar" label={props.label()} range={Some(Range { now: props.value(), min: 0.0, max: props.max() })}
                 style={[kind(), props.style()]}
@@ -306,18 +306,18 @@ fn star(props: Props<RatingProps>, i: u8) -> Template {
             }
         }
     };
-    view! {
+    template! {
         <box style={STAR_HIT} on:click={|_| click()}>
             {if on() {
-                view! { <icon path={STAR} style={[STAR_ICON, css! { color: $text-2; }]} /> }
+                template! { <icon path={STAR} style={[STAR_ICON, css! { color: $text-2; }]} /> }
             } else {
-                view! { <icon path={STAR} stroke={1.4} style={STAR_ICON} /> }
+                template! { <icon path={STAR} stroke={1.4} style={STAR_ICON} /> }
             }}
         </box>
     }
 }
 
-#[component]
+#[view]
 impl View for RatingIndicator {
     type Props = RatingProps;
     fn render(&self, props: Props<RatingProps>) -> Template {
@@ -347,7 +347,7 @@ impl View for RatingIndicator {
             let props = props.clone();
             move |i: u8| star(props.clone(), i)
         };
-        view! {
+        template! {
             <box
                 role="slider" label={props.label()} focusable={!props.readonly()}
                 range={Some(Range { now: f32::from(props.bind().get()), min: 0.0, max: f32::from(props.max()) })}

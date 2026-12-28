@@ -95,10 +95,10 @@ fn draw(p: &mut Painter, data: &[f64], top: f64, mark: Mark) {
 pub struct Chart;
 
 fn name_under(text: String) -> Template {
-    view! { <text decorative style={X_TEXT}>{text.clone()}</text> }
+    template! { <text decorative style={X_TEXT}>{text.clone()}</text> }
 }
 
-#[component]
+#[view]
 impl View for Chart {
     type Props = ChartProps;
     fn render(&self, props: Props<ChartProps>) -> Template {
@@ -127,10 +127,10 @@ impl View for Chart {
             let props = props.clone();
             move |(_, (name, value)): (usize, (String, f64))| {
                 let label = format!("{name}: {} {}", number(value), props.unit());
-                view! { <box role="listitem" label={label.clone()} style={SPOKEN} /> }
+                template! { <box role="listitem" label={label.clone()} style={SPOKEN} /> }
             }
         };
-        view! {
+        template! {
             <box style={[CHART, props.style()]}>
                 <box style={AXIS}>
                     <text decorative style={Y_TEXT}>{number(highest())}</text>

@@ -26,7 +26,7 @@ stories! {
 fn button_variants() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <SecondaryButton>"Secondary"</SecondaryButton>
                     <SecondaryButton icon={icons::star()}>"Star"</SecondaryButton>
@@ -42,7 +42,7 @@ fn button_variants() -> Story<Framed> {
 fn button_sizes() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button size={ControlSize::ExtraSmall}>"Extra small"</Button>
                     <Button size={ControlSize::Small}>"Small"</Button>
@@ -58,7 +58,7 @@ fn button_sizes() -> Story<Framed> {
 fn button_round() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Button kind={Kind::Primary} corners={Corners::Round}>"Get started"</Button>
                     <IconButton label="Add" icon={icons::plus()} corners={Corners::Round} />
@@ -72,7 +72,7 @@ fn button_round() -> Story<Framed> {
 fn icon_button_sizes() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <IconButton label="Add, extra small" icon={icons::plus()} size={ControlSize::ExtraSmall} />
                     <IconButton label="Add, small" icon={icons::plus()} size={ControlSize::Small} />
@@ -88,7 +88,7 @@ fn icon_button_sizes() -> Story<Framed> {
 fn button_group() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <ButtonGroup label="Message" actions={vec![
                     MenuItem::new("Archive", || {}), MenuItem::new("Report", || {}),
                     MenuItem::new("Snooze", || {}).icon(icons::bell()).disabled(true),
@@ -102,7 +102,7 @@ fn button_group() -> Story<Framed> {
 fn toggle() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Toggle label="Bold" bind={Value::new(false)} />
                     <Toggle label="Italic" bind={Value::new(true)} />
@@ -118,7 +118,7 @@ fn toggle() -> Story<Framed> {
 fn toggle_outlined() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <Toggle label="Small" outlined size={ControlSize::Small} bind={Value::new(false)} />
                     <Toggle label="Default" outlined bind={Value::new(true)} />
@@ -134,7 +134,7 @@ fn toggle_outlined() -> Story<Framed> {
 fn toggle_group() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <ToggleGroup label="Text style" options={texts(["Bold", "Italic", "Underline"])} bind={Value::new(vec![0, 2])} />
                     <ToggleGroup
@@ -163,14 +163,14 @@ fn edit() -> Vec<Entry> {
 #[story]
 fn context_menu() -> Story<Framed> {
     small(
-        || view! { <box style={ROW}><ContextMenu label="Page" entries={edit()}><Button>"Right click here"</Button></ContextMenu></box> },
+        || template! { <box style={ROW}><ContextMenu label="Page" entries={edit()}><Button>"Right click here"</Button></ContextMenu></box> },
         300.0,
     )
 }
 #[story]
 fn context_menu_open() -> Story<Framed> {
     small(
-        || view! { <box style={ROW}><ContextMenu label="Page" entries={edit()} open><Button>"Right click here"</Button></ContextMenu></box> },
+        || template! { <box style={ROW}><ContextMenu label="Page" entries={edit()} open><Button>"Right click here"</Button></ContextMenu></box> },
         300.0,
     )
 }
@@ -191,11 +191,11 @@ fn menus() -> Vec<(String, Vec<Entry>)> {
 }
 #[story]
 fn menubar() -> Story<Framed> {
-    small(|| view! { <MenuBar label="Menu" menus={menus()} /> }, 300.0)
+    small(|| template! { <MenuBar label="Menu" menus={menus()} /> }, 300.0)
 }
 #[story]
 fn menubar_open() -> Story<Framed> {
-    small(|| view! { <MenuBar label="Menu" menus={menus()} open={Some(1)} /> }, 220.0)
+    small(|| template! { <MenuBar label="Menu" menus={menus()} open={Some(1)} /> }, 220.0)
 }
 
 fn commands() -> Vec<CommandGroup> {
@@ -220,13 +220,16 @@ fn commands() -> Vec<CommandGroup> {
 /// Type to find, the arrow keys to choose, Enter to run.
 #[story]
 fn command() -> Story<Framed> {
-    small(|| view! { <Command label="Commands" groups={commands()} /> }, 320.0)
+    small(|| template! { <Command label="Commands" groups={commands()} /> }, 320.0)
 }
 #[story]
 fn command_nothing_found() -> Story<Framed> {
-    small(|| view! { <Command label="Commands" groups={commands()} query={Value::new("print".to_owned())} /> }, 160.0)
+    small(
+        || template! { <Command label="Commands" groups={commands()} query={Value::new("print".to_owned())} /> },
+        160.0,
+    )
 }
 #[story]
 fn command_dialog() -> Story<Framed> {
-    small(|| view! { <CommandDialog label="Commands" groups={commands()} open={Value::new(true)} /> }, 400.0)
+    small(|| template! { <CommandDialog label="Commands" groups={commands()} open={Value::new(true)} /> }, 400.0)
 }

@@ -26,7 +26,7 @@ stories! {
 fn group_box() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <GroupBox title="Backups">
                     <Checkbox label="Every hour" bind={Value::new(true)} />
                     <Checkbox label="Only on power" bind={Value::new(false)} />
@@ -47,7 +47,7 @@ fn collection() -> Story<Framed> {
                 CollectionItem::new("Forms", icons::form()).detail("1 item"),
                 CollectionItem::new("Trash", icons::trash()),
             ];
-            view! { <Collection label="Folders" items={items.clone()} selected={Value::new(Some(1))} /> }
+            template! { <Collection label="Folders" items={items.clone()} selected={Value::new(Some(1))} /> }
         },
         170.0,
     )
@@ -57,7 +57,7 @@ fn collection() -> Story<Framed> {
 fn column_view() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <ColumnView label="Files" rows={folders()} path={Value::new(texts(["Documents", "Invoices"]))} style={COLUMNS} />
             }
         },
@@ -68,13 +68,16 @@ const COLUMNS: Style = css! { height: 180px; };
 
 #[story]
 fn disclosure_closed() -> Story<Framed> {
-    small(|| view! { <Disclosure title="Advanced" open={Value::new(false)}><Label text="Hidden" /></Disclosure> }, 70.0)
+    small(
+        || template! { <Disclosure title="Advanced" open={Value::new(false)}><Label text="Hidden" /></Disclosure> },
+        70.0,
+    )
 }
 #[story]
 fn disclosure_open() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <Disclosure title="Advanced" open={Value::new(true)}>
                     <Checkbox label="Keep the originals" bind={Value::new(true)} />
                     <Checkbox label="Ask before replacing" bind={Value::new(false)} />
@@ -88,7 +91,7 @@ fn disclosure_open() -> Story<Framed> {
 fn disclosure_button() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={ROW}>
                     <DisclosureButton label="More places" open={Value::new(false)} />
                     <DisclosureButton label="Fewer places" open={Value::new(true)} />
@@ -103,7 +106,7 @@ fn disclosure_button() -> Story<Framed> {
 fn label() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={TOP}>
                     <Label text="Primary" icon={Some(icons::star().into())} />
                     <Label text="Secondary" prominence={Prominence::Secondary} />
@@ -120,7 +123,7 @@ fn label() -> Story<Framed> {
 fn list() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <Rows label="Accounts">
                     <Row title="Work" detail="sam@example.com" on_click={Callback::new(|_| ())} />
                     <Row title="Home" detail="Signed out"><Switch label="Sync Home" bind={Value::new(false)} /></Row>
@@ -146,13 +149,13 @@ fn flat() -> Vec<OutlineRow> {
 }
 #[story]
 fn table() -> Story<Framed> {
-    framed(|| view! { <Table label="Files" columns={files()} rows={flat()} style={TALL} /> }, 170.0)
+    framed(|| template! { <Table label="Files" columns={files()} rows={flat()} style={TALL} /> }, 170.0)
 }
 #[story]
 fn table_sorted_and_selected() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <Table
                     label="Files" columns={files()} rows={flat()} style={TALL} multiple
                     selected={Value::new(texts(["Harbour.jpg", "Readme.md"]))}
@@ -169,7 +172,7 @@ const TALL: Style = css! { height: 130px; };
 fn outline() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <Outline
                     label="Folders" columns={files()} rows={folders()} style={OUTLINE}
                     expanded={Value::new(texts(["Documents", "Invoices"]))} selected={Value::new(texts(["March.pdf"]))}
@@ -182,14 +185,16 @@ fn outline() -> Story<Framed> {
 const OUTLINE: Style = css! { height: 220px; };
 
 fn pane(text: &'static str) -> Children {
-    Children::new(move || view! { <box style={PANE}><Label text={text} prominence={Prominence::Secondary} /></box> })
+    Children::new(
+        move || template! { <box style={PANE}><Label text={text} prominence={Prominence::Secondary} /></box> },
+    )
 }
 const PANE: Style = css! { display: flex; flex: 1; align-items: center; justify-content: center; };
 #[story]
 fn split_view() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <SplitView label="Sidebar width" bind={Value::new(180.0)} first={pane("Folders")} second={pane("Files")} style={SPLIT} />
             }
         },
@@ -200,7 +205,7 @@ fn split_view() -> Story<Framed> {
 fn split_view_stacked() -> Story<Framed> {
     framed(
         || {
-            view! {
+            template! {
                 <SplitView
                     label="Preview height" stacked min={40.0} bind={Value::new(70.0)} first={pane("Files")}
                     second={pane("Preview")} style={SPLIT}
@@ -216,7 +221,7 @@ const SPLIT: Style = css! { height: 140px; };
 fn tab_view() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <TabView label="Settings" options={texts(["General", "Accounts", "Privacy"])} bind={Value::new(0)}>
                     <Checkbox label="Open at login" bind={Value::new(true)} />
                 </TabView>

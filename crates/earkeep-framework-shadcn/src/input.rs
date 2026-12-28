@@ -41,7 +41,7 @@ fn code(text: &str, length: usize) -> String {
 /// InputOTP: a code from a message, one box for each letter. It is one field, so that pasting works.
 #[derive(Default)]
 pub struct InputOtp;
-#[component]
+#[view]
 impl View for InputOtp {
     type Props = InputOtpProps;
     fn render(&self, props: Props<InputOtpProps>) -> Template {
@@ -56,7 +56,7 @@ impl View for InputOtp {
                 }
             }
         };
-        view! {
+        template! {
             <box style={[OTP, props.style()]}>
                 <text decorative style={LABEL}>{props.label()}</text>
                 <box style={[SLOTS, if props.disabled() { OFF } else { Style::NONE }]}>
@@ -68,8 +68,8 @@ impl View for InputOtp {
                             let (props, has_focus) = (props.clone(), has_focus.clone());
                             move || has_focus.get() && props.bind().with(|t| t.len().min(props.length() - 1)) == i
                         };
-                        view! {
-                            {(is_first && i > 0).then(|| view! { <box style={DASH} /> })}
+                        template! {
+                            {(is_first && i > 0).then(|| template! { <box style={DASH} /> })}
                             <box style={[
                                 SLOT, if is_first { FIRST } else { Style::NONE }, if is_last { LAST } else { Style::NONE },
                                 if is_next() { NEXT } else { Style::NONE },
@@ -125,7 +125,7 @@ pub struct DatePickerProps {
 /// DatePicker: a button that shows the day and opens a calendar.
 #[derive(Default)]
 pub struct DatePicker;
-#[component]
+#[view]
 impl View for DatePicker {
     type Props = DatePickerProps;
     fn render(&self, props: Props<DatePickerProps>) -> Template {
@@ -139,7 +139,7 @@ impl View for DatePicker {
             move || {
                 let (told, has) = (shown.clone(), shown.clone());
                 let shown = shown.clone();
-                view! {
+                template! {
                     <button
                         label={format!("{}, {}", props.label(), told().unwrap_or_else(|| props.placeholder().to_string()))}
                         disabled={props.disabled()} style={PICK} on:click={|_| props.open().set(true)}
@@ -153,7 +153,7 @@ impl View for DatePicker {
             }
         });
         let open = props.open();
-        view! {
+        template! {
             <box style={[OTP, props.style()]}>
                 <text decorative style={LABEL}>{props.label()}</text>
                 <Popover label={props.label()} open={props.open()} trigger={trigger.clone()} style={AROUND}>

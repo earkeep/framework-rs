@@ -24,7 +24,7 @@ use crate::{
 #[derive(Default)]
 pub struct Calendar;
 
-#[component]
+#[view]
 impl View for Calendar {
     type Props = CalendarProps;
     fn render(&self, props: Props<CalendarProps>) -> Template {
@@ -58,7 +58,7 @@ pub struct DateProps {
 #[derive(Default)]
 pub struct CalendarDatePicker;
 
-#[component]
+#[view]
 impl View for CalendarDatePicker {
     type Props = DateProps;
     fn render(&self, props: Props<DateProps>) -> Template {
@@ -86,7 +86,7 @@ impl View for CalendarDatePicker {
                     css! { position: absolute; left: {left}px; top: {at.bottom() + 4.0}px; }
                 };
                 let (props, open, month, shut) = (props.clone(), open.clone(), month.clone(), open.clone());
-                view! {
+                template! {
                     <layer modal label={props.label()} on:dismiss={|_| shut.set(false)}>
                         <box style={[SHADOWED, place.clone()]}>
                             <Calendar
@@ -104,7 +104,7 @@ impl View for CalendarDatePicker {
         };
         let shown = text;
         let chosen = props.clone();
-        view! {
+        template! {
             <box style={[COLUMN, props.style()]}>
                 <text decorative style={LABEL}>{props.label()}</text>
                 <button
@@ -146,7 +146,7 @@ const SHADOWED: Style = css! {
 #[derive(Default)]
 pub struct DatePicker;
 
-#[component]
+#[view]
 impl View for DatePicker {
     type Props = DateProps;
     fn render(&self, props: Props<DateProps>) -> Template {
@@ -175,7 +175,7 @@ impl View for DatePicker {
             move || parts().into_iter().enumerate().collect::<Vec<_>>()
         };
         let dimmed = props.clone();
-        view! {
+        template! {
             <box style={[COLUMN, props.style()]}>
                 <text decorative style={LABEL}>{props.label()}</text>
                 <button ref={anchor} label={name()} disabled={props.disabled()} style={TRIPLE} on:click={|_| open.set(true)}
@@ -183,8 +183,8 @@ impl View for DatePicker {
                 >
                     {repeat(shown(), |p| p.clone(), move |(i, part)| {
                         let dimmed = dimmed.clone();
-                        view! {
-                            {(i > 0).then(|| view! { <box style={DIVIDER} /> })}
+                        template! {
+                            {(i > 0).then(|| template! { <box style={DIVIDER} /> })}
                             <box style={if i == 0 { WIDE_PART } else { PART }}>
                                 <text style={[LABEL, if dimmed.bind().get().is_none() { DIM } else { Style::NONE }]}>{part.clone()}</text>
                             </box>
@@ -248,7 +248,7 @@ fn date_flyout(props: &Props<DateProps>, open: &Value<bool>, anchor: &ElementRef
     let top = (at.center().y - look.middle).min(window.1 - look.middle * 2.0 - 8.0).max(8.0);
     let place = css! { position: absolute; left: {left}px; top: {top}px; width: 296px; };
     let (label, shut, dismiss) = (props.label(), open.clone(), open.clone());
-    view! {
+    template! {
         <layer modal label={label.clone()} on:dismiss={|_| shut.set(false)}>
             <box style={[look.flyout.clone(), place.clone()]} on:keydown={|e| keys(e)} on:click={|e| e.stop()}>
                 <box style={look.columns.clone()}>
@@ -322,7 +322,7 @@ pub struct ColorPicker;
 /// The size of the spectrum.
 const SIDE: f32 = 256.0;
 
-#[component]
+#[view]
 impl View for ColorPicker {
     type Props = ColorPickerProps;
     fn render(&self, props: Props<ColorPickerProps>) -> Template {
@@ -450,7 +450,7 @@ impl View for ColorPicker {
         let (down_square, down_bar) = (held_square.clone(), held_bar.clone());
         let (typed, left, entered) = (draft, commit.clone(), commit);
         let swatch = props.clone();
-        view! {
+        template! {
             <box role="group" label={props.label()} style={[PICKER, props.style()]}>
                 <box style={ROW}>
                     <box
@@ -552,7 +552,7 @@ pub struct ColorButtonProps {
 #[derive(Default)]
 pub struct ColorPickerButton;
 
-#[component]
+#[view]
 impl View for ColorPickerButton {
     type Props = ColorButtonProps;
     fn render(&self, props: Props<ColorButtonProps>) -> Template {
@@ -567,7 +567,7 @@ impl View for ColorPickerButton {
                 let top = (at.bottom() + 4.0).min(window.1 - 370.0).max(8.0);
                 let place = css! { position: absolute; left: {left}px; top: {top}px; };
                 let (props, shut) = (props.clone(), open.clone());
-                view! {
+                template! {
                     <layer modal label={props.label()} on:dismiss={|_| shut.set(false)}>
                         <box style={[FLYOUT_PICKER, place.clone()]} on:click={|e| e.stop()}>
                             <ColorPicker label={props.label()} bind={props.bind()} />
@@ -577,7 +577,7 @@ impl View for ColorPickerButton {
             }
         };
         let swatch = props.clone();
-        view! {
+        template! {
             <box style={[HOLDER, props.style()]}>
                 <button
                     ref={anchor} label={format!("{}, {}", props.label(), hex(props.bind().get()))} style={[FIELD, HUGGED]}

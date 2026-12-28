@@ -59,13 +59,13 @@ pub struct TodoItem {
     hovered: Value<bool>,
 }
 
-#[component]
+#[view]
 impl View for TodoItem {
     type Vm = dyn TodoItemViewModel;
     type Props = TodoItemProps;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box
                 style={ITEM}
                 on:pointerenter={|_| self.hovered.set(true)}
@@ -90,7 +90,7 @@ fn tick(vm: &Rc<dyn TodoItemViewModel>) -> Children {
     let vm = vm.clone();
     Children::new(move || {
         let vm = vm.clone();
-        view! {
+        template! {
             <Checkbox
                 label="Done" bare bind={Value::new(vm.done())} on:change={|_: bool| vm.toggle()}
             />

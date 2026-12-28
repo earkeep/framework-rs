@@ -544,12 +544,12 @@ macro_rules! tip_at {
 
             #[derive(Default)]
             pub struct Place;
-            #[component]
+            #[view]
             impl View for Place {
                 type Props = PlaceProps;
                 fn render(&self, props: Props<PlaceProps>) -> Template {
                     let x = props.x();
-                    view! {
+                    template! {
                         <box style={css! { position: absolute; top: 20px; left: {x}px; }}>
                             <Tooltip text="Only the important ones"><Button>"A"</Button></Tooltip>
                         </box>

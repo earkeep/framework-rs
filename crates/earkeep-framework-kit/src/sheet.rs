@@ -62,8 +62,8 @@ pub struct PopoverLook {
 
 /// Escape and a click beside it close it. The focus comes back to where it was.
 pub fn sheet(props: Props<SheetProps>, look: &'static SheetLook) -> Template {
-    view! {
-        {props.open().get().then(|| view! {
+    template! {
+        {props.open().get().then(|| template! {
             <layer modal label={props.title()} style={look.backdrop.clone()} on:dismiss={|_| props.open().set(false)}>
                 <box style={[look.panel.clone(), props.style()]}>
                     <text role="heading" style={look.title.clone()}>{props.title()}</text>
@@ -115,17 +115,17 @@ pub fn popover(props: Props<PopoverProps>, look: &'static PopoverLook) -> Templa
         move || {
             measured.get();
             let (at, arrow) = place(anchor.bounds().unwrap_or_default(), anchor.window().unwrap_or_default(), look);
-            view! {
+            template! {
                 <layer modal label={props.label()} on:dismiss={|_| props.open().set(false)}>
                     <box role="group" label={props.label()} style={[look.bubble.clone(), at.clone(), props.style()]}>
                         {props.children()}
                     </box>
-                    {look.arrow.as_ref().map(|style| view! { <box style={[style.clone(), arrow.clone()]} /> })}
+                    {look.arrow.as_ref().map(|style| template! { <box style={[style.clone(), arrow.clone()]} /> })}
                 </layer>
             }
         }
     };
-    view! {
+    template! {
         <box ref={anchor} style={HUG} on:resize={|_| measured.update(|n| *n += 1)}>
             {props.trigger()}
             {props.open().get().then(&bubble)}

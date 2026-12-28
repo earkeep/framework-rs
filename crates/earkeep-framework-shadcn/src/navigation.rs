@@ -20,7 +20,7 @@ pub struct BreadcrumbProps {
 /// Breadcrumb: the way from the top to this page.
 #[derive(Default)]
 pub struct Breadcrumb;
-#[component]
+#[view]
 impl View for Breadcrumb {
     type Props = BreadcrumbProps;
     fn render(&self, props: Props<BreadcrumbProps>) -> Template {
@@ -31,14 +31,14 @@ impl View for Breadcrumb {
                 props.places().into_iter().enumerate().map(|(i, p)| (i, p, i == last)).collect::<Vec<_>>()
             }
         };
-        view! {
+        template! {
             <box role="navigation" label={props.label()} style={[CRUMBS, props.style()]}>
-                {repeat(places(), |p| p.clone(), |(i, place, is_last)| view! {
-                    {(i > 0).then(|| view! { <icon path="M9 18l6-6-6-6" stroke={2.0} style={BETWEEN} /> })}
+                {repeat(places(), |p| p.clone(), |(i, place, is_last)| template! {
+                    {(i > 0).then(|| template! { <icon path="M9 18l6-6-6-6" stroke={2.0} style={BETWEEN} /> })}
                     {if is_last {
-                        view! { <text style={TEXT}>{place.clone()}</text> }
+                        template! { <text style={TEXT}>{place.clone()}</text> }
                     } else {
-                        view! { <button style={CRUMB} on:click={|_| props.on_choose().call(i)}>{place.clone()}</button> }
+                        template! { <button style={CRUMB} on:click={|_| props.on_choose().call(i)}>{place.clone()}</button> }
                     }}
                 })}
             </box>
@@ -79,7 +79,7 @@ fn shown(now: usize, pages: usize) -> Vec<Option<usize>> {
 /// Pagination: goes through pages.
 #[derive(Default)]
 pub struct Pagination;
-#[component]
+#[view]
 impl View for Pagination {
     type Props = PaginationProps;
     fn render(&self, props: Props<PaginationProps>) -> Template {
@@ -87,7 +87,7 @@ impl View for Pagination {
             let props = props.clone();
             move || shown(props.bind().get(), props.pages()).into_iter().enumerate().collect::<Vec<_>>()
         };
-        view! {
+        template! {
             <box role="navigation" label={props.label()} style={[PAGES, props.style()]}>
                 <button
                     label="Previous page" disabled={props.bind().get() == 0} style={[PAGE, SIDE]}
@@ -96,13 +96,13 @@ impl View for Pagination {
                     <icon path="M15 18l-6-6 6-6" stroke={2.0} style={ICON} />"Previous"
                 </button>
                 {repeat(pages(), |p| *p, |(_, page)| match page {
-                    Some(page) => view! {
+                    Some(page) => template! {
                         <button
                             label={format!("Page {}", page + 1)} checked={props.bind().get() == page}
                             style={[PAGE, if props.bind().get() == page { THIS } else { Style::NONE }]} on:click={|_| props.bind().set(page)}
                         >{page + 1}</button>
                     },
-                    None => view! { <box style={GAP}><icon path="M5 12h.01M12 12h.01M19 12h.01" stroke={2.5} style={ICON} /></box> },
+                    None => template! { <box style={GAP}><icon path="M5 12h.01M12 12h.01M19 12h.01" stroke={2.5} style={ICON} /></box> },
                 })}
                 <button
                     label="Next page" disabled={props.bind().get() + 1 >= props.pages()} style={[PAGE, SIDE]}

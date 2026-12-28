@@ -40,14 +40,14 @@ pub struct AlertDialogProps {
 /// AlertDialog: asks before something that cannot be taken back.
 #[derive(Default)]
 pub struct AlertDialog;
-#[component]
+#[view]
 impl View for AlertDialog {
     type Props = AlertDialogProps;
     fn render(&self, props: Props<AlertDialogProps>) -> Template {
         let actions = Children::new({
             let props = props.clone();
             move || {
-                view! {
+                template! {
                     <Button on:click={|_| props.open().set(false)}>{props.cancel()}</Button>
                     <Button
                         kind={if props.danger() { Kind::Danger } else { Kind::Primary }}
@@ -56,7 +56,7 @@ impl View for AlertDialog {
                 }
             }
         });
-        view! {
+        template! {
             <Dialog title={props.title()} open={props.open()} actions={actions.clone()}>
                 <text style={MUTED_TEXT}>{props.text()}</text>
             </Dialog>
@@ -83,15 +83,15 @@ pub struct SheetProps {
 }
 
 fn sheet(props: Props<SheetProps>, side: Side, has_handle: bool) -> Template {
-    view! {
+    template! {
         <Panel label={props.title()} open={props.open()} side={side} style={props.style()}>
-            {has_handle.then(|| view! { <box style={HANDLE} /> })}
+            {has_handle.then(|| template! { <box style={HANDLE} /> })}
             <box style={HEAD}>
                 <box style={TEXTS}>
                     <text role="heading" style={TITLE}>{props.title()}</text>
-                    {(!props.detail().is_empty()).then(|| view! { <text style={MUTED_TEXT}>{props.detail()}</text> })}
+                    {(!props.detail().is_empty()).then(|| template! { <text style={MUTED_TEXT}>{props.detail()}</text> })}
                 </box>
-                {(!has_handle).then(|| view! {
+                {(!has_handle).then(|| template! {
                     <button label="Close" style={CLOSE} on:click={|_| props.open().set(false)}>
                         <icon path="M6 6l12 12M18 6L6 18" stroke={2.0} style={CROSS} />
                     </button>
@@ -148,13 +148,13 @@ fn near(anchor: &ElementRef) -> Style {
 /// into it, so it is not the only place for anything one has to press.
 #[derive(Default)]
 pub struct HoverCard;
-#[component]
+#[view]
 impl View for HoverCard {
     type Props = HoverCardProps;
     fn render(&self, props: Props<HoverCardProps>) -> Template {
         let open = Value::new(earkeep_framework::reactive::untracked(|| props.open()));
         let (anchor, measured) = (ElementRef::default(), Value::new(0u32));
-        view! {
+        template! {
             <box
                 ref={anchor} style={HUG} on:pointerenter={|_| open.set(true)} on:pointerleave={|_| open.set(false)}
                 on:resize={|_| measured.update(|n| *n += 1)}
@@ -162,7 +162,7 @@ impl View for HoverCard {
                 {props.children()}
                 {{
                     measured.get();
-                    open.get().then(|| view! {
+                    open.get().then(|| template! {
                         <layer style={css! { pointer-events: none; }}>
                             <box role="group" label={props.label()} style={[CARD, near(&anchor)]}>{props.card()}</box>
                         </layer>

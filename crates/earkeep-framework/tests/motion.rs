@@ -14,16 +14,16 @@ const PULSE: Style = css! {
 struct Toggled {
     open: Value<bool>,
 }
-#[component]
+#[view]
 impl View for Toggled {
     type Props = ();
     fn render(&self, _: Props<()>) -> Template {
         let open = self.open.clone();
         let delay = 40;
-        view! {
+        template! {
             <button on:click={|_| open.toggle()}>"Toggle"</button>
             {if self.open.get() {
-                view! { <box style={FADES}><text>"Here"</text></box> }
+                template! { <box style={FADES}><text>"Here"</text></box> }
             } else {
                 Template::Empty
             }}
@@ -66,7 +66,7 @@ struct Pane {
     open: Value<bool>,
     box_: ElementRef,
 }
-#[component]
+#[view]
 impl View for Pane {
     type Props = ();
     fn render(&self, _: Props<()>) -> Template {
@@ -77,7 +77,7 @@ impl View for Pane {
         })
         .by(Motion::ms(100).ease(Timing::LINEAR));
         let at = self.box_.clone();
-        view! {
+        template! {
             <button on:click={|_| open.toggle()}>"Toggle"</button>
             <box ref={at} label="Pane" role="group" style={css! { height: 10px; width: {width.get()}px; }} />
         }

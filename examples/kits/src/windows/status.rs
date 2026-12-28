@@ -18,7 +18,7 @@ stories! {
 fn info_badge() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <InfoBadge label="Something new" />
                     <InfoBadge label="3 new" value={Some(3)} />
@@ -36,7 +36,7 @@ fn info_badge() -> Story<Framed> {
 fn progress_ring() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <ProgressRing label="Loading" />
                     <ProgressRing label="Quarter" value={Some(0.25)} />
@@ -52,7 +52,7 @@ fn progress_ring() -> Story<Framed> {
 fn person_picture() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <PersonPicture name="Ada Lovelace" />
                     <PersonPicture name="Grace Hopper" size={48.0} badge={Some(3)} />
@@ -67,7 +67,7 @@ fn person_picture() -> Story<Framed> {
 fn pips_pager() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={LINE}>
                     <PipsPager label="Photos" pages={10usize} bind={Value::new(3)} />
                     <PipsPager label="Slides" pages={4usize} bind={Value::new(0)} buttons={false} />
@@ -84,12 +84,12 @@ fn flyout() -> Story<Framed> {
         || {
             let open = Value::new(true);
             let toggle = open.clone();
-            view! {
+            template! {
                 <Flyout label="Empty the bin" open={open.clone()} trigger={Children::new({
                     let toggle = toggle.clone();
                     move || {
                         let toggle = toggle.clone();
-                        view! { <Button on:click={|_| toggle.set(true)}>"Empty the bin"</Button> }
+                        template! { <Button on:click={|_| toggle.set(true)}>"Empty the bin"</Button> }
                     }
                 })}>
                     <text style={BODY}>"All items will be removed. Do you want to continue?"</text>
@@ -104,7 +104,7 @@ fn flyout() -> Story<Framed> {
 fn teaching_tip() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <TeachingTip
                     title="Save automatically" text="We save your changes as you go, so you never have to." open={Value::new(true)}
                     icon={icons::star()} action="Got it"
@@ -122,7 +122,7 @@ fn teaching_tip() -> Story<Framed> {
 fn acrylic() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <box style={STAGE}>
                     <box style={ORANGE} />
                     <box style={BLUE} />
@@ -153,7 +153,7 @@ fn teaching_tip_open() -> Story<Framed> {
     small(
         || {
             super::stage(270.0, || {
-                view! { <box style={super::PANEL}><TeachingTip
+                template! { <box style={super::PANEL}><TeachingTip
                     title="Save from here" text="Your work is kept as you type." open={Value::new(true)}
                 >
                     <Button>"Save"</Button>
@@ -169,7 +169,7 @@ fn tooltip_open() -> Story<Framed> {
         || {
             super::stage(
                 130.0,
-                || view! { <box style={super::PANEL}><Tooltip text="Only the important ones" open><Button>"Rest here"</Button></Tooltip></box> },
+                || template! { <box style={super::PANEL}><Tooltip text="Only the important ones" open><Button>"Rest here"</Button></Tooltip></box> },
             )
         },
         130.0,

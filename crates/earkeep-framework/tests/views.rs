@@ -128,13 +128,13 @@ impl TodoItemViewModel for TodoItemVm {
 pub struct TodoItem {
     renders: Cell<u32>,
 }
-#[component]
+#[view]
 impl View for TodoItem {
     type Vm = dyn TodoItemViewModel;
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>, props: Props<TodoItemProps>) -> Template {
         self.renders.set(self.renders.get() + 1);
         let todo = props.todo();
-        view! {
+        template! {
             <box role="listitem" label={vm.title()} style={css! { display: flex; gap: 8px; align-items: center; }}>
                 <checkbox label="Done" checked={todo.done.get()} on:change={|e| todo.done.set(e.checked())} />
                 <text style={[TITLE, if todo.done.get() { DONE } else { Style::NONE }]}>{vm.title()}</text>
@@ -152,23 +152,23 @@ const DONE: Style = css! { color: $text-3; text-decoration: line-through; };
 pub struct TodoList {
     picked: Value<u32>,
 }
-#[component(needs(dyn TodoItemViewModel))]
+#[view(needs(dyn TodoItemViewModel))]
 impl View for TodoList {
     type Vm = dyn TodoListViewModel;
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <box style={PANEL}>
                 {if vm.loading() {
-                    view! { <text>"Loading…"</text> }
+                    template! { <text>"Loading…"</text> }
                 } else {
-                    view! {
+                    template! {
                         <form style={css! { display: flex; gap: 8px; }} on:submit={vm.add}>
                             <input label="New todo" bind={vm.draft()} style={css! { flex: 1; }} />
                             <button style={BUTTON} disabled={vm.draft().get().is_empty()}>"Add"</button>
                         </form>
                         {repeat(vm.items(), |t| t.id, |t| {
                             let id = t.id;
-                            view! { <TodoItem todo={t} on:pick={|_| self.picked.set(id)} /> }
+                            template! { <TodoItem todo={t} on:pick={|_| self.picked.set(id)} /> }
                         })}
                         <text>{vm.remaining()} " left"</text>
                         <text>{format!("picked {}", self.picked.get())}</text>
@@ -289,10 +289,10 @@ pub struct CardProps {
 }
 #[derive(Default)]
 struct Card;
-#[component]
+#[view]
 impl View for Card {
     fn render(&self, props: Props<CardProps>) -> Template {
-        view! { <box role="group" label={format!("{} {}", props.title(), props.level())}>{props.children()}</box> }
+        template! { <box role="group" label={format!("{} {}", props.title(), props.level())}>{props.children()}</box> }
     }
 }
 
@@ -302,19 +302,19 @@ struct Page {
     outer: Cell<u32>,
     field: ElementRef,
 }
-#[component]
+#[view]
 impl View for Page {
     fn render(self: Rc<Self>) -> Template {
         self.outer.set(self.outer.get() + 1);
         let runs = self.outer.get();
-        view! {
+        template! {
             <Card title={format!("Card {}", self.count.get())}>
                 <text>"count " {self.count.get()} ", rendered " {runs}</text>
                 <input label="Kept" ref={self.field} />
             </Card>
             <button on:click={|_| self.count.update(|n| *n += 1)}>"More"</button>
             <button on:click={|_| self.field.focus()}>"Focus"</button>
-            {(self.count.get() > 1).then(|| view! { <text>"many"</text> })}
+            {(self.count.get() > 1).then(|| template! { <text>"many"</text> })}
             {match self.count.get() { 0 => "none".to_owned(), n => format!("some: {n}") }}
         }
     }
@@ -355,10 +355,10 @@ const _: fn() = || {
 
 #[derive(Default)]
 struct Notices;
-#[component]
+#[view]
 impl View for Notices {
     fn render(&self) -> Template {
-        view! {
+        template! {
             <text role="status">"Saved"</text>
             <button style={BUTTON}>"Go"</button>
         }

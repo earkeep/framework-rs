@@ -127,7 +127,7 @@ impl StoryFrame {
     /// Lies over the story in comment mode, so that a click comments and does not press.
     fn glass(self: &Rc<Self>, vm: &Rc<dyn GalleryViewModel>) -> Template {
         let (this, vm) = (self.clone(), vm.clone());
-        view! {
+        template! {
             <box
                 style={GLASS}
                 on:pointermove={|e| { this.pointer.set(Some(e.position)); this.look_under(e.position) }}
@@ -163,7 +163,7 @@ impl StoryFrame {
     }
 }
 
-#[component]
+#[view]
 impl View for StoryFrame {
     type Vm = dyn StageViewModel;
 
@@ -235,19 +235,19 @@ impl View for StoryFrame {
             let r = props.place();
             css! { left: {r.x}px; top: {r.y}px; width: {r.w}px; height: {r.h}px; }
         };
-        view! {
+        template! {
             <box
                 style={[FRAME, place(), ring(), if self.card.get().is_some() { ABOVE } else { Style::NONE }]}
             >
                 <box style={[ANCHOR, css! { left: 0; top: 0; transform: scale({stage.unscaled()}); }]}>
                     <box style={HEAD}>
                         <text style={LABEL}>{entry.label}</text>
-                        {entry.variant_of.map(|of| view! { <text style={CHIP}>"instead of " {of.replace('_', " ")}</text> })}
+                        {entry.variant_of.map(|of| template! { <text style={CHIP}>"instead of " {of.replace('_', " ")}</text> })}
                     </box>
                 </box>
                 {match self.failed.get() {
-                    Some(text) => view! { <text style={FAILED}>{text}</text> },
-                    None => view! {
+                    Some(text) => template! { <text style={FAILED}>{text}</text> },
+                    None => template! {
                         <embed
                             style={[SURFACE, if stage.entered() == Some(story) { Style::NONE } else { INERT }]}
                             focusable={stage.entered() == Some(story)}
@@ -256,7 +256,7 @@ impl View for StoryFrame {
                     },
                 }}
                 {vm.commenting().then(|| self.glass(&vm))}
-                {self.under.get().filter(|_| vm.card().is_none()).map(|(r, name)| view! {
+                {self.under.get().filter(|_| vm.card().is_none()).map(|(r, name)| template! {
                     <box style={[UNDER, css! {
                         left: {r.x + EDGE}px; top: {r.y + EDGE}px; width: {r.w}px; height: {r.h}px;
                         outline: {2.0 * stage.unscaled()}px solid $accent; outline-offset: {-stage.unscaled()}px;
@@ -266,7 +266,7 @@ impl View for StoryFrame {
                         </box>
                     </box>
                 })}
-                {repeat(self.pins.get(), |p| p.id.clone(), |p| view! {
+                {repeat(self.pins.get(), |p| p.id.clone(), |p| template! {
                     <box style={[ANCHOR, PIN_AT, at(p.at, stage.unscaled())]}>
                         <button
                             style={PIN} label={format!("Comment {}: {}", p.number, p.text)}
@@ -274,7 +274,7 @@ impl View for StoryFrame {
                         >{p.number}</button>
                     </box>
                 })}
-                {self.card.get().map(|p| view! {
+                {self.card.get().map(|p| template! {
                     <box style={[ANCHOR, CARD_AT, at(p, stage.unscaled())]}>
                         <CommentCard />
                     </box>

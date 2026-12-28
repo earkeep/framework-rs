@@ -19,7 +19,7 @@ pub struct StepperProps {
 #[derive(Default)]
 pub struct Stepper;
 
-#[component]
+#[view]
 impl View for Stepper {
     type Props = StepperProps;
     fn render(&self, props: Props<StepperProps>) -> Template {
@@ -55,7 +55,7 @@ impl View for Stepper {
                 })
             }
         };
-        view! {
+        template! {
             <box role="group" label={format!("{}, {}", props.label(), props.bind().get())} style={[STEPPER, props.style()]}>
                 <text style={NUMBER}>{props.bind().get()}</text>
                 <box role="spinbutton" label={props.label()} range={range()} focusable style={PAIR} on:keydown={|e| keys(e)}>
@@ -109,7 +109,7 @@ pub struct SearchFieldProps {
 #[derive(Default)]
 pub struct SearchField;
 
-#[component]
+#[view]
 impl View for SearchField {
     type Props = SearchFieldProps;
     fn render(&self, props: Props<SearchFieldProps>) -> Template {
@@ -117,7 +117,7 @@ impl View for SearchField {
             let props = props.clone();
             move || field(props.clone())
         };
-        view! {
+        template! {
             <box style={[SCOPED, props.style()]}>
                 {field()}
                 {(!props.scopes().is_empty()).then(|| scope_bar(props.clone()))}
@@ -127,11 +127,11 @@ impl View for SearchField {
 }
 
 fn scope_bar(props: Props<SearchFieldProps>) -> Template {
-    view! { <crate::Segmented label="Search in" options={props.scopes()} bind={props.scope()} /> }
+    template! { <crate::Segmented label="Search in" options={props.scopes()} bind={props.scope()} /> }
 }
 
 fn field(props: Props<SearchFieldProps>) -> Template {
-    view! {
+    template! {
         <box
             style={SEARCH}
             on:keydown={|e| if &*e.key.key == "Escape" && props.bind().with(|t| !t.is_empty()) {
@@ -141,7 +141,7 @@ fn field(props: Props<SearchFieldProps>) -> Template {
         >
             <icon path="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16.2 16.2L20.5 20.5" stroke={2.0} style={GLASS} />
             <input label={props.label()} placeholder={props.label()} bind={props.bind()} style={SEARCH_INPUT} />
-            {props.bind().with(|t| !t.is_empty()).then(|| view! {
+            {props.bind().with(|t| !t.is_empty()).then(|| template! {
                 <button label="Clear" style={CLEAR} on:click={|_| props.bind().set(String::new())}>
                     <icon path="M7 7l10 10M17 7L7 17" stroke={3.0} style={CLEAR_ICON} />
                 </button>

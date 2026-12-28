@@ -177,7 +177,7 @@ fn across(model: Model, shape: (Measure, bool), ticks: usize, labels: Vec<String
     let under = labels.into_iter().enumerate().collect::<Vec<_>>();
     let has_labels = !under.is_empty();
     let slider = move || {
-        view! {
+        template! {
             <box
                 role="slider" label={model.label.clone()} focusable={!model.disabled} range={range.range()}
                 style={[look.area.clone(), area.clone(), when(model.disabled, &look.disabled)]}
@@ -194,18 +194,18 @@ fn across(model: Model, shape: (Measure, bool), ticks: usize, labels: Vec<String
                             css! { left: {-half}px; width: {long}%; padding-right: {half}px; }
                         }
                     }]} />
-                    {repeat(marks.clone(), |m| m.0, |(_, at)| view! { <box style={[look.tick.clone(), css! { left: {at}%; }]} /> })}
+                    {repeat(marks.clone(), |m| m.0, |(_, at)| template! { <box style={[look.tick.clone(), css! { left: {at}%; }]} /> })}
                     <box style={[look.thumb.clone(), knob_shape.clone(), css! { left: {knob.part() * 100.0}%; }, when(hands.held.get(), &look.thumb_held)]} />
                 </box>
             </box>
         }
     };
-    view! {
+    template! {
         <box style={[css! { display: flex; flex-direction: column; min-width: 0; }, style.clone()]}>
             {slider()}
-            {has_labels.then(|| view! {
+            {has_labels.then(|| template! {
                 <box style={look.ticks.clone()}>
-                    {repeat(under.clone(), |l| l.0, |(_, text)| view! { <text style={look.tick_text.clone()}>{text.clone()}</text> })}
+                    {repeat(under.clone(), |l| l.0, |(_, text)| template! { <text style={look.tick_text.clone()}>{text.clone()}</text> })}
                 </box>
             })}
         </box>
@@ -224,7 +224,7 @@ fn of(props: &Props<SliderProps>) -> Model {
 }
 
 fn glyph(icon: Picture) -> Template {
-    view! { <icon src={icon.clone()} style={SYMBOL} /> }
+    template! { <icon src={icon.clone()} style={SYMBOL} /> }
 }
 const SYMBOL: Style = css! { width: 16px; height: 16px; flex-shrink: 0; color: $text-2; };
 
@@ -232,7 +232,7 @@ const SYMBOL: Style = css! { width: 16px; height: 16px; flex-shrink: 0; color: $
 #[derive(Default)]
 pub struct Slider;
 
-#[component]
+#[view]
 impl View for Slider {
     type Props = SliderProps;
     fn render(&self, props: Props<SliderProps>) -> Template {
@@ -246,14 +246,14 @@ impl View for Slider {
         };
         match props.icon() {
             // Before the track, as the minimum value label of SwiftUI.
-            Some(icon) => view! {
+            Some(icon) => template! {
                 <box style={[css! { display: flex; align-items: center; gap: 8px; min-width: 0; }, props.style()]}>
                     {glyph(icon.clone())}
                     {bar()}
                 </box>
             },
             None => {
-                view! { <box style={[css! { display: flex; flex-direction: column; min-width: 0; }, props.style()]}>{bar()}</box> }
+                template! { <box style={[css! { display: flex; flex-direction: column; min-width: 0; }, props.style()]}>{bar()}</box> }
             }
         }
     }
@@ -286,7 +286,7 @@ pub struct TickSliderProps {
 #[derive(Default)]
 pub struct TickSlider;
 
-#[component]
+#[view]
 impl View for TickSlider {
     type Props = TickSliderProps;
     fn render(&self, props: Props<TickSliderProps>) -> Template {
@@ -299,7 +299,7 @@ impl View for TickSlider {
             step,
             disabled: props.disabled(),
         };
-        view! { <box style={css! { display: flex; flex-direction: column; min-width: 0; }}>
+        template! { <box style={css! { display: flex; flex-direction: column; min-width: 0; }}>
             {across(model.clone(), (Measure::REGULAR, false), props.ticks(), props.labels(), props.style())}
         </box> }
     }
@@ -322,7 +322,7 @@ fn upright(props: Props<SliderProps>) -> Template {
         left: {(THICK - w) / 2.0}px; width: {w}px; height: {h}px; margin-bottom: {-half}px; border-radius: {w / 2.0}px;
     };
     let slider = move || {
-        view! {
+        template! {
             <box
                 role="slider" label={model.label.clone()} focusable={!model.disabled} range={range.range()}
                 style={[UPRIGHT, css! { padding: {half}px 0; }, when(model.disabled, &look.disabled)]}
@@ -347,7 +347,7 @@ fn upright(props: Props<SliderProps>) -> Template {
             </box>
         }
     };
-    view! {
+    template! {
         <box style={[COLUMN, props.style()]}>
             {slider()}
             {props.icon().map(glyph)}
@@ -367,7 +367,7 @@ const UP_THUMB: Style = css! {
 #[derive(Default)]
 pub struct VerticalSlider;
 
-#[component]
+#[view]
 impl View for VerticalSlider {
     type Props = SliderProps;
     fn render(&self, props: Props<SliderProps>) -> Template {
@@ -390,7 +390,7 @@ fn dial(p: &mut Painter, part: f32) {
 #[derive(Default)]
 pub struct CircularSlider;
 
-#[component]
+#[view]
 impl View for CircularSlider {
     type Props = SliderProps;
     fn render(&self, props: Props<SliderProps>) -> Template {
@@ -400,7 +400,7 @@ impl View for CircularSlider {
         let (press, drag, release, keys) = (model.clone(), model.clone(), hands.clone(), model.clone());
         let (down, moved) = (hands.clone(), hands.clone());
         let (drawn, range) = (model.clone(), model.clone());
-        view! {
+        template! {
             <box
                 ref={hands.rail.clone()} role="slider" label={model.label.clone()} focusable={!model.disabled}
                 range={range.range()} style={[DIAL, when(model.disabled, &look.disabled), props.style()]}

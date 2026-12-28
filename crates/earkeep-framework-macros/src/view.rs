@@ -68,7 +68,7 @@ pub fn expand(mut args: Args, mut item: ItemImpl) -> Result<TokenStream> {
     let rt = quote!(::earkeep_framework::__rt::container);
     let ty = item.self_ty.clone();
     if item.trait_.is_none() {
-        return Err(Error::new_spanned(&ty, "put `#[component]` on `impl View for …`"));
+        return Err(Error::new_spanned(&ty, "put `#[view]` on `impl View for …`"));
     }
     let mut children = Vec::new();
     components_in(quote!(#item), &mut children);

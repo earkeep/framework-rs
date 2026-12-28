@@ -25,13 +25,13 @@ fn people() -> Vec<Item> {
 
 #[story]
 fn list_view() -> Story<Framed> {
-    small(|| view! { <ListView label="People" items={people()} selected={Value::new(vec![1])} /> }, 200.0)
+    small(|| template! { <ListView label="People" items={people()} selected={Value::new(vec![1])} /> }, 200.0)
 }
 #[story]
 fn list_view_multiple() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <ListView label="People" items={people()} selected={Value::new(vec![0, 2])} mode={SelectionMode::Multiple} />
             }
         },
@@ -44,7 +44,7 @@ fn grid_view() -> Story<Framed> {
         || {
             let items =
                 ["Photos", "Music", "Notes", "Videos", "Mail"].map(|n| Item::new(n).icon(icons::rows())).to_vec();
-            view! { <GridView label="Libraries" items={items.clone()} selected={Value::new(vec![0])} mode={SelectionMode::Multiple} /> }
+            template! { <GridView label="Libraries" items={items.clone()} selected={Value::new(vec![0])} mode={SelectionMode::Multiple} /> }
         },
         280.0,
     )
@@ -54,9 +54,9 @@ fn flip_view() -> Story<Framed> {
     small(
         || {
             let pages = (1..=3)
-                .map(|i| Children::new(move || view! { <text style={BODY}>{format!("Page {i}")}</text> }))
+                .map(|i| Children::new(move || template! { <text style={BODY}>{format!("Page {i}")}</text> }))
                 .collect::<Vec<_>>();
-            view! { <FlipView label="Pages" pages={pages.clone()} bind={Value::new(1)} /> }
+            template! { <FlipView label="Pages" pages={pages.clone()} bind={Value::new(1)} /> }
         },
         180.0,
     )
@@ -66,7 +66,7 @@ fn flip_view() -> Story<Framed> {
 fn swipe_control() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <SwipeControl
                     label="Message from Ada" left={vec![SwipeItem::new("Flag", icons::star(), || {})]}
                     right={vec![SwipeItem::new("Delete", icons::trash(), || {}).danger()]}
@@ -85,7 +85,7 @@ fn swipe_execute() -> Story<Framed> {
         || {
             let done = Value::new(false);
             let archive = done.clone();
-            view! {
+            template! {
                 <SwipeControl
                     label="Message from Grace" execute
                     right={vec![SwipeItem::new("Archive", icons::trash(), {
@@ -102,12 +102,12 @@ fn swipe_execute() -> Story<Framed> {
     )
 }
 fn zoom(out: bool) -> Template {
-    view! {
+    template! {
         <SemanticZoom
-            label="Names" zoomed_out={Value::new(out)} zoomed_in={Children::new(|| view! {
+            label="Names" zoomed_out={Value::new(out)} zoomed_in={Children::new(|| template! {
                 <ListView label="Everyone" items={people()} />
             })}
-            overview={Children::new(|| view! {
+            overview={Children::new(|| template! {
                 <GridView label="Letters" items={vec![Item::new("A"), Item::new("G")]} mode={SelectionMode::None} />
             })}
         />
@@ -131,7 +131,7 @@ fn rows() -> Vec<OutlineRow> {
 fn tree_view() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <TreeView label="Folders" columns={vec![Column::new("Name")]} header={false} rows={rows()} expanded={Value::new(vec!["work".to_owned()])} selected={Value::new(vec!["plan".to_owned()])} />
             }
         },
@@ -142,7 +142,7 @@ fn tree_view() -> Story<Framed> {
 fn table_view() -> Story<Framed> {
     small(
         || {
-            view! {
+            template! {
                 <TableView
                     label="Files" rows={rows()} columns={vec![Column::new("Name"), Column::new("Kind")]}
                     expanded={Value::new(vec!["work".to_owned()])}
@@ -162,7 +162,7 @@ fn list_view_groups() -> Story<Framed> {
                 Item::new("Grace Hopper").group("Authors"),
                 Item::new("Alan Turing").group("Reviewers"),
             ];
-            view! { <ListView label="Team" items={items.clone()} can_reorder /> }
+            template! { <ListView label="Team" items={items.clone()} can_reorder /> }
         },
         240.0,
     )

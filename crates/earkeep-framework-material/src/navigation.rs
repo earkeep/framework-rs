@@ -22,13 +22,13 @@ component! {
     /// The navigation drawer, from the start side: the expanded rail of Material 3 Expressive.
     /// Put a [`NavigationList`](crate::NavigationList) in it.
     NavigationDrawer(NavigationDrawerProps) => |props| {
-        view! { {drawer_of(&props)} }
+        template! { {drawer_of(&props)} }
     };
 }
 
 fn drawer_of(props: &Props<NavigationDrawerProps>) -> Template {
     let props = props.clone();
-    view! {
+    template! {
         <Drawer label={props.label()} open={props.open()} standard={props.standard()} style={props.style()}>{props.children()}</Drawer>
     }
 }
@@ -110,7 +110,7 @@ fn bottom_sheet(props: Props<SheetOfProps>) -> Template {
         let (props, drag, expanded) = (props.clone(), drag.clone(), expanded.clone());
         move || props.style().then(&sheet_place(props.half() && !props.standard(), expanded.get(), drag.get()))
     };
-    view! {
+    template! {
         <Drawer label={props.title()} open={props.open()} side={Side::Bottom} standard={props.standard()} style={place()}>
             {drag_handle(&body, &held)}
             <box style={SHEET_BODY}>{body.children()}</box>
@@ -179,7 +179,7 @@ fn drag_handle(props: &Props<SheetOfProps>, held: &Held) -> Template {
             (true, true) => "Show half of the sheet",
         }
     };
-    view! {
+    template! {
         <button label={name()} autofocus style={HANDLE_AREA} on:pointerdown={handler(start.clone())}
             on:pointermove={handler(moved.clone())} on:pointerup={handler(dropped.clone())} on:click={handler(pressed.clone())}>
             <box style={HANDLE} />
@@ -196,7 +196,7 @@ fn cross_icon() -> Svg {
 fn side_sheet(props: Props<SheetOfProps>) -> Template {
     let close = props.open();
     let body = props.clone();
-    view! {
+    template! {
         <Drawer label={props.title()} open={props.open()} side={Side::End} standard={props.standard()} style={props.style()}>
             <box style={SHEET_HEADER}>
                 <text role="heading" style={SHEET_TITLE}>{body.title()}</text>
@@ -264,9 +264,9 @@ const APP_TITLE: [Style; 3] = [
 
 fn app_titles(props: &Props<AppBarProps>) -> Template {
     let (at, props) = (props.size() as usize, props.clone());
-    view! {
+    template! {
         <text role="heading" style={APP_TITLE[at].clone()}>{props.title()}</text>
-        {(!props.subtitle().is_empty()).then(|| view! {
+        {(!props.subtitle().is_empty()).then(|| template! {
             <text style={[SUBTITLE, when(at > 0, &SUBTITLE_TALL)]}>{props.subtitle()}</text>
         })}
     }
@@ -287,7 +287,7 @@ component! {
             let (props, small) = (props.clone(), small);
             move || (!small()).then(|| under_row(&props))
         };
-        view! {
+        template! {
             <box style={[APP_BAR, when(props.scrolled(), &SCROLLED), props.style()]}>
                 <box style={APP_ROW}>
                     {props.leading()}
@@ -302,7 +302,7 @@ component! {
 
 fn under_row(props: &Props<AppBarProps>) -> Template {
     let props = props.clone();
-    view! { <box style={APP_UNDER}>{app_titles(&props)}</box> }
+    template! { <box style={APP_UNDER}>{app_titles(&props)}</box> }
 }
 
 #[derive(Props)]
@@ -344,7 +344,7 @@ fn collapsing(props: Props<CollapsingAppBarProps>) -> Template {
         let (props, offset) = (props.clone(), offset.clone());
         move || if offset.get() > COLLAPSES { AppBarSize::Small } else { props.size() }
     };
-    view! {
+    template! {
         <box style={[PAGE, props.style()]}>
             <AppBar title={props.title()} subtitle={props.subtitle()} size={size()} scrolled={offset.get() > 0.0}
                 leading={props.leading()} actions={props.actions()} />
@@ -390,7 +390,7 @@ const VIBRANT: Style = css! { background: $primary-container; };
 
 component! {
     /// A toolbar: actions for what is on the screen. It replaces the bottom app bar.
-    Toolbar(ToolbarProps) => |props| view! {
+    Toolbar(ToolbarProps) => |props| template! {
         <box
             role="toolbar" label={props.label()}
             style={[
@@ -418,7 +418,7 @@ pub struct BottomAppBarProps {
 
 component! {
     /// The bottom app bar. Material 3 Expressive has [`Toolbar`] in its place.
-    BottomAppBar(BottomAppBarProps) => |props| view! {
+    BottomAppBar(BottomAppBarProps) => |props| template! {
         <box
             role="toolbar" label={props.label()}
             style={[css! { display: flex; flex-shrink: 0; align-items: center; gap: 4px; height: 80px; padding: 0 16px 0 4px; background: $surface-container; }, props.style()]}
@@ -488,7 +488,7 @@ fn results(props: Props<SearchBarProps>, open: Value<bool>, at: Value<Option<usi
         move |(i, text): (usize, String)| {
             let (props, open, at, on) = (props.clone(), open.clone(), at.clone(), at.clone());
             let value = text.clone();
-            view! {
+            template! {
                 <button
                     role="option" label={text.clone()} checked={on.get() == Some(i)} focusable={false}
                     style={[RESULT, when(on.get() == Some(i), &RESULT_ON)]}
@@ -500,7 +500,7 @@ fn results(props: Props<SearchBarProps>, open: Value<bool>, at: Value<Option<usi
             }
         }
     };
-    view! { <box role="listbox" label="Suggestions" style={RESULTS}>{repeat(lines(), |l| l.clone(), line.clone())}</box> }
+    template! { <box role="listbox" label="Suggestions" style={RESULTS}>{repeat(lines(), |l| l.clone(), line.clone())}</box> }
 }
 
 component! {
@@ -543,7 +543,7 @@ component! {
             let (props, open, at) = (props.clone(), open.clone(), at.clone());
             move || results(props.clone(), open.clone(), at.clone())
         };
-        view! {
+        template! {
             <box style={[SEARCH, when(ring.get(), &SEARCH_FOCUS), props.style()]}>
                 <box style={SEARCH_ROW}>
                     <icon path={paths::SEARCH} stroke={2.0} style={ICON} />
@@ -747,17 +747,17 @@ component! {
                     move || i.saturating_sub(props.at().get())
                 };
                 let (checked, tabbed, sized, titled) = (place.clone(), place.clone(), place.clone(), place);
-                view! {
+                template! {
                     <button
                         ref={at} label={name.clone()} checked={checked() == 0} focusable={tabbed() == 0}
                         style={[SLIDE, fill.clone(), slide_width(layout, sized()), slide_moves(layout)]} on:click={|_| { go(i as isize); }}
                     >
-                        {(titled() == 0).then(|| view! { <text style={SLIDE_TEXT}>{name.clone()}</text> })}
+                        {(titled() == 0).then(|| template! { <text style={SLIDE_TEXT}>{name.clone()}</text> })}
                     </button>
                 }
             }
         };
-        view! {
+        template! {
             <box role="group" label={props.label()} on:keydown={|e| keys(e)}
                 style={[CAROUSEL, when(layout == CarouselLayout::FullScreen, &FULL), props.style()]}
                 on:pointerdown={start.clone()} on:pointermove={moved.clone()} on:pointerup={dropped.clone()} on:wheel={wheel.clone()}>

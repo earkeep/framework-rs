@@ -47,7 +47,7 @@ impl Ripple {
     /// What draws it, over all of the element, in this `color`.
     pub fn layer(&self, color: Style) -> Template {
         let press = self.0.clone();
-        view! {
+        template! {
             <canvas style={[LAYER, color.clone()]} draw={{ let now = press.get(); Draw::new(move |p| draw(p, now)) }} />
         }
     }

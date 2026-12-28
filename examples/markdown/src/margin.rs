@@ -179,7 +179,7 @@ impl Margin {
     }
 }
 
-#[component]
+#[view]
 impl View for Margin {
     type Vm = dyn MarginViewModel;
     type Props = MarginProps;
@@ -197,10 +197,10 @@ impl View for Margin {
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>, props: Props<MarginProps>) -> Template {
         self.places.replace(props.places());
-        view! {
-            {(!vm.notes().is_empty() || vm.writing().is_some()).then(|| view! {
+        template! {
+            {(!vm.notes().is_empty() || vm.writing().is_some()).then(|| template! {
                 <box style={RAIL} ref={self.rail} role="list" label="Comments">
-                    {repeat(0..vm.notes().len(), |i| *i, |i| view! { {self.note(i, &vm)} })}
+                    {repeat(0..vm.notes().len(), |i| *i, |i| template! { {self.note(i, &vm)} })}
                     {vm.writing().map(|w| self.composer(vm.notes().len(), &w, &vm))}
                 </box>
             })}
@@ -221,7 +221,7 @@ impl Margin {
         let (editing, replying) = (vm.editing() == Some(index), vm.replying() == Some(index));
         let places = self.places.borrow().clone();
         let answers = note.replies.len();
-        view! {
+        template! {
             <box
                 role="listitem" label={format!("Comment: {}", note.text)} ref={this.card(index)}
                 style={[PLACE, this.place(index)]} on:resize={|_| places.moved()}
@@ -231,13 +231,13 @@ impl Margin {
                     {if editing {
                         form(&vm, "Edit comment", "Save")
                     } else {
-                        view! { <text style={BODY}>{note.text.clone()}</text> }
+                        template! { <text style={BODY}>{note.text.clone()}</text> }
                     }}
                     {note.replies.iter().map(answer).collect::<Vec<_>>()}
                     {replying.then(|| form(&vm, "Reply", "Reply"))}
-                    {(vm.can_change() && !editing && !replying).then(|| view! {
+                    {(vm.can_change() && !editing && !replying).then(|| template! {
                         <box style={ACTIONS}>
-                            {note.id.is_some().then(|| view! {
+                            {note.id.is_some().then(|| template! {
                                 <Button kind={Kind::Plain} style={QUIET} on:click={|_| vm.reply(index)}>"Reply"</Button>
                             })}
                             <Button kind={Kind::Plain} style={QUIET} on:click={|_| vm.edit(index)}>"Edit"</Button>
@@ -259,14 +259,14 @@ impl Margin {
             CommentRefusal::RangeUnwrappable => "These words can't have a comment.",
             CommentRefusal::BodyUnwrappable => "A comment can't have these signs in it: <<}",
         });
-        view! {
+        template! {
             <box
                 role="listitem" label="New comment" ref={this.card(index)} style={[PLACE, this.place(index)]}
                 on:resize={|_| places.moved()}
             >
                 <Card style={CARD.then(&ACTIVE)}>
                     {form(&vm, "Comment", "Comment")}
-                    {refused.map(|r| view! { <text style={REFUSED} role="alert">{r}</text> })}
+                    {refused.map(|r| template! { <text style={REFUSED} role="alert">{r}</text> })}
                 </Card>
             </box>
         }
@@ -275,7 +275,7 @@ impl Margin {
 
 fn answer(reply: &Reply) -> Template {
     let reply = reply.clone();
-    view! {
+    template! {
         <box style={REPLY}>
             <text style={BY}>{reply.by.clone()}<span style={AT}>{day(&reply.at)}</span></text>
             <text style={BODY}>{reply.text.clone()}</text>
@@ -285,7 +285,7 @@ fn answer(reply: &Reply) -> Template {
 
 fn form(vm: &Rc<dyn MarginViewModel>, label: &'static str, save: &'static str) -> Template {
     let vm = vm.clone();
-    view! {
+    template! {
         <box
             style={FORM}
             on:keydown={|e| match (&*e.key.key, e.modifiers.cmd()) {

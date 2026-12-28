@@ -47,7 +47,7 @@ fn mode_button(
 ) -> Template {
     let (to, name) = if typing.get() { typed } else { choosing };
     let typing = typing.clone();
-    view! { <IconButton label={name} icon={to()} style={style.clone()} on:click={|_| typing.update(|on| *on = !*on)} /> }
+    template! { <IconButton label={name} icon={to()} style={style.clone()} on:click={|_| typing.update(|on| *on = !*on)} /> }
 }
 
 component! {
@@ -147,7 +147,7 @@ fn date_input(props: Props<DatePickerProps>, trailing: Rc<dyn Fn() -> Template>)
     };
     let (wrong_row, wrong_label) = (is_wrong.clone(), is_wrong);
     let leave = draft.clone();
-    view! {
+    template! {
         <text decorative style={[LABEL, when(wrong_label(), &LABEL_ERROR)]}>{props.label()}</text>
         <box style={[FIELD_ROW, when(wrong_row(), &FIELD_ERROR)]}>
             <input
@@ -170,7 +170,7 @@ fn dock(props: Props<DatePickerProps>, open: Value<bool>, anchor: ElementRef) ->
     };
     let now = reactive::untracked(|| props.bind().get());
     let (done, month) = (open.clone(), Value::new(now.unwrap_or(props.today())));
-    view! {
+    template! {
         <layer modal label={props.label()} on:dismiss={|_| open.set(false)}>
             <box style={[DOCK, place.clone()]}>
                 <Calendar
@@ -183,7 +183,7 @@ fn dock(props: Props<DatePickerProps>, open: Value<bool>, anchor: ElementRef) ->
 }
 
 fn open_button(props: Props<DatePickerProps>, open: Value<bool>) -> Template {
-    view! {
+    template! {
         <IconButton label="Choose a date" icon={calendar_icon()} disabled={props.disabled()} style={OPEN} on:click={|_| open.set(true)} />
     }
 }
@@ -202,7 +202,7 @@ component! {
             let (props, open, anchor) = (props.clone(), open.clone(), anchor.clone());
             move || dock(props.clone(), open.clone(), anchor.clone())
         };
-        view! {
+        template! {
             <box ref={anchor} style={[COLUMN, props.style()]} on:resize={|_| measured.update(|n| *n += 1)}>
                 {date_input(props.clone(), button.clone())}
                 {{ measured.get(); open.get().then(&calendar) }}
@@ -210,7 +210,7 @@ component! {
         }
     };
     /// The date input alone.
-    DateInput(DatePickerProps) => |props| view! {
+    DateInput(DatePickerProps) => |props| template! {
         <box style={[COLUMN, props.style()]}>{date_input(props.clone(), Rc::new(|| Template::Empty))}</box>
     };
 }
@@ -305,7 +305,7 @@ fn date_dialog(props: Props<DatePickerDialogProps>) -> Template {
         let (props, start, end, month) = (props.clone(), start.clone(), end.clone(), month.clone());
         move || date_body(&props, typing.get(), &start, &end, &month)
     };
-    view! {
+    template! {
         <layer modal label={props.title()} style={BACKDROP} on:dismiss={|_| props.open().set(false)}>
             <box style={[PANEL, DATE_PANEL, props.style()]}>
                 <box style={HEAD}>
@@ -336,7 +336,7 @@ fn date_body(
     let (min, max, today) = (props.min(), props.max(), props.today());
     let (props, start, end, month) = (props.clone(), start.clone(), end.clone(), month.clone());
     if !typing {
-        return view! {
+        return template! {
             <Calendar
                 label={props.title()} month={month.clone()} selected={start.clone()} end={end.clone()} today={today}
                 min={min} max={max}
@@ -345,7 +345,7 @@ fn date_body(
     }
     let name = if end.is_some() { "Start date" } else { "Date" };
     let (end, bounds) = (end.clone(), (min, max, today));
-    view! {
+    template! {
         <box style={TYPED}>
             <DateInput label={name} bind={start.clone()} min={min} max={max} today={today} />
             {end.as_ref().map(|end| end_input(end.clone(), bounds))}
@@ -354,7 +354,7 @@ fn date_body(
 }
 
 fn end_input(end: Value<Option<Date>>, (min, max, today): (Option<Date>, Option<Date>, Date)) -> Template {
-    view! { <DateInput label="End date" bind={end.clone()} min={min} max={max} today={today} /> }
+    template! { <DateInput label="End date" bind={end.clone()} min={min} max={max} today={today} /> }
 }
 
 component! {
@@ -364,7 +364,7 @@ component! {
             let props = props.clone();
             move || date_dialog(props.clone())
         };
-        view! { {props.open().get().then(&dialog)} }
+        template! { {props.open().get().then(&dialog)} }
     };
 }
 
@@ -578,13 +578,13 @@ fn dial(clock: Clock) -> Template {
         let clock = clock.clone();
         let (x, y) = on_dial(turn, if inner { INNER } else { OUTER });
         let on = move || clock.value() == value;
-        view! {
+        template! {
             <box style={[NUMBER, css! { left: {x - 24.0}px; top: {y - 24.0}px; }]}>
                 <text decorative style={[NUMBER_TEXT, when(inner, &NUMBER_INNER), when(on(), &NUMBER_ON)]}>{text.clone()}</text>
             </box>
         }
     };
-    view! {
+    template! {
         <box
             ref={at} role="slider" label={name()} focusable range={range()} style={FACE} on:pointerdown={|e| press(e)}
             on:pointermove={|e| drag(e)} on:pointerup={|e| release(e)} on:keydown={|e| keys(e)}
@@ -615,7 +615,7 @@ fn time_part(clock: Clock, minutes: bool) -> Template {
     let is_on = move || chosen.get() == minutes;
     let (style_on, text_on, checked) = (is_on.clone(), is_on.clone(), is_on);
     let choose = clock.minutes;
-    view! {
+    template! {
         <button label={name()} checked={checked()} style={[PART, when(style_on(), &PART_ON)]} on:click={|_| choose.set(minutes)}>
             <text style={[PART_TEXT, when(text_on(), &PART_TEXT_ON)]}>{text()}</text>
         </button>
@@ -645,7 +645,7 @@ fn time_input(clock: Clock, minutes: bool) -> Template {
         clock.time.set(time);
     };
     let name = if minutes { "Minute" } else { "Hour" };
-    view! { <input label={name} bind={text.clone()} style={PART_INPUT} on:input={|e| typed(e.value())} /> }
+    template! { <input label={name} bind={text.clone()} style={PART_INPUT} on:input={|e| typed(e.value())} /> }
 }
 
 fn period(clock: Clock) -> Template {
@@ -656,7 +656,7 @@ fn period(clock: Clock) -> Template {
         };
         let (style_on, text_on, checked) = (is_on.clone(), is_on.clone(), is_on);
         let text = if pm { "PM" } else { "AM" };
-        view! {
+        template! {
             <button
                 role="radio" label={text} checked={checked()} style={[HALF, when(style_on(), &HALF_ON)]}
                 on:click={|_| { let mut time = clock.time.get(); time.hour = time.hour % 12 + if pm { 12 } else { 0 }; clock.time.set(time) }}
@@ -665,7 +665,7 @@ fn period(clock: Clock) -> Template {
             </button>
         }
     };
-    view! { <box role="radiogroup" label="AM or PM" style={PERIOD}>{half(clock.clone(), false)}{half(clock.clone(), true)}</box> }
+    template! { <box role="radiogroup" label="AM or PM" style={PERIOD}>{half(clock.clone(), false)}{half(clock.clone(), true)}</box> }
 }
 
 fn time_dialog(props: Props<TimePickerDialogProps>) -> Template {
@@ -693,7 +693,7 @@ fn time_dialog(props: Props<TimePickerDialogProps>) -> Template {
         let typing = typing.clone();
         move || {
             let part: fn(Clock, bool) -> Template = if typing.get() { time_input } else { time_part };
-            view! {
+            template! {
                 <box style={PARTS}>
                     {part(hours.clone(), false)}
                     <text style={COLON}>":"</text>
@@ -707,7 +707,7 @@ fn time_dialog(props: Props<TimePickerDialogProps>) -> Template {
         let clock = clock.clone();
         move || (!typing.get()).then(|| dial(clock.clone()))
     };
-    view! {
+    template! {
         <layer modal label={props.title()} style={BACKDROP} on:dismiss={|_| props.open().set(false)}>
             <box style={[PANEL, TIME_PANEL, props.style()]}>
                 <text style={TIME_TITLE}>{props.title()}</text>
@@ -730,6 +730,6 @@ component! {
             let props = props.clone();
             move || time_dialog(props.clone())
         };
-        view! { {props.open().get().then(&dialog)} }
+        template! { {props.open().get().then(&dialog)} }
     };
 }

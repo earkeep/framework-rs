@@ -185,7 +185,7 @@ impl Gallery {
         let (this, vm, stage) = (self.clone(), vm.clone(), stage.clone());
         let title = vm.title();
         let (group, name) = (parts(&title).0.to_uppercase(), parts(&title).1.to_owned());
-        view! {
+        template! {
             <box
                 style={[VIEWPORT, if vm.commenting() { CROSS } else if this.pan.get().is_some_and(|p| p.moved) { HELD } else { Style::NONE }]}
                 role="main" label={title.clone()} ref={this.view}
@@ -198,19 +198,19 @@ impl Gallery {
             >
                 <canvas style={GRID} draw={{ let camera = stage.camera(); Draw::new(move |p| dots(p, camera)) }} />
                 <box style={[WORLD, seen_from(stage.camera()), if stage.zooming() { ZOOMING } else { Style::NONE }]}>
-                    {repeat(stage.sets(), |s| s.0.clone(), |s| view! { {set(&s.0, s.1, stage.unscaled())} })}
+                    {repeat(stage.sets(), |s| s.0.clone(), |s| template! { {set(&s.0, s.1, stage.unscaled())} })}
                     <box style={[ANCHOR, css! { left: {MARGIN}px; top: {MARGIN}px; transform: scale({stage.grown()}); }]}>
                         <box style={HEADING}>
                             <text style={GROUP}>{group.clone()}</text>
                             <text style={TITLE} role="heading">{name.clone()}</text>
                         </box>
                     </box>
-                    {repeat(stage.rows(), |r| r.0.clone(), |r| view! {
+                    {repeat(stage.rows(), |r| r.0.clone(), |r| template! {
                         <box style={[ANCHOR, css! { left: {r.1.x}px; top: {r.1.y}px; transform: scale({stage.grown()}); }]}>
                             <text style={[ROW, css! { width: {ROW_LABEL}px; }]}>{r.0.clone()}</text>
                         </box>
                     })}
-                    {repeat(stage.frames(), |f| (f.story.0.module, f.story.0.name), |f| view! {
+                    {repeat(stage.frames(), |f| (f.story.0.module, f.story.0.name), |f| template! {
                         <StoryFrame story={f.story} place={f.rect} />
                     })}
                 </box>
@@ -227,23 +227,23 @@ impl Gallery {
             Choice { label: format!("{group} · {name}"), value: c.title.clone() }
         };
         let canvases: Vec<_> = std::iter::once(all).chain(vm.canvases().into_iter().map(canvas)).collect();
-        view! {
+        template! {
             <box style={BAR_AT}><box style={BAR} ref={this.bar} role="group" label="Gallery" on:resize={|_| this.look_at(&*stage)}>
                 <button style={LOGO} label="All canvases" on:click={|_| vm.go(None)}><icon src={icons::mark()} style={MARK} /></button>
                 <box style={KEPT}><Select
                     label="Canvas" choices={canvases.clone()} value={vm.title()} width={180.0_f32}
                     on:pick={|title: String| vm.go(Some(title.clone()).filter(|t| !t.is_empty()))}
                 /></box>
-                {vm.canvas().map(|_| view! {
+                {vm.canvas().map(|_| template! {
                     <box style={KEPT}><Select
                         label="Story" choices={stage.choices()} width={200.0_f32}
                         value={stage.selected().map(|s| s.0.name.to_owned()).unwrap_or_default()}
                         on:pick={|name: String| stage.pick(&name)}
                     /></box>
                 })}
-                {(!vm.kits().is_empty()).then(|| view! {
+                {(!vm.kits().is_empty()).then(|| template! {
                     <box style={PILLS} role="group" label="UI kit">
-                        {vm.kits().into_iter().enumerate().map(|(i, name)| view! {
+                        {vm.kits().into_iter().enumerate().map(|(i, name)| template! {
                             <button
                                 style={[PILL, if vm.kit() == i { CHOSEN } else { Style::NONE }]}
                                 checked={vm.kit() == i} on:click={|_| vm.set_kit(i)}
@@ -253,7 +253,7 @@ impl Gallery {
                 })}
                 <box style={PILLS} role="group" label="Appearance">
                     {[(Look::System, "System", icons::system()), (Look::Light, "Light", icons::sun()), (Look::Dark, "Dark", icons::moon())]
-                        .into_iter().map(|(look, name, icon)| view! {
+                        .into_iter().map(|(look, name, icon)| template! {
                             <button
                                 style={[PILL, if vm.look().get() == look { CHOSEN } else { Style::NONE }]}
                                 label={name} checked={vm.look().get() == look} on:click={|_| vm.look().set(look)}
@@ -261,16 +261,16 @@ impl Gallery {
                         }).collect::<Vec<_>>()}
                 </box>
                 <box style={PILLS} role="group" label="Width">
-                    {[(false, "Desktop"), (true, "Phone")].into_iter().map(|(narrow, name)| view! {
+                    {[(false, "Desktop"), (true, "Phone")].into_iter().map(|(narrow, name)| template! {
                         <button
                             style={[PILL, if vm.narrow().get() == narrow { CHOSEN } else { Style::NONE }]}
                             checked={vm.narrow().get() == narrow} on:click={|_| vm.narrow().set(narrow)}
                         >{name}</button>
                     }).collect::<Vec<_>>()}
                 </box>
-                {(!vm.narrow().get()).then(|| view! {
+                {(!vm.narrow().get()).then(|| template! {
                     <box style={PILLS} role="group" label="Platform">
-                        {Platform::ALL.into_iter().map(|platform| view! {
+                        {Platform::ALL.into_iter().map(|platform| template! {
                             <button
                                 style={[PILL, if vm.platform().get() == platform { CHOSEN } else { Style::NONE }]}
                                 label={format!("Window of {}", platform.name())}
@@ -285,13 +285,13 @@ impl Gallery {
 
     fn tools(self: &Rc<Self>, vm: &Vm) -> Template {
         let (this, vm) = (self.clone(), vm.clone());
-        view! {
+        template! {
             <box
                 style={TOOLS} ref={this.tools}
                 on:pointerdown$window={|e| if this.help.get() && !e.bounds().contains(e.position) { this.help.set(false) }}
             >
                 <box style={TOOLS_ROW}>
-                    {vm.canvas().map(|_| view! {
+                    {vm.canvas().map(|_| template! {
                         <box style={MODES} role="group" label="Mode">
                             <button
                                 style={[MODE, if vm.commenting() { Style::NONE } else { ON }]} label="Move (v)"
@@ -302,7 +302,7 @@ impl Gallery {
                                 checked={vm.commenting()} on:click={|_| vm.set_commenting(true)}
                             >
                                 <icon src={icons::comment()} style={if vm.commenting() { ON_ICON } else { OFF_ICON }} />
-                                {(!vm.comments().is_empty()).then(|| view! { <text style={COUNT}>{vm.comments().len()}</text> })}
+                                {(!vm.comments().is_empty()).then(|| template! { <text style={COUNT}>{vm.comments().len()}</text> })}
                             </button>
                         </box>
                     })}
@@ -311,12 +311,12 @@ impl Gallery {
                         on:click={|_| this.help.toggle()}
                     >"?"</button>
                 </box>
-                {this.help.get().then(|| view! {
+                {this.help.get().then(|| template! {
                     <box style={PANEL} role="dialog" label="Shortcuts">
                         <text style={PANEL_TITLE}>"Shortcuts"</text>
-                        {SHORTCUTS.into_iter().map(|(keys, what)| view! {
+                        {SHORTCUTS.into_iter().map(|(keys, what)| template! {
                             <box style={SHORTCUT}>
-                                <box style={KEYS}>{keys.iter().map(|k| view! { <text style={KEY}>{*k}</text> }).collect::<Vec<_>>()}</box>
+                                <box style={KEYS}>{keys.iter().map(|k| template! { <text style={KEY}>{*k}</text> }).collect::<Vec<_>>()}</box>
                                 <text style={WHAT}>{what}</text>
                             </box>
                         }).collect::<Vec<_>>()}
@@ -340,7 +340,7 @@ impl Gallery {
             };
             of.found(query).into_iter().map(row).collect()
         });
-        view! {
+        template! {
             <box style={[SEARCH_AT, css! { top: {top}px; }]}>
                 <box
                     style={SEARCH} role="dialog" label="Search stories"
@@ -362,13 +362,13 @@ impl Gallery {
     }
 }
 
-#[component(container = GalleryContainer)]
+#[view(container = GalleryContainer)]
 impl View for Gallery {
     type Vm = dyn StageViewModel;
 
     fn render(self: Rc<Self>, stage: Rc<Self::Vm>) -> Template {
         let vm = stage.gallery();
-        view! {
+        template! {
             <box style={PAGE} on:keydown$window={|e| if self.key(e, &*vm, &*stage) { e.prevent_default() }}>
                 {if vm.canvas().is_some() { self.canvas(&vm, &stage) } else { index(&vm) }}
                 {self.bar(&vm, &stage)}
@@ -384,16 +384,16 @@ impl View for Gallery {
 /// What there is to know of the new build. A quick one comes and goes without a word.
 fn building(vm: &Vm) -> Template {
     let vm = vm.clone();
-    view! {
+    template! {
         {match vm.building() {
-            Building::No => view! {},
-            Building::Yes => view! { <box style={NEWS} role="status" label="Build"><text style={NEWS_TEXT}>"Building…"</text></box> },
-            Building::Ready(_) => view! {
+            Building::No => template! {},
+            Building::Yes => template! { <box style={NEWS} role="status" label="Build"><text style={NEWS_TEXT}>"Building…"</text></box> },
+            Building::Ready(_) => template! {
                 <box style={NEWS} role="status" label="Build">
                     <text style={NEWS_TEXT}>{if vm.card().is_some() { "The new build opens when the comment is closed" } else { "Opening the new build…" }}</text>
                 </box>
             },
-            Building::Failed(error) => view! {
+            Building::Failed(error) => template! {
                 <box style={[NEWS, BROKEN]} role="alert" label="Build">
                     <text style={BROKEN_TITLE}>"It does not compile. This is still the build before."</text>
                     <text style={BROKEN_TEXT}>{error.clone()}</text>
@@ -411,7 +411,7 @@ fn set(name: &str, r: Rect, unscaled: f32) -> Template {
     let name = format!("{name} · versions").to_uppercase();
     // Above the names of the stories, which keep their size when the room around them shrinks.
     let above = (24.0 - SET_PADDING / unscaled).max(4.0);
-    view! {
+    template! {
         <box style={[SET, css! { left: {r.x}px; top: {r.y}px; width: {r.w}px; height: {r.h}px; }]}>
             <box style={[ANCHOR, css! { left: 0; top: 0; transform: scale({unscaled}); }]}><text style={[SET_NAME, css! { padding-bottom: {above}px; }]}>{name.clone()}</text></box>
         </box>
@@ -462,10 +462,10 @@ fn index(vm: &Vm) -> Template {
             groups
         }
     };
-    view! {
+    template! {
         <box style={INDEX} role="main" label="All canvases">
             <box style={UNDER_BAR} />
-            {repeat(groups(), |g| g.0.clone(), |g| view! {
+            {repeat(groups(), |g| g.0.clone(), |g| template! {
                 <box>
                     <text style={INDEX_GROUP} role="heading">{g.0.to_uppercase()}</text>
                     <box style={INDEX_GRID}>
@@ -473,12 +473,12 @@ fn index(vm: &Vm) -> Template {
                             let (title, name) = (c.title.clone(), parts(&c.title).1.to_owned());
                             let many = if c.count == 1 { "story" } else { "stories" };
                             let said = if c.comments == 1 { "comment" } else { "comments" };
-                            view! {
+                            template! {
                                 <button style={CARD} label={name.clone()} on:click={|_| vm.go(Some(title.clone()))}>
                                     <text style={CARD_NAME}>{name.clone()}</text>
                                     <text style={CARD_META}>{c.count} " " {many}</text>
-                                    {(!c.rows.is_empty()).then(|| view! { <text style={CARD_ROWS}>{c.rows.join(" · ")}</text> })}
-                                    {(c.comments > 0).then(|| view! { <text style={CARD_COMMENTS}>{c.comments} " " {said}</text> })}
+                                    {(!c.rows.is_empty()).then(|| template! { <text style={CARD_ROWS}>{c.rows.join(" · ")}</text> })}
+                                    {(c.comments > 0).then(|| template! { <text style={CARD_COMMENTS}>{c.comments} " " {said}</text> })}
                                 </button>
                             }
                         })}
@@ -491,7 +491,7 @@ fn index(vm: &Vm) -> Template {
 
 fn zoom(stage: &Stage) -> Template {
     let stage = stage.clone();
-    view! {
+    template! {
         <box style={HUD} role="group" label="Zoom">
             <button style={HUD_BUTTON} label="Zoom out (-)" on:click={|_| stage.zoom(0.8)}>"−"</button>
             <text style={ZOOM}>{(stage.scale() * 100.0).round()} "%"</text>

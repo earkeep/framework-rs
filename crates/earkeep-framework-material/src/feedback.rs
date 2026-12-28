@@ -110,7 +110,7 @@ fn linear_progress(props: Props<ProgressProps>, amplitude: f32) -> Template {
         let props = props.clone();
         move || tone_fill(props.tone())
     };
-    view! {
+    template! {
         <box role="progressbar" label={props.label()} range={range(&props)} style={[LINEAR, when(amplitude > 0.0, &LINEAR_WAVY), props.style()]}>
             <canvas style={[css! { width: 100%; height: 100%; }, color()]} draw={draw()} />
         </box>
@@ -173,7 +173,7 @@ fn circular_progress(props: Props<ProgressProps>, amplitude: f32) -> Template {
         let props = props.clone();
         move || tone_fill(props.tone())
     };
-    view! {
+    template! {
         <box role="progressbar" label={props.label()} range={range(&props)} style={[CIRCULAR, when(amplitude > 0.0, &CIRCULAR_WAVY), props.style()]}>
             <canvas style={[css! { width: 100%; height: 100%; }, color()]} draw={draw()} />
         </box>
@@ -233,7 +233,7 @@ const LOADING: Style = css! { flex-shrink: 0; width: 48px; height: 48px; color: 
 const CONTAINED: Style = css! { border-radius: 24px; background: $primary-container; color: $on-primary-container; };
 
 fn loading_indicator(props: Props<SpinnerProps>, container: Style) -> Template {
-    view! {
+    template! {
         <canvas role="progressbar" label={props.label()} style={[LOADING, container.clone(), props.style()]} draw={Draw::new(loading)} />
     }
 }
@@ -265,7 +265,7 @@ pub struct DotProps {
 
 component! {
     /// The small badge: a dot that says that there is something new.
-    Dot(DotProps) => |props| view! {
+    Dot(DotProps) => |props| template! {
         <box role="status" label={props.label()} style={[css! { flex-shrink: 0; width: 6px; height: 6px; border-radius: 3px; background: $danger; }, props.style()]} />
     };
 }
@@ -288,7 +288,7 @@ component! {
         } else {
             [css! { flex-shrink: 0; align-self: stretch; height: 1px; background: $outline-variant; }, when(props.inset(), &css! { margin: 0 16px; })]
         };
-        view! { <box role="separator" style={[line[0].clone(), line[1].clone(), props.style()]} /> }
+        template! { <box role="separator" style={[line[0].clone(), line[1].clone(), props.style()]} /> }
     };
 }
 
@@ -354,7 +354,7 @@ component! {
                 pinned.set(false);
             }
         };
-        view! {
+        template! {
             <box
                 style={[css! { display: flex; position: relative; flex-shrink: 0; }, props.style()]}
                 on:pointerenter={|_| enter.set(true)} on:pointerleave={|_| leave.set(false)} on:keydown={|e| keys(e)}
@@ -364,8 +364,8 @@ component! {
                     on:focus={|_| focus.set(true)} on:blur={|_| blur.set(false)}
                 >
                     {match props.icon() {
-                        Some(picture) => view! { <icon src={picture.clone()} style={css! { width: 24px; height: 24px; color: $text-2; }} /> },
-                        None => view! { <icon path={INFO} stroke={2.0} style={css! { width: 24px; height: 24px; color: $text-2; }} /> },
+                        Some(picture) => template! { <icon src={picture.clone()} style={css! { width: 24px; height: 24px; color: $text-2; }} /> },
+                        None => template! { <icon path={INFO} stroke={2.0} style={css! { width: 24px; height: 24px; color: $text-2; }} /> },
                     }}
                 </button>
                 {shown().then(&bubble)}
@@ -381,11 +381,11 @@ fn rich_bubble(
     pinned: Value<bool>,
 ) -> Template {
     let act = props.clone();
-    view! {
+    template! {
         <box role="group" label={props.text()} style={RICH}>
-            {(!props.title().is_empty()).then(|| view! { <text style={RICH_TITLE}>{props.title()}</text> })}
+            {(!props.title().is_empty()).then(|| template! { <text style={RICH_TITLE}>{props.title()}</text> })}
             <text style={RICH_TEXT}>{props.text()}</text>
-            {(!act.action().is_empty()).then(|| view! {
+            {(!act.action().is_empty()).then(|| template! {
                 <button
                     style={RICH_ACTION}
                     on:click={|_| { hovered.set(false); focused.set(false); pinned.set(false); act.on_action().call(()) }}

@@ -46,11 +46,11 @@ macro_rules! page {
     ($name:ident, |$s:ident| $body:tt) => {
         #[derive(Default)]
         struct $name;
-        #[component]
+        #[view]
         impl View for $name {
             type Props = State;
             fn render(&self, $s: Props<State>) -> Template {
-                view! $body
+                template! $body
             }
         }
     };
@@ -220,8 +220,8 @@ fn a_column_changes_its_width_by_keyboard_and_pointer() {
 page!(Panes, |s| {
     <SplitView
         label="Sidebar width" bind={s.number()} collapsible collapsed={s.on()} style={css! { height: 200px; }}
-        first={Children::new(|| view! { <text>"Left"</text> })}
-        second={Children::new(|| view! { <text>"Right"</text> })}
+        first={Children::new(|| template! { <text>"Left"</text> })}
+        second={Children::new(|| template! { <text>"Right"</text> })}
     />
 });
 
@@ -247,7 +247,7 @@ fn a_divider_moves_and_collapses() {
 
 page!(Sheets, |s| {
     <Button on:click={|_| s.open().set(true)}>"New folder"</Button>
-    <Sheet title="New folder" open={s.open()} actions={Children::new(|| view! { <Button>"Create"</Button> })}>
+    <Sheet title="New folder" open={s.open()} actions={Children::new(|| template! { <Button>"Create"</Button> })}>
         <Checkbox label="Shared" bind={Value::new(false)} />
     </Sheet>
 });
@@ -274,7 +274,7 @@ page!(Bubbles, |s| {
                 let open = s.open();
                 Children::new(move || {
                     let open = open.clone();
-                    view! { <Button on:click={|_| open.toggle()}>"Format"</Button> }
+                    template! { <Button on:click={|_| open.toggle()}>"Format"</Button> }
                 })
             }}
         >
@@ -429,7 +429,7 @@ page!(Alerts, |s| {
     </Panel>
     <Alert
         title="Delete it?" open={s.open()} suppression={Some(s.on())}
-        actions={Children::new(|| view! { <Button kind={Kind::Danger}>"Delete"</Button> })}
+        actions={Children::new(|| template! { <Button kind={Kind::Danger}>"Delete"</Button> })}
     />
 });
 
@@ -506,7 +506,7 @@ page!(Looks, |s| {
     <Segmented label="View" options={texts(["Day", "Week"])} bind={s.index()} />
     <Switch label="Sync" bind={s.on()} />
     <SearchField bind={Value::default()} />
-    <Sheet title="New folder" open={s.open()} actions={Children::new(|| view! { <Button>"Create"</Button> })}>
+    <Sheet title="New folder" open={s.open()} actions={Children::new(|| template! { <Button>"Create"</Button> })}>
         <TextField label="Name" bind={Value::default()} />
     </Sheet>
 });

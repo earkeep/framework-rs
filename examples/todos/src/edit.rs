@@ -57,13 +57,13 @@ impl EditViewModel for EditVm {
 #[derive(Default)]
 pub struct EditDialog;
 
-#[component]
+#[view]
 impl View for EditDialog {
     type Vm = dyn EditViewModel;
     type Props = EditProps;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
-        view! {
+        template! {
             <Dialog
                 title="Edit todo" style={PANEL} open={Value::new(true)} on:dismiss={vm.cancel} actions={buttons(&vm)}
             >
@@ -81,8 +81,8 @@ fn buttons(vm: &Rc<dyn EditViewModel>) -> Children {
     Children::new(move || {
         let (cancel, save, can) = (vm.clone(), vm.clone(), vm.clone());
         dialog_actions([
-            view! { <Button on:click={|_| cancel.cancel()}>"Cancel"</Button> },
-            view! {
+            template! { <Button on:click={|_| cancel.cancel()}>"Cancel"</Button> },
+            template! {
                 <Button kind={Kind::Primary} disabled={!can.can_save()} on:click={|_| save.save()}>"Save"</Button>
             },
         ])

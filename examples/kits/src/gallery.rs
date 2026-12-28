@@ -46,7 +46,7 @@ impl Default for Shown {
         Self { themes, settings }
     }
 }
-#[component]
+#[view]
 impl View for Shown {
     type Props = ShownProps;
     fn connected(self: Rc<Self>, life: Life) {
@@ -69,20 +69,20 @@ fn shown(make: fn(Settings) -> Template) -> Story<Shown> {
 
 fn window(settings: Settings, chosen: &str) -> Template {
     let chosen = Value::new(chosen.to_owned());
-    view! { <Browser settings={settings} chosen={chosen} /> }
+    template! { <Browser settings={settings} chosen={chosen} /> }
 }
 fn side(settings: Settings, chosen: &str, query: &str) -> Template {
     let (chosen, query) = (Value::new(chosen.to_owned()), Value::new(query.to_owned()));
-    view! { <box style={WINDOW}><Side settings={settings} chosen={chosen} query={query} /></box> }
+    template! { <box style={WINDOW}><Side settings={settings} chosen={chosen} query={query} /></box> }
 }
 fn options(settings: Settings) -> Template {
-    view! {
+    template! {
         <box style={[WINDOW, STACKED]}>
             {match settings.kit.get() {
-                0 => view! { <apple::Options settings={settings.clone()} /> },
-                1 => view! { <material::Options settings={settings.clone()} /> },
-                2 => view! { <fluent::Options settings={settings.clone()} /> },
-                _ => view! { <shadcn::Options settings={settings.clone()} /> },
+                0 => template! { <apple::Options settings={settings.clone()} /> },
+                1 => template! { <material::Options settings={settings.clone()} /> },
+                2 => template! { <fluent::Options settings={settings.clone()} /> },
+                _ => template! { <shadcn::Options settings={settings.clone()} /> },
             }}
         </box>
     }
@@ -90,12 +90,12 @@ fn options(settings: Settings) -> Template {
 const STACKED: Style = css! { flex-direction: column; };
 /// What is said and shown of the component of this name.
 fn explained(settings: Settings, name: &'static str) -> Template {
-    view! {
+    template! {
         <box style={WINDOW}>
             <box style={MAIN}>
                 {repeat([settings.kit.get()], |kit| *kit, |kit| {
                     let page = docs::pages(kit).iter().find(|page| page.doc.name == name).expect("every kit has it").clone();
-                    view! { <Explained page={page} kit={kit} settings={settings.clone()} /> }
+                    template! { <Explained page={page} kit={kit} settings={settings.clone()} /> }
                 })}
             </box>
         </box>
@@ -130,7 +130,7 @@ mod screens {
     fn on_a_phone_with_the_menu() -> Story<Shown> {
         shown(|settings| {
             let (chosen, menu) = (Value::new("Button".to_owned()), Value::new(true));
-            view! { <Browser settings={settings} chosen={chosen} menu={menu} /> }
+            template! { <Browser settings={settings} chosen={chosen} menu={menu} /> }
         })
         .size(400.0, 800.0)
     }

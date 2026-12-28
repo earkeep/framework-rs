@@ -12,17 +12,17 @@ struct Page {
     count: Value<u32>,
     is_covered: Value<bool>,
 }
-#[component]
+#[view]
 impl View for Page {
     fn render(self: Rc<Self>) -> Template {
-        view! {
+        template! {
             <input label="Name" bind={self.name} />
             <button on:click={|_| self.count.update(|n| *n += 1)}>"Add"</button>
             <button disabled>"Never"</button>
             <text role="status">{self.count.get()} " so far"</text>
             <box style={TALL} />
             <button on:click={|_| self.is_covered.set(true)}>"Cover"</button>
-            {self.is_covered.get().then(|| view! { <layer modal label="Sure?" style={OVER}><button>"Yes"</button></layer> })}
+            {self.is_covered.get().then(|| template! { <layer modal label="Sure?" style={OVER}><button>"Yes"</button></layer> })}
         }
     }
 }
