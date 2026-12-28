@@ -834,6 +834,8 @@ impl Inner {
     /// window, before transforms. Returns whether it scrolled.
     pub fn show_rect(&mut self, id: NodeId, mut rect: Rect) -> bool {
         let mut scrolled = false;
+        // A keyboard that lies over the page hides what is below this.
+        let keyboard = self.size.1 - self.covered.keyboard;
         for up in self.path(id).into_iter().skip(1) {
             let node = &mut self.nodes[up];
             let mut limit = node.scroll_limit();
@@ -848,7 +850,10 @@ impl Inner {
             if limit == Point::default() {
                 continue;
             }
-            let view = node.placed.rect.inset(node.borders());
+            let mut view = node.placed.rect.inset(node.borders());
+            if view.y < keyboard {
+                view.h = view.h.min(keyboard - view.y);
+            }
             let nudge = |start: f32, end: f32, from: f32, to: f32| {
                 if start < from || end - start > to - from { start - from } else { (end - to).max(0.0) }
             };

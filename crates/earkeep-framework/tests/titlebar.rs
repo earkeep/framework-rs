@@ -99,3 +99,38 @@ fn drawn_buttons_work_even_over_a_dialog() {
     ui.settle();
     assert!(ui.all_by_role(Role::Button).iter().all(|b| b.name() != "Close"));
 }
+
+/// Fields in a page that scrolls, on a phone.
+#[derive(Default)]
+struct Form {
+    texts: [Value<String>; 2],
+    last: ElementRef,
+}
+#[component]
+impl View for Form {
+    fn render(self: Rc<Self>) -> Template {
+        view! {
+            <box style={FORM}>
+                <input label="First" bind={self.texts[0].clone()} />
+                <button on:click={|_| self.last.scroll_into_view()}>"Go"</button>
+                <box style={BETWEEN} />
+                <input label="Last" ref={self.last} bind={self.texts[1].clone()} />
+            </box>
+        }
+    }
+}
+const FORM: Style = css! {
+    display: flex; flex-direction: column; height: 100%; overflow-y: auto; padding-bottom: env(keyboard-inset-height);
+};
+const BETWEEN: Style = css! { flex-shrink: 0; height: 400px; };
+
+#[test]
+fn what_is_scrolled_to_is_above_the_keyboard() {
+    use earkeep_framework::tree::Covered;
+    let ui = Ui::new(Store::root("test", |_| ()), component::<Form>(()), None, (400.0, 600.0));
+    let last = || ui.by_role(Role::TextBox, "Last").semantics().bounds;
+    ui.set_covered(Covered { keyboard: 300.0, ..Default::default() });
+    assert!(last().bottom() > 300.0);
+    ui.by_role(Role::Button, "Go").click();
+    assert!(last().bottom() <= 300.0 && last().y > 0.0, "{:?}", last());
+}
