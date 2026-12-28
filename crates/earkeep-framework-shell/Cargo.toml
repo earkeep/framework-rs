@@ -1,6 +1,6 @@
 [package]
 name = "earkeep-framework-shell"
-description = "Windows, input, clipboard and accessibility on macOS, Windows and Linux"
+description = "Windows, input, clipboard and accessibility on macOS, Windows, Linux, Android and iOS"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -27,7 +27,7 @@ global-hotkey.workspace = true
 slotmap.workspace = true
 serde_json.workspace = true
 
-[target.'cfg(not(target_os = "android"))'.dependencies]
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 arboard.workspace = true
 tray-icon.workspace = true
 
@@ -41,6 +41,18 @@ objc2-foundation = { workspace = true, features = ["NSData", "NSGeometry", "NSPr
 objc2-app-kit = { workspace = true, features = [
     "NSAccessibility", "NSApplication", "NSButton", "NSControl", "NSImage", "NSResponder", "NSRunningApplication",
     "NSView", "NSWindow", "NSWorkspace",
+] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+block2.workspace = true
+objc2.workspace = true
+objc2-core-foundation = { workspace = true, features = ["CFCGTypes"] }
+objc2-foundation = { workspace = true, features = [
+    "block2", "NSDictionary", "NSNotification", "NSOperation", "NSSet", "NSString", "NSURL", "NSValue",
+] }
+objc2-ui-kit = { workspace = true, features = [
+    "block2", "objc2-core-foundation", "UIAccessibility", "UIApplication", "UIGeometry", "UIInterface", "UIPasteboard",
+    "UIResponder", "UIScene", "UITraitCollection", "UIView", "UIWindow", "UIWindowScene",
 ] }
 
 [lints]

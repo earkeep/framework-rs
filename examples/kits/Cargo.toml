@@ -27,5 +27,13 @@ name = "kits-gallery-android"
 path = "android/kits-gallery.rs"
 crate-type = ["cdylib"]
 
+# On iOS it is an app that starts in a folder of its own: `scripts/ios.sh run -p kits`.
+[[example]]
+name = "kits-ios"
+path = "ios/kits.rs"
+[[example]]
+name = "kits-gallery-ios"
+path = "ios/kits-gallery.rs"
+
 [lints]
 workspace = true

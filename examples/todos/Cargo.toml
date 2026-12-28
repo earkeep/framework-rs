@@ -25,5 +25,13 @@ name = "todos-gallery-android"
 path = "android/todos-gallery.rs"
 crate-type = ["cdylib"]
 
+# On iOS it is an app that starts in a folder of its own: `scripts/ios.sh run -p todos`.
+[[example]]
+name = "todos-ios"
+path = "ios/todos.rs"
+[[example]]
+name = "todos-gallery-ios"
+path = "ios/todos-gallery.rs"
+
 [lints]
 workspace = true

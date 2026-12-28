@@ -30,7 +30,7 @@ struct Watched {
 
 const INTERVAL: Duration = Duration::from_millis(250);
 /// The source is not on the phone.
-const CAN: bool = cfg!(debug_assertions) && !cfg!(target_os = "android");
+const CAN: bool = cfg!(debug_assertions) && !cfg!(any(target_os = "android", target_os = "ios"));
 
 impl LiveStyles {
     pub fn new(find: fn(&str) -> Option<AnyToken>) -> Self {

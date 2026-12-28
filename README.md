@@ -36,7 +36,7 @@ fn main() {
 - **Styles follow while the app runs**, without a new build.
 - **Stories are tests.** Each is a frame in the gallery and is checked for contrast, size and names. Tests of behaviour need no window and do not wait for time.
 
-It is young: version 0.1, tried on macOS and in the emulator of Android only. See [what is missing](#not-there-yet).
+It is young: version 0.1, tried on macOS, in the emulator of Android and in the simulator of iOS only. See [what is missing](#not-there-yet).
 
 ## Use it
 
@@ -58,6 +58,7 @@ cargo run -p todos                 # a small app: start reading at examples/todo
 cargo run -p todos --bin todos-gallery   # its stories
 cargo run -p markdown              # a markdown editor with suggestions
 scripts/android.sh run -p todos    # the same todos on a phone, see docs/android.md
+scripts/ios.sh run -p todos        # and on an iPhone in the simulator, see docs/ios.md
 cargo run -p tray                  # a timer in the tray, with a hotkey and the menus of macOS
 cargo run --release -p disks       # what fills this computer's disk
 ```
@@ -143,7 +144,7 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` 
 | `earkeep-framework-render` | A scene to a window or a PNG, with wgpu |
 | `earkeep-framework-stories` | Stories and stubs |
 | `earkeep-framework-testing` | Mounts views with no window, finds, clicks, types, snapshots, checks stories |
-| `earkeep-framework-shell` | The window, tray, hotkeys, menus of macOS, keyboard, touch, clipboard, screen readers, live styles, and the start on Android |
+| `earkeep-framework-shell` | The window, tray, hotkeys, menus of macOS, keyboard, touch, clipboard, screen readers, live styles, and the start on Android and iOS |
 | `earkeep-framework` | All of it under one name, with a prelude |
 | `earkeep-framework-gallery` | Shows every story of an app |
 | `earkeep-framework-kit` | What UI kits share: props, keyboard, structure |
@@ -157,7 +158,7 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` 
 
 ## Not there yet
 
-- iOS. On [Android](docs/android.md) screen readers do not see the page yet. Windows and Linux are supported by the libraries underneath, but nobody has tried them.
+- [iOS](docs/ios.md) runs in the simulator; nobody has tried an iPhone. On [Android](docs/android.md) screen readers do not see the page yet. Windows and Linux are supported by the libraries underneath, but nobody has tried them.
 - On Windows, the layouts that appear over the maximise button, in windows without a title bar.
 - Native context menus, selecting text outside inputs, lists that make only the rows in sight, rows that glide to their new place when a list is sorted.
 - `calc()`, `rem`, dashed borders, filters other than `blur()`, `saturate()` and `brightness()` behind an element. Opacity is applied to each element and not to the group.

@@ -10,6 +10,8 @@ mod fade;
 mod glass;
 mod gpu;
 mod instance;
+#[cfg(all(target_os = "ios", target_abi = "sim"))]
+mod simulator;
 
 pub use atlas::{rasterize, rasterize_in};
 pub use gpu::{Gpu, GpuError, Offscreen, WindowSurface, screenshot};

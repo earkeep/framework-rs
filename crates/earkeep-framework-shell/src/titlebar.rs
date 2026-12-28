@@ -192,8 +192,8 @@ pub fn edge(p: Point, (width, height): (f32, f32)) -> Option<ResizeDirection> {
     })
 }
 
-/// Whether the buttons and the edges are the shell's to look after. Android has neither.
-pub const DRAWN: bool = !cfg!(any(target_os = "macos", target_os = "android"));
+/// Whether the buttons and the edges are the shell's to look after. Phones have neither.
+pub const DRAWN: bool = !cfg!(any(target_os = "macos", target_os = "android", target_os = "ios"));
 
 impl Titlebar {
     pub fn prepare(self, attributes: WindowAttributes) -> WindowAttributes {
@@ -217,13 +217,14 @@ impl Titlebar {
     /// Puts the system's buttons in their place, and says what is taken.
     pub fn arrange(self, window: &Arc<Window>) -> (TitlebarArea, Shown) {
         let Titlebar::Page(height) = self else { return Default::default() };
-        let fullscreen = window.fullscreen().is_some();
+        // On iOS every window has the whole screen, and that is nothing for the page to know.
+        let fullscreen = !cfg!(target_os = "ios") && window.fullscreen().is_some();
         #[cfg(target_os = "macos")]
         let area = mac::arrange(window, height, fullscreen);
         // What the app asked for is room for its own bar. There are no buttons in it.
-        #[cfg(target_os = "android")]
+        #[cfg(any(target_os = "android", target_os = "ios"))]
         let area = TitlebarArea { height: height.unwrap_or(0.0), left: 0.0, right: 0.0 };
-        #[cfg(not(any(target_os = "macos", target_os = "android")))]
+        #[cfg(not(any(target_os = "macos", target_os = "android", target_os = "ios")))]
         let area = {
             let right = if fullscreen { 0.0 } else { 3.0 * CONTROL };
             TitlebarArea { height: height.unwrap_or(HEIGHT), left: 0.0, right }

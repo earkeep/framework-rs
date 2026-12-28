@@ -54,6 +54,18 @@ jobs:
       # Thread locals are made in another way there, and the lint asks for `const` where there can be none.
       - run: cargo clippy -p earkeep-framework-shell --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
 
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal --component clippy --target aarch64-apple-ios-sim && rustup default stable
+      - run: |
+          scripts/ios.sh build -p todos
+          scripts/ios.sh build -p todos --bin todos-gallery
+          scripts/ios.sh build -p kits
+          scripts/ios.sh build -p kits --bin kits-gallery
+      - run: cargo clippy -p earkeep-framework-shell --target aarch64-apple-ios-sim -- -D warnings
+
   oldest-rust:
     runs-on: ubuntu-latest
     steps:

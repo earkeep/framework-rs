@@ -3,16 +3,16 @@
 
 use std::cell::RefCell;
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 pub use none::Desktop;
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub use there::Desktop;
 
 use crate::{hotkeys::Hotkey, main_menu::MainMenu, tray::Tray};
 
 /// What the app says about it. Each is asked again when a value that it read has changed.
 #[derive(Default)]
-#[cfg_attr(target_os = "android", allow(dead_code))]
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 pub struct Wanted {
     pub tray: Option<Box<dyn Fn() -> Option<Tray>>>,
     pub hotkeys: Option<Box<dyn Fn() -> Vec<Hotkey>>>,
@@ -20,7 +20,7 @@ pub struct Wanted {
     pub dock: Option<Box<dyn Fn() -> bool>>,
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod there {
     use std::{cell::RefCell, rc::Rc};
 
@@ -142,7 +142,7 @@ mod there {
 }
 
 /// A phone has none of this. What the app says about it is not asked for.
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 mod none {
     use std::rc::Rc;
 
@@ -260,9 +260,9 @@ mod mac {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android")))]
+#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "ios")))]
 fn set_dock(_: bool) {}
-#[cfg(not(any(target_os = "macos", target_os = "android")))]
+#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "ios")))]
 fn show_main_menu(native: &mut crate::menus::Native, bar: MainMenu) {
     // Kept, so that the same is checked on every system, but not shown.
     drop((native, crate::menus::lines(bar.entries(""))));

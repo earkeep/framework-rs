@@ -1,4 +1,4 @@
-//! Windows, and what an app has outside of them, on macOS, Windows and Linux, and the screen of Android.
+//! Windows, and what an app has outside of them, on macOS, Windows and Linux, and the screens of Android and iOS.
 
 mod access;
 #[cfg(target_os = "android")]
@@ -7,17 +7,20 @@ pub mod android;
 mod app;
 mod desktop;
 mod film;
-#[cfg_attr(target_os = "android", allow(dead_code))]
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 mod hotkeys;
 mod icon;
+#[cfg(target_os = "ios")]
+#[doc(hidden)]
+pub mod ios;
 mod keys;
 #[doc(hidden)]
 pub mod line;
 #[doc(hidden)]
 pub mod live;
-#[cfg_attr(target_os = "android", allow(dead_code))]
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 mod main_menu;
-#[cfg_attr(target_os = "android", allow(dead_code))]
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 mod menus;
 #[doc(hidden)]
 pub mod pilot;
@@ -25,9 +28,9 @@ pub mod pilot;
 pub mod restart;
 #[doc(hidden)]
 pub mod titlebar;
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
 mod touch;
-#[cfg_attr(target_os = "android", allow(dead_code))]
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 mod tray;
 mod windows;
 

@@ -12,8 +12,9 @@ thread_local! {
     static NEXT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
 }
 
-/// Whether this system can: Windows keeps the file of a running program, so there is no new one.
-pub const CAN: bool = cfg!(unix);
+/// Whether this system can: Windows keeps the file of a running program, so there is no new one, and an
+/// app of iOS may not start another.
+pub const CAN: bool = cfg!(all(unix, not(target_os = "ios")));
 
 /// Ends the app as if its window was closed, and runs `program` in its place, with the same arguments, in the same
 /// terminal. To be called on the thread of the window.

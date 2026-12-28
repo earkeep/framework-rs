@@ -20,5 +20,9 @@ bytemuck.workspace = true
 pollster.workspace = true
 resvg.workspace = true
 
+[target.'cfg(all(target_os = "ios", target_abi = "sim"))'.dependencies]
+objc2.workspace = true
+objc2-metal = { workspace = true, features = ["MTLDevice"] }
+
 [lints]
 workspace = true

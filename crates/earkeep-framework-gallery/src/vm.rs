@@ -101,7 +101,11 @@ pub enum Platform {
 impl Default for Platform {
     /// The one it runs on. On Linux the buttons are those of Windows.
     fn default() -> Self {
-        if cfg!(any(target_os = "macos", target_os = "android")) { Self::MacOs } else { Self::Windows }
+        if cfg!(any(target_os = "macos", target_os = "ios", target_os = "android")) {
+            Self::MacOs
+        } else {
+            Self::Windows
+        }
     }
 }
 impl Platform {

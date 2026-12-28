@@ -254,7 +254,7 @@ impl<B: Boundary> App<B> {
 }
 
 #[derive(Debug)]
-#[cfg_attr(target_os = "android", allow(dead_code))]
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 pub enum Wake {
     /// A background task has finished, or something else needs a turn.
     Work,
@@ -269,6 +269,8 @@ pub enum Wake {
     Pilot(pilot::Request),
     #[cfg(target_os = "android")]
     Android(crate::android::Said),
+    #[cfg(target_os = "ios")]
+    Ios(crate::ios::Said),
 }
 impl From<accesskit_winit::Event> for Wake {
     fn from(event: accesskit_winit::Event) -> Self {
@@ -291,7 +293,12 @@ fn listen(proxy: &EventLoopProxy<Wake>) {
         let android = sender();
         crate::android::listen(move |said| android(Wake::Android(said)));
     }
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_os = "ios")]
+    {
+        let ios = sender();
+        crate::ios::listen(move |said| ios(Wake::Ios(said)));
+    }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
         use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent, menu::MenuEvent};
@@ -371,7 +378,7 @@ struct Open {
     recording: Option<Recording>,
     touch: Touch,
     /// Whether the page was light when the system's bars were last told.
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     is_light: Option<bool>,
 }
 
@@ -387,10 +394,10 @@ struct Recording {
 
 struct System {
     window: Arc<winit::window::Window>,
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     clipboard: RefCell<Option<arboard::Clipboard>>,
 }
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 impl System {
     fn clipboard<R>(&self, f: impl FnOnce(&mut arboard::Clipboard) -> Result<R, arboard::Error>) -> Option<R> {
         let mut slot = self.clipboard.borrow_mut();
@@ -407,25 +414,31 @@ impl Host for System {
     fn copy(&self, text: &str) {
         #[cfg(target_os = "android")]
         crate::android::copy(text);
-        #[cfg(not(target_os = "android"))]
+        #[cfg(target_os = "ios")]
+        crate::ios::copy(text);
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         self.clipboard(|c| c.set_text(text));
     }
     fn open(&self, url: &str) {
         #[cfg(target_os = "android")]
         crate::android::open(url);
-        #[cfg(not(target_os = "android"))]
+        #[cfg(target_os = "ios")]
+        crate::ios::open(url);
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         browse(url);
     }
     fn paste(&self) -> Option<String> {
         #[cfg(target_os = "android")]
         return crate::android::paste();
-        #[cfg(not(target_os = "android"))]
+        #[cfg(target_os = "ios")]
+        return crate::ios::paste();
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         self.clipboard(|c| c.get_text())
     }
 }
 
 /// Asks the system for its browser. No shell reads the address.
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn browse(url: &str) {
     use std::process::Command;
     #[cfg(target_os = "macos")]
@@ -481,29 +494,35 @@ fn part_of(tree: &Tree, element: Option<NodeId>) -> Option<Rect> {
     (!part.is_empty()).then_some(part)
 }
 
-/// The system's setting. Only macOS is asked.
+/// The system's setting. Only macOS and iOS are asked.
 fn reduced_transparency() -> bool {
     #[cfg(target_os = "macos")]
     return objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency();
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "ios")]
+    return crate::ios::is_opaque();
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     false
 }
 
-/// The system's setting. Only macOS and Android are asked.
+/// The system's setting. Only macOS, iOS and Android are asked.
 fn reduced_motion() -> bool {
     #[cfg(target_os = "macos")]
     return objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
     #[cfg(target_os = "android")]
     return crate::android::is_still();
-    #[cfg(not(any(target_os = "macos", target_os = "android")))]
+    #[cfg(target_os = "ios")]
+    return crate::ios::is_still();
+    #[cfg(not(any(target_os = "macos", target_os = "android", target_os = "ios")))]
     false
 }
 
-/// winit does not know it on Android.
+/// winit does not know it on Android and iOS.
 fn is_dark(window: &winit::window::Window) -> bool {
     #[cfg(target_os = "android")]
     let is_dark = crate::android::is_dark();
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_os = "ios")]
+    let is_dark = crate::ios::is_dark(window);
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let is_dark = false;
     is_dark || window.theme() == Some(winit::window::Theme::Dark)
 }
@@ -523,15 +542,31 @@ fn beside(window: &winit::window::Window) -> Option<PhysicalPosition<i32>> {
     fits.then_some(at)
 }
 
+/// The whole window, in physical pixels. On iOS winit calls only what the bars leave free the inner size.
+fn size_of(window: &winit::window::Window) -> winit::dpi::PhysicalSize<u32> {
+    if cfg!(target_os = "ios") { window.outer_size() } else { window.inner_size() }
+}
+
 /// Where the page is in the window, in logical pixels, and what of it is covered.
 fn page_of(window: &winit::window::Window, titlebar: Titlebar, is_under_keyboard: bool) -> (Rect, Covered) {
-    let (size, scale) = (window.inner_size(), window.scale_factor() as f32);
+    let (size, scale) = (size_of(window), window.scale_factor() as f32);
     let all = Rect::new(0.0, 0.0, size.width as f32 / scale, size.height as f32 / scale);
     #[cfg(target_os = "android")]
     let [top, right, bottom, left, keyboard] = crate::android::covered().map(|side| side as f32 / scale);
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_os = "ios")]
+    let [top, right, bottom, left, keyboard] = crate::ios::covered(window);
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let [top, right, bottom, left, keyboard] = [0.0; 5];
     laid_out(all, Covered { top, right, bottom, left, keyboard }, titlebar, is_under_keyboard)
+}
+
+/// Where screen readers find the page. iOS counts in physical pixels, from the corner of the screen.
+fn accessible_at(window: &winit::window::Window, titlebar: Titlebar, is_under_keyboard: bool) -> accesskit::Affine {
+    if !cfg!(target_os = "ios") {
+        return accesskit::Affine::IDENTITY;
+    }
+    let ((page, _), scale) = (page_of(window, titlebar, is_under_keyboard), window.scale_factor());
+    accesskit::Affine::new([scale, 0.0, 0.0, scale, f64::from(page.x) * scale, f64::from(page.y) * scale])
 }
 
 /// A page with the whole window goes on under the bars, and is told of them. Another is where they leave room. The
@@ -567,7 +602,7 @@ impl Running {
         // A page that opens or closes may ask for more. The limit keeps the app alive whatever it does.
         for _ in 0..100 {
             let mut wanted = self.windows.all();
-            if cfg!(target_os = "android") {
+            if cfg!(any(target_os = "android", target_os = "ios")) {
                 wanted.drain(..wanted.len().saturating_sub(1));
             }
             if let Some(gone) = self.open.iter().position(|o| !wanted.contains(&o.id)) {
@@ -622,10 +657,15 @@ impl Running {
         if let Some(icon) = &wanted.icon {
             attributes = crate::icon::set(icon, attributes);
         }
+        if cfg!(target_os = "ios") {
+            // It would be as large as was asked, and not as the screen.
+            attributes.inner_size = None;
+            attributes.min_inner_size = None;
+        }
         let titlebar = wanted.titlebar;
         let window = Arc::new(events.create_window(titlebar.prepare(attributes))?);
         let access = accesskit_winit::Adapter::with_event_loop_proxy(events, &window, self.proxy.clone());
-        let physical = window.inner_size();
+        let physical = size_of(&window);
         let surface = WindowSurface::new(&mut self.gpu, window.clone(), (physical.width, physical.height))?;
 
         let scale = window.scale_factor() as f32;
@@ -639,7 +679,7 @@ impl Running {
         };
         let system = System {
             window: window.clone(),
-            #[cfg(not(target_os = "android"))]
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             clipboard: RefCell::new(None),
         };
         tree.set_host(Rc::new(system));
@@ -692,14 +732,16 @@ impl Running {
             edge: None,
             hides_when_closed: wanted.hides_when_closed,
             // A phone has nothing else to show it from.
-            is_hidden: wanted.starts_hidden && !cfg!(target_os = "android"),
+            is_hidden: wanted.starts_hidden && !cfg!(any(target_os = "android", target_os = "ios")),
             recording: None,
             touch: Touch::default(),
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             is_light: None,
         };
         // The first picture is there when the window appears.
         open.draw(self.gpu.as_ref().expect("made with the surface"));
+        #[cfg(target_os = "ios")]
+        crate::ios::show(&open.window);
         #[cfg(target_os = "macos")]
         if open.is_hidden {
             // The app is hidden and not the window, so that a click in the Dock shows it.
@@ -911,8 +953,8 @@ impl Open {
         let (width, height) = frame.scene.size;
         let physical = |v: f32| (v * frame.scene.scale).round() as u32;
         let (mut width, mut height) = (physical(width), physical(height));
-        if cfg!(target_os = "android") {
-            let (all, scale) = (self.window.inner_size(), frame.scene.scale);
+        if cfg!(any(target_os = "android", target_os = "ios")) {
+            let (all, scale) = (size_of(&self.window), frame.scene.scale);
             (width, height) = (all.width, all.height);
             let (at, _) = page_of(&self.window, self.titlebar, self.is_under_keyboard);
             frame.scene = frame.scene.set_in(at.x, at.y, (width as f32 / scale, height as f32 / scale));
@@ -923,17 +965,21 @@ impl Open {
             let soon = if self.recording.is_some() && self.next == Next::Now { 16 } else { 200 };
             self.next = Next::At(clock::now() + Duration::from_millis(soon));
         }
-        #[cfg(target_os = "android")]
+        #[cfg(any(target_os = "android", target_os = "ios"))]
         {
             let paper = frame.scene.background;
             let is_light = paper.r as u32 + paper.g as u32 + paper.b as u32 > 3 * 128;
             if self.is_light.replace(is_light) != Some(is_light) {
+                #[cfg(target_os = "android")]
                 crate::android::set_light(is_light);
+                #[cfg(target_os = "ios")]
+                crate::ios::set_light(&self.window, is_light);
             }
         }
         self.film(frame.scene);
         let tree = &self.tree;
-        self.access.update_if_active(|| access::describe(tree));
+        let place = accessible_at(&self.window, self.titlebar, self.is_under_keyboard);
+        self.access.update_if_active(|| access::describe(tree, place));
         self.update_ime();
         self.update_cursor();
     }
@@ -971,6 +1017,16 @@ impl Open {
         self.arrange();
     }
 
+    /// The bars or the keyboard cover another part of the window. The keyboard may have come up over the field.
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    fn uncover(&mut self) {
+        self.resized();
+        if let Some(id) = self.tree.focused().filter(|_| self.editing) {
+            self.tree.update();
+            self.tree.scroll_into_view(id);
+        }
+    }
+
     /// Does what fingers do.
     fn act(&mut self, acts: Vec<Act>) {
         let (tree, none) = (self.tree.clone(), Modifiers::NONE);
@@ -986,6 +1042,10 @@ impl Open {
                     if self.editing && tree.caret_area().is_some() {
                         // The person may have closed the keyboard, and the field has kept the focus.
                         self.show_keyboard();
+                    }
+                    #[cfg(target_os = "ios")]
+                    if self.editing && tree.caret_area().is_some() {
+                        self.window.set_ime_allowed(true);
                     }
                 }
                 Act::Cancel => tree.pointer_cancelled(),
@@ -1163,25 +1223,24 @@ impl Running {
                 (0..before).for_each(|_| press("Backspace"));
                 (0..after).for_each(|_| press("Delete"));
             }
-            Said::Cover => {
-                open.resized();
-                // The keyboard may have come up over the field.
-                if let Some(id) = open.tree.focused().filter(|_| open.editing) {
-                    open.tree.update();
-                    open.tree.scroll_into_view(id);
-                }
-            }
+            Said::Cover => open.uncover(),
             Said::End => self.close(events),
         }
     }
 
     fn close(&mut self, events: &ActiveEventLoop) {
         self.is_over = true;
+        self.end();
+        events.exit();
+        // The event loop goes on there whatever it is told.
+        #[cfg(target_os = "ios")]
+        std::process::exit(0);
+    }
+    fn end(&mut self) {
         // Views first, then services: each may still use what is below it.
         self.open.drain(..).for_each(Open::end);
         self.desktop = Desktop::new(Wanted::default());
         self.store.end();
-        events.exit();
     }
 }
 
@@ -1194,7 +1253,7 @@ impl ApplicationHandler<Wake> for Running {
             events.set_allows_automatic_window_tabbing(false);
         }
         for open in self.open.iter_mut().filter(|o| o.surface.is_none()) {
-            let size = open.window.inner_size();
+            let size = size_of(&open.window);
             match WindowSurface::new(&mut self.gpu, open.window.clone(), (size.width, size.height)) {
                 Ok(surface) => open.surface = Some(surface),
                 Err(error) => {
@@ -1208,12 +1267,21 @@ impl ApplicationHandler<Wake> for Running {
         self.arrange(events);
     }
 
-    /// Only Android does this: the window is gone, and the app and its page stay.
+    /// The system ends the app. Elsewhere it ends by itself.
+    #[cfg(target_os = "ios")]
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        self.end();
+    }
+
+    /// Only phones do this. On Android the window is gone, and the app and its page stay. On iOS something of the system
+    /// lies over it.
     fn suspended(&mut self, _: &ActiveEventLoop) {
         for open in &mut self.open {
             let acts = open.touch.cancelled();
             open.act(acts);
-            open.surface = None;
+            if cfg!(target_os = "android") {
+                open.surface = None;
+            }
         }
     }
 
@@ -1222,6 +1290,17 @@ impl ApplicationHandler<Wake> for Running {
             #[cfg(target_os = "android")]
             Wake::Android(said) => return self.hear(events, said),
             Wake::Close(window) => return self.leave(window),
+            #[cfg(target_os = "ios")]
+            Wake::Ios(said) => {
+                for open in &mut self.open {
+                    if let crate::ios::Said::Scene = said {
+                        crate::ios::show(&open.window);
+                        open.window.request_redraw();
+                    }
+                    open.uncover();
+                }
+                return;
+            }
             Wake::Quit => return self.close(events),
             Wake::Pilot(request) => return self.asked(request),
             Wake::Tray => return self.desktop.clicked().into_iter().for_each(|act| act()),
@@ -1245,7 +1324,8 @@ impl ApplicationHandler<Wake> for Running {
             match event.window_event {
                 accesskit_winit::WindowEvent::InitialTreeRequested => {
                     let tree = &open.tree;
-                    open.access.update_if_active(|| access::describe(tree));
+                    let place = accessible_at(&open.window, open.titlebar, open.is_under_keyboard);
+                    open.access.update_if_active(|| access::describe(tree, place));
                 }
                 accesskit_winit::WindowEvent::ActionRequested(request) => access::act(&open.tree, request),
                 accesskit_winit::WindowEvent::AccessibilityDeactivated => {}
@@ -1287,8 +1367,17 @@ impl ApplicationHandler<Wake> for Running {
                 open.dark.set(theme == winit::window::Theme::Dark);
                 open.arrange();
             }
+            // iOS lets no app draw in the background.
+            #[cfg(target_os = "ios")]
+            WindowEvent::Occluded(true) => open.is_hidden = true,
             // Shown again, also by the system: what waited for that goes on.
-            WindowEvent::Occluded(false) => open.window.request_redraw(),
+            WindowEvent::Occluded(false) => {
+                #[cfg(target_os = "ios")]
+                {
+                    open.is_hidden = false;
+                }
+                open.window.request_redraw();
+            }
             WindowEvent::Focused(_) => {
                 // Who changes the setting comes back to the window.
                 open.tree.set_reduced_transparency(reduced_transparency());
@@ -1388,7 +1477,7 @@ impl ApplicationHandler<Wake> for Running {
             if has_new_styles {
                 open.tree.restyle_all();
             }
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             open.dark.set(is_dark(&open.window));
             wakes.extend(open.wait());
         }

@@ -65,6 +65,8 @@ fn asked() -> wgpu::InstanceDescriptor {
         // The Vulkan of the emulator crashes when things are given names, which wgpu does in debug builds.
         asked.flags |= wgpu::InstanceFlags::DISCARD_HAL_LABELS;
     }
+    #[cfg(all(target_os = "ios", target_abi = "sim"))]
+    crate::simulator::without_indirect_commands();
     asked
 }
 

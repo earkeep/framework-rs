@@ -1,5 +1,5 @@
 use accesskit::{
-    Action, ActionData, ActionRequest, Node, NodeId, Rect, Role, SortDirection, Toggled, TreeId, TreeUpdate,
+    Action, ActionData, ActionRequest, Affine, Node, NodeId, Rect, Role, SortDirection, Toggled, TreeId, TreeUpdate,
 };
 use earkeep_framework_tree as tree;
 use slotmap::{Key, KeyData};
@@ -8,8 +8,8 @@ fn id(of: tree::NodeId) -> NodeId {
     NodeId(of.data().as_ffi())
 }
 
-/// The page for the system's accessibility API.
-pub fn describe(tree: &tree::Tree) -> TreeUpdate {
+/// The page for the system's accessibility API. `place` leads from the page to the pixels of the window.
+pub fn describe(tree: &tree::Tree, place: Affine) -> TreeUpdate {
     let root = tree.semantics();
     let mut nodes = Vec::new();
     let mut focus = id(root.id);
@@ -17,7 +17,11 @@ pub fn describe(tree: &tree::Tree) -> TreeUpdate {
         if s.focused {
             focus = id(s.id);
         }
-        nodes.push((id(s.id), node(s)));
+        let mut node = node(s);
+        if s.id == root.id && place != Affine::IDENTITY {
+            node.set_transform(place);
+        }
+        nodes.push((id(s.id), node));
     });
     TreeUpdate { nodes, tree: Some(accesskit::TreeInfo::new(id(root.id))), tree_id: TreeId::ROOT, focus }
 }

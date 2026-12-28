@@ -188,6 +188,29 @@ macro_rules! android_main {
     };
 }
 
+/// Starts a program on iOS, in a folder where it may write. Beside the program, `ios/my-app.rs` holds:
+///
+/// ```ignore
+/// #[path = "../src/main.rs"]
+/// mod program;
+///
+/// earkeep_framework::ios_main!(program::main);
+/// ```
+///
+/// and `Cargo.toml` names it: `[[example]]` with `name = "my-app-ios"` and that `path`. `scripts/ios.sh` in the repository
+/// makes an app of it. On other systems it is the program itself.
+#[macro_export]
+macro_rules! ios_main {
+    ($main:path) => {
+        fn main() {
+            #[cfg(target_os = "ios")]
+            $crate::shell::ios::start($main);
+            #[cfg(not(target_os = "ios"))]
+            $main();
+        }
+    };
+}
+
 /// What the macros refer to. Not for use by hand.
 #[doc(hidden)]
 pub mod __rt {
