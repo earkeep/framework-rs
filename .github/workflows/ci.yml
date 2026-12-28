@@ -43,6 +43,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal --component clippy --target aarch64-linux-android && rustup default stable
+      # For what is built for the machine itself on the way.
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libfontconfig1-dev
       # The image has the SDK, an NDK and JDKs.
       - run: |
           export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}" JAVA_HOME="$JAVA_HOME_21_X64"

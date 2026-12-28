@@ -104,8 +104,14 @@ impl Affine {
     pub fn inverse(&self) -> Option<Affine> {
         let [a, b, c, d, e, f] = self.0;
         let det = a * d - b * c;
-        (det.abs() > 1e-9)
-            .then(|| Affine([d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det]))
+        (det.abs() > 1e-9).then_some(Affine([
+            d / det,
+            -b / det,
+            -c / det,
+            a / det,
+            (c * f - d * e) / det,
+            (b * e - a * f) / det,
+        ]))
     }
     /// The smallest upright rectangle around the transformed one.
     pub fn bounds(&self, r: Rect) -> Rect {
