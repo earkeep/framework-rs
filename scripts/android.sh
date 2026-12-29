@@ -70,8 +70,8 @@ cargo build -p "$package" --example "$program-android" --target "$target" ${flag
 "$clang/llvm-strip" --strip-debug -o "$out/apk/lib/$abi/lib$library.so" \
     "${CARGO_TARGET_DIR:-target}/$target/$profile/examples/lib${library}_android.so"
 
-javac -nowarn -source 11 -target 11 -cp "$platform" -d "$out/classes" \
-    crates/earkeep-framework-shell/android/EarkeepActivity.java 2>&1 | grep -v '^warning\|^[0-9]* warning' >&2 || true
+javac -nowarn -source 17 -target 17 -cp "$platform" -d "$out/classes" \
+    crates/earkeep-framework-shell/android/*.java 2>&1 | grep -v '^warning\|^[0-9]* warning' >&2 || true
 [[ -f $out/classes/com/earkeep/framework/EarkeepActivity.class ]] || fail "EarkeepActivity.java does not compile"
 "$tools/d8" --min-api $least --lib "$platform" --output "$out/apk" "$out"/classes/com/earkeep/framework/*.class
 

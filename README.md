@@ -60,6 +60,7 @@ cargo run -p markdown              # a markdown editor with suggestions
 scripts/android.sh run -p todos    # the same todos on a phone, see docs/android.md
 scripts/ios.sh run -p todos        # and on an iPhone in the simulator, see docs/ios.md
 cargo run -p tray                  # a timer in the tray, with a hotkey and the menus of macOS
+cargo run -p browser               # pages of the web in an app
 cargo run --release -p disks       # what fills this computer's disk
 ```
 
@@ -158,7 +159,8 @@ Apps depend on `earkeep-framework`, and on a kit or `earkeep-framework-gallery` 
 
 ## Not there yet
 
-- [iOS](docs/ios.md) runs in the simulator; nobody has tried an iPhone. On [Android](docs/android.md) screen readers do not see the page yet. Windows and Linux are supported by the libraries underneath, but nobody has tried them.
+- [iOS](docs/ios.md) runs in the simulator; nobody has tried an iPhone. On [Android](docs/android.md) screen readers do not see the page yet. Linux was tried in a virtual machine only. Windows is supported by the libraries underneath, but nobody has tried it.
+- `<webview>` on Windows compiles, but nobody has seen it run. Downloads, file pickers and `alert()` of a page do nothing, except on Windows, where WebView2 has its own. On Linux a page has no context menu, and input methods, as for Chinese, do not reach it.
 - On Windows, the layouts that appear over the maximise button, in windows without a title bar.
 - Native context menus, selecting text outside inputs, lists that make only the rows in sight, rows that glide to their new place when a list is sorted.
 - `calc()`, `rem`, dashed borders, filters other than `blur()`, `saturate()` and `brightness()` behind an element. Opacity is applied to each element and not to the group.

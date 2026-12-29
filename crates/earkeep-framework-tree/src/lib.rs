@@ -17,6 +17,7 @@ mod pose;
 mod restyle;
 mod semantics;
 mod tree;
+mod web;
 
 pub use event::{Button, Event, EventKind, Handler, KeyPress, Modifiers, On};
 pub use frame::{Frame, Next};
@@ -27,3 +28,6 @@ pub use node::{Attr, AttrKind, Draw, NodeId, Origin, Tag};
 pub use paint::Painter;
 pub use semantics::{Range, Role, Semantics};
 pub use tree::{Covered, ElementRef, Host, TitlebarArea, Tree};
+pub use web::WebPage;
+#[doc(hidden)]
+pub use web::{Content, Heard, Order};

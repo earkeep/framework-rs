@@ -28,7 +28,8 @@ The first version.
 - A finger moves the focus when it lifts, as in browsers. It did when it came down, so the keyboard went away, the page moved, and a tap on a button was lost.
 - A word that is still being composed is in the value of its input, and `on:input` tells of it, as in browsers. A button that waits for a text stayed disabled until the word was finished, and a tap elsewhere lost the word. Where the focus moves, the word stays in the input it was written in, and nothing that the keyboard says late goes to the next one.
 - An address that cannot be opened is no longer written to the log, since what it has in it may be private.
+- `<webview>` and `WebPage`: a page of the web, or one written in the app, in the page of the app, drawn by WebKit on macOS and iOS, WebView2 on Windows, WebKitGTK on Linux and the `WebView` of Android. Menus and dialogs lie over it, and it can exchange texts with the app.
 - `Event::open` shows a page of the web in the person's browser.
 - The gallery shows stories of whole windows with the buttons of macOS or of Windows: `Story::without_titlebar()` and `Story::titlebar_height()` say which stories those are.
 - Lists of the Apple and Material kits that are longer than their place can be scrolled. They were cut off.
-- Examples: todos, a timer in the tray, a markdown editor with a window for each folder, a disk map, and a browser of the kits: each component on a page with what it is for, its states, its variants and their code, and links to the documentation of its original.
+- Examples: todos, a timer in the tray, a markdown editor with a window for each folder, a disk map, a small web browser, and a browser of the kits: each component on a page with what it is for, its states, its variants and their code, and links to the documentation of its original.

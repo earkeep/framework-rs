@@ -22,6 +22,7 @@ const ELEMENTS: &[(&str, &str, &[&str])] = &[
     ("form", "Form", &[]),
     ("layer", "Layer", &["modal"]),
     ("embed", "Embed", &["tree"]),
+    ("webview", "WebView", &["page"]),
 ];
 const EVERYWHERE: &[&str] = &[
     "style",
@@ -134,7 +135,7 @@ fn element(name: &Path, attrs: &[Attr], children: &[Node]) -> Result<TokenStream
     let unnamed = match &*tag_name {
         "button" => !has("label") && !children.iter().any(may_be_text),
         "input" | "textarea" => !has("label") && !has("placeholder"),
-        "checkbox" => !has("label"),
+        "checkbox" | "webview" => !has("label"),
         "image" => !has("label") && !has("decorative"),
         _ => false,
     };
@@ -147,7 +148,7 @@ fn element(name: &Path, attrs: &[Attr], children: &[Node]) -> Result<TokenStream
             ),
         ));
     }
-    if matches!(&*tag_name, "input" | "textarea" | "checkbox" | "image" | "icon" | "embed" | "canvas")
+    if matches!(&*tag_name, "input" | "textarea" | "checkbox" | "image" | "icon" | "embed" | "canvas" | "webview")
         && !children.is_empty()
     {
         return Err(Error::new(name.span(), format!("`{tag_name}` has nothing inside: write `<{tag_name} … />`")));
@@ -222,7 +223,7 @@ fn attribute(attr: &Attr, tag: &str, own: &[&str]) -> Result<TokenStream> {
     let setter = Ident::new(if name == "ref" { "reference" } else { name }, *span);
     Ok(match (&**name, value) {
         ("ref" | "bind", Value::Expr(expr)) => quote!(.#setter(::core::clone::Clone::clone(&(#expr)))),
-        ("ref" | "bind" | "style" | "src" | "tree" | "draw", Value::None | Value::Text(_)) => {
+        ("ref" | "bind" | "style" | "src" | "tree" | "draw" | "page", Value::None | Value::Text(_)) => {
             return Err(Error::new(*span, format!("`{name}` takes `{{…}}`")));
         }
         ("role", Value::Text(text)) => {

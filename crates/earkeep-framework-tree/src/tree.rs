@@ -221,6 +221,16 @@ impl Tree {
     pub fn set_clipboard(&self, text: &str) {
         self.host().copy(text);
     }
+    /// What [`Event::open`](crate::Event::open) does.
+    #[doc(hidden)]
+    pub fn browse(&self, url: &str) {
+        let is_safe = ["https:", "http:", "mailto:"]
+            .iter()
+            .any(|s| url.get(..s.len()).is_some_and(|u| u.eq_ignore_ascii_case(s)));
+        if is_safe {
+            self.host().open(url);
+        }
+    }
     pub(crate) fn host(&self) -> Rc<dyn Host> {
         self.0.host.borrow().clone()
     }
@@ -513,6 +523,9 @@ impl Tree {
         if let Attr::Tree(Some(inner)) = &attr {
             inner.set_host(Rc::new(Outside(Rc::downgrade(&self.0))));
         }
+        if let Attr::Page(Some(page)) = &attr {
+            page.set_tree(self);
+        }
         self.edit(|s| s.set(id, attr));
     }
 
@@ -558,6 +571,7 @@ impl Tree {
                 AttrKind::Image => s.set(id, Attr::Image(None)),
                 AttrKind::Draw => attrs.draw = None,
                 AttrKind::Tree => (attrs.tree, attrs.embedded) = (None, None),
+                AttrKind::Page => attrs.page = None,
                 AttrKind::Path => attrs.path = "".into(),
                 AttrKind::Range => attrs.range = None,
                 AttrKind::Modal => attrs.modal = false,
@@ -793,6 +807,7 @@ impl Inner {
             }
             Attr::Draw(draw) => node.attrs.draw = draw,
             Attr::Tree(tree) => (node.attrs.tree, node.attrs.embedded) = (tree, None),
+            Attr::Page(page) => node.attrs.page = page,
             Attr::Path(path) => node.attrs.path = path,
             Attr::ViewBox(size) => node.attrs.view_box = Some(size),
             Attr::Stroke(width) => node.attrs.stroke = Some(width),

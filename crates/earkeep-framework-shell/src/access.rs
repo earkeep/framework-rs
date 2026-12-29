@@ -74,6 +74,7 @@ fn node(s: &tree::Semantics) -> Node {
         R::Row => Role::Row,
         R::GridCell => Role::GridCell,
         R::ColumnHeader => Role::ColumnHeader,
+        R::Document => Role::WebView,
     });
     let b = s.bounds;
     node.set_bounds(Rect { x0: b.x as f64, y0: b.y as f64, x1: b.right() as f64, y1: b.bottom() as f64 });

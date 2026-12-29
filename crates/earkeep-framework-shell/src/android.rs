@@ -151,7 +151,7 @@ pub fn paste() -> Option<String> {
 }
 
 /// Asks the activity for something. What goes wrong there is written to the log, and the app goes on.
-fn call<R>(ask: impl FnOnce(&mut Env, &JObject) -> jni::errors::Result<R>) -> Option<R> {
+pub(crate) fn call<R>(ask: impl FnOnce(&mut Env, &JObject) -> jni::errors::Result<R>) -> Option<R> {
     let app = app();
     // SAFETY: android-activity gives the machine that this process runs in.
     let machine = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) };

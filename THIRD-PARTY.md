@@ -4,7 +4,7 @@ What is in this repository and was not written for it. Libraries that Cargo down
 
 ## Lucide icons
 
-Icons in `crates/earkeep-framework-gallery`, `crates/earkeep-framework-kit`, `crates/earkeep-framework-apple`, `crates/earkeep-framework-shadcn` and the examples are from [Lucide](https://lucide.dev) or drawn after it. It is under the ISC licence:
+Icons in `crates/earkeep-framework-gallery`, `crates/earkeep-framework-kit`, `crates/earkeep-framework-apple`, `crates/earkeep-framework-shadcn`, `crates/earkeep-framework-tree` and the examples are from [Lucide](https://lucide.dev) or drawn after it. It is under the ISC licence:
 
 > Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
 >

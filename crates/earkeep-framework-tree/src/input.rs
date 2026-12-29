@@ -1,6 +1,6 @@
 //! What a host tells the tree, and what elements do by themselves.
 
-use std::time::Duration;
+use std::{rc::Rc, time::Duration};
 
 use earkeep_framework_lifecycle::clock;
 use earkeep_framework_scene::{Affine, Point, Rect};
@@ -38,6 +38,39 @@ impl Tree {
 
     pub fn hit_test(&self, p: Point) -> Option<NodeId> {
         self.read(|s| s.hit(p))
+    }
+
+    /// The page of a `webview` that a point is on, if nothing of this page lies over it there.
+    pub fn web_at(&self, p: Point) -> Option<u64> {
+        // The system may ask in the middle of anything.
+        let hit = {
+            let s = self.0.state.try_borrow().ok()?;
+            let hit = s.hit(p).filter(|_| s.scrollbar_at(p).is_none())?;
+            if s.nodes[hit].tag == Tag::WebView {
+                return Some(s.nodes[hit].attrs.page.as_ref()?.id());
+            }
+            hit
+        };
+        let (inner, p) = self.embedded(hit, p)?;
+        inner.web_at(p)
+    }
+    /// [`Tree::web_at`] for who must not keep the tree alive.
+    pub fn web_finder(&self) -> impl Fn(Point) -> Option<u64> + 'static {
+        let tree = Rc::downgrade(&self.0);
+        move |p| Tree(tree.upgrade()?).web_at(p)
+    }
+    /// [`Tree::key_pressed`] for who must not keep the tree alive.
+    pub fn key_taker(&self) -> impl Fn(KeyPress) -> bool + 'static {
+        let tree = Rc::downgrade(&self.0);
+        move |press| tree.upgrade().is_some_and(|tree| Tree(tree).key_pressed(press))
+    }
+    /// The page of the `webview` with the focus.
+    pub fn focused_web(&self) -> Option<u64> {
+        let id = self.focused()?;
+        if let Some((inner, _)) = self.embedded(id, Point::default()) {
+            return inner.focused_web();
+        }
+        self.read(|s| Some(s.nodes[id].attrs.page.as_ref()?.id()))
     }
 
     /// Looks again at what is under the pointer.

@@ -36,6 +36,7 @@ mod touch;
 mod tray;
 #[cfg(any(target_os = "ios", test))]
 mod typed;
+mod web;
 mod windows;
 
 pub use app::{App, Window};

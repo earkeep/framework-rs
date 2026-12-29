@@ -12,6 +12,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
+earkeep-framework-reactive.workspace = true
 earkeep-framework-lifecycle.workspace = true
 earkeep-framework-style.workspace = true
 earkeep-framework-scene.workspace = true

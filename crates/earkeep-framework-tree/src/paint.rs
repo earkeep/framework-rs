@@ -14,6 +14,8 @@ use crate::{
 
 const CHECK: &str = "M5 12.5l4.5 4.5L19 7.5";
 const DASH: &str = "M6 12h12";
+/// From Lucide.
+const GLOBE: &str = "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20M2 12h20";
 pub(crate) const SCROLLBAR: f32 = 10.0;
 
 struct Brush<'a> {
@@ -335,6 +337,28 @@ impl Inner {
                         self.embedded_next.push(Next::Now);
                     }
                 }
+            }
+            Tag::WebView => {
+                let node = &self.nodes[id];
+                let Some(page) = &node.attrs.page else { return };
+                let radii = if node.insets() == [0.0; 4] { look.corners(content) } else { [0.0; 4] };
+                // Seen where the system draws no pages: in tests and in pictures, or while there is none yet.
+                brush.draw(Shape::Quad {
+                    rect: content,
+                    radii,
+                    fill: Fill::Solid(self.theme.color(&token::card)),
+                    border: [0.0; 4],
+                    border_colors: [Color::TRANSPARENT; 4],
+                });
+                let (size, center) = (content.w.min(content.h).min(32.0), content.center());
+                brush.draw(Shape::Icon {
+                    path: GLOBE.into(),
+                    rect: Rect::new(center.x - size / 2.0, center.y - size / 2.0, size, size),
+                    view_box: 24.0,
+                    stroke: Some(1.5),
+                    color: self.theme.color(&token::text_3),
+                });
+                brush.draw(Shape::Web { page: page.id(), rect: content, radii, picture: None });
             }
             Tag::Image => {
                 let node = &self.nodes[id];

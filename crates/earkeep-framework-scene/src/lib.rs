@@ -194,6 +194,15 @@ pub enum Shape {
         source: Rect,
         radii: [f32; 4],
     },
+    /// A page of the web. The system draws it under the window's own picture, which has a hole here, or gives a
+    /// `picture` of it. What was drawn before it is only seen where there is neither.
+    Web {
+        /// Which one, for who draws it.
+        page: u64,
+        rect: Rect,
+        radii: [f32; 4],
+        picture: Option<Image>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -300,6 +309,7 @@ impl Scene {
                 Shape::Image { image, rect, .. } => {
                     write!(out, "image {} of {}x{}", at(rect), image.width(), image.height()).unwrap();
                 }
+                Shape::Web { rect, radii, .. } => write!(out, "web page {}{}", at(rect), corners(radii)).unwrap(),
             }
             if prim.opacity < 1.0 {
                 write!(out, " opacity {}", (prim.opacity * 100.0).round() / 100.0).unwrap();

@@ -8,11 +8,13 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
+import android.graphics.PixelFormat;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -38,6 +40,8 @@ public final class EarkeepActivity extends NativeActivity {
     private static native void end();
 
     private Typing typing;
+    /** Read on the thread of the app. */
+    volatile EarkeepPages pages;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -45,6 +49,19 @@ public final class EarkeepActivity extends NativeActivity {
         System.loadLibrary(libraryName());
         super.onCreate(state);
         getWindow().setDecorFitsSystemWindows(false);
+        // NativeActivity takes the surface of the window, and views are then not drawn. The app draws on one of its own
+        // over them instead, so that pages of the web can be seen through it. NativeActivity still tells the app of it.
+        getWindow().takeSurface(null);
+        getWindow().setFormat(PixelFormat.RGBA_8888);
+        pages = new EarkeepPages(this);
+        ViewGroup.LayoutParams all =
+            new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        addContentView(pages, all);
+        SurfaceView surface = new SurfaceView(this);
+        surface.setZOrderOnTop(true);
+        surface.getHolder().setFormat(PixelFormat.RGBA_8888);
+        surface.getHolder().addCallback(this);
+        addContentView(surface, all);
         typing = new Typing();
         addContentView(typing, new ViewGroup.LayoutParams(1, 1));
         getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {

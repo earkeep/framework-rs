@@ -238,6 +238,7 @@ pub fn picture(tree: &Tree, body: &Value, turn: &mut dyn FnMut()) -> Answer {
         None => None,
     };
     let mut scene = tree.frame().scene;
+    crate::web::paint(&mut scene);
     scene.scale = if body["sharp"] == true { 2.0 } else { 1.0 };
     let mut image = earkeep_framework_render::screenshot(&scene).map_err(|e| e.to_string())?;
     if let Some(part) = part {

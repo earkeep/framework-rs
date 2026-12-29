@@ -5,7 +5,7 @@ use earkeep_framework_style::{Color, Sheet, State, Str, Style};
 use earkeep_framework_text::{Editor, Paragraph};
 
 use crate::{
-    Handler, Next, Painter, Role, Tree,
+    Handler, Next, Painter, Role, Tree, WebPage,
     animate::Look,
     motion::{Motion, Owner},
     pose::Font,
@@ -34,6 +34,8 @@ pub enum Tag {
     Embed,
     /// Draws itself, with an [`Attr::Draw`]. For waveforms, charts and grids.
     Canvas,
+    /// A page of the web, which the system draws. What is over it on the page is seen over it.
+    WebView,
     /// A string inside an element.
     Chars,
 }
@@ -73,6 +75,8 @@ pub enum Attr {
     /// An icon's SVG path.
     Path(Str),
     Tree(Option<Tree>),
+    /// What a `webview` shows.
+    Page(Option<WebPage>),
     /// The size of the icon's coordinates, `24` unless set.
     ViewBox(f32),
     /// Draws the icon's lines this wide instead of filling it.
@@ -125,6 +129,7 @@ kinds!(
     Draw,
     Path,
     Tree,
+    Page,
     ViewBox,
     Stroke,
     Range,
@@ -184,6 +189,7 @@ pub(crate) struct Attrs {
     pub tree: Option<Tree>,
     /// What the embedded tree looked like last.
     pub embedded: Option<Rc<Embedded>>,
+    pub page: Option<WebPage>,
     pub view_box: Option<f32>,
     pub stroke: Option<f32>,
     pub range: Option<crate::semantics::Range>,
@@ -344,7 +350,7 @@ impl Node {
     }
 
     pub fn is_control(&self) -> bool {
-        matches!(self.tag, Tag::Button | Tag::Input | Tag::TextArea | Tag::Checkbox | Tag::Embed)
+        matches!(self.tag, Tag::Button | Tag::Input | Tag::TextArea | Tag::Checkbox | Tag::Embed | Tag::WebView)
     }
 
     pub fn can_focus(&self) -> bool {

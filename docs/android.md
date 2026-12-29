@@ -44,6 +44,7 @@ crate-type = ["cdylib"]
 - The keyboard makes the page lower. With `under_keyboard()` it lies over the page instead, and `env(keyboard-inset-height)` is the room to leave at the end of what scrolls.
 - A finger scrolls, and goes on after a swipe. A long press is the right button. Two fingers zoom as the wheel with Ctrl does. What hears both `on:pointerdown` and `on:pointermove`, such as a slider, follows the finger instead. The focus moves when the finger lifts, so the keyboard does not come or go under it.
 - Back closes the keyboard, then what lies over the page. Then the page gets the key `BrowserBack`, and what does not take it leaves the app.
+- A `<webview>` only opens `https:` addresses: Android refuses `http:`, unless the manifest allows it. Every app may use the internet, as `scripts/android/AndroidManifest.xml` asks for it.
 - A tray, hotkeys, the main menu and the Dock are not there; an app that has them still compiles.
 
 ## Not there yet

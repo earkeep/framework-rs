@@ -43,6 +43,9 @@ swash = "0.2"
 wgpu = "31"
 winit = "0.30.13"
 jni = "0.22"
+libloading = "0.8"
+webview2-com = "0.39"
+windows = "0.62"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std"] }

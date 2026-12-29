@@ -11,7 +11,7 @@ use earkeep_framework_reactive as reactive;
 use earkeep_framework_render::{Gpu, WindowSurface};
 use earkeep_framework_scene::{Point, Rect, Scene, Svg};
 use earkeep_framework_style::{AnyToken, Cursor, Theme, token};
-use earkeep_framework_tree::{Button, Covered, Host, Modifiers, Next, NodeId, Tag, Tree};
+use earkeep_framework_tree::{Button, Covered, Host, Modifiers, Next, NodeId, Tag, Tree, WebPage};
 use earkeep_framework_view::{Root, Template, View};
 use winit::{
     application::ApplicationHandler,
@@ -33,6 +33,7 @@ use crate::{
     titlebar::{self, Control, Shown, Titlebar},
     touch::{Act, Touch},
     tray::Tray,
+    web,
     windows::{Pages, Wanted as WantedWindows, Windows},
 };
 
@@ -268,6 +269,7 @@ pub enum Wake {
     Tray,
     Hotkey(u32),
     Pilot(pilot::Request),
+    Web(web::Said),
     #[cfg(target_os = "android")]
     Android(crate::android::Said),
     #[cfg(target_os = "ios")]
@@ -289,6 +291,10 @@ fn listen(proxy: &EventLoopProxy<Wake>) {
             }
         }
     };
+    {
+        let pages = sender();
+        web::listen(move |said| pages(Wake::Web(said)));
+    }
     #[cfg(target_os = "android")]
     {
         let android = sender();
@@ -389,6 +395,17 @@ struct Open {
     is_hidden: bool,
     recording: Option<Recording>,
     touch: Touch,
+    /// The page of the web that has the keys.
+    web: Option<u64>,
+    /// The one under the pointer, and the one in which a button or a finger is down.
+    web_under: Option<u64>,
+    web_held: Option<u64>,
+    /// The list of a `<select>` that is open.
+    #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
+    choice: reactive::Value<Option<web::Choice>>,
+    /// How many fingers are on that one.
+    #[cfg(target_os = "android")]
+    web_fingers: usize,
     /// Whether the page was light when the system's bars were last told.
     #[cfg(any(target_os = "android", target_os = "ios"))]
     is_light: Option<bool>,
@@ -612,6 +629,11 @@ impl Running {
         if self.is_over {
             return;
         }
+        // There is nothing to draw on yet, or not now: `resumed` comes here when there is.
+        #[cfg(target_os = "android")]
+        if crate::android::app().native_window().is_none() {
+            return;
+        }
         // A page that opens or closes may ask for more. The limit keeps the app alive whatever it does.
         for _ in 0..100 {
             let mut wanted = self.windows.all();
@@ -716,6 +738,18 @@ impl Running {
             };
             template = Template::Fragment(vec![template, titlebar::controls(shown.clone(), Rc::new(act))]);
         }
+        #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
+        let choice = reactive::Value::new(None);
+        #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
+        {
+            let (tree, shown) = (tree.clone(), choice.clone());
+            let act = move |page, entry| {
+                shown.set(None);
+                web::choose(page, entry);
+            };
+            let list = web::choices(choice.clone(), move || tree.size().1, Rc::new(act));
+            template = Template::Fragment(vec![template, list]);
+        }
         let root = Root::new(&tree, &self.store, template);
         work();
         let title = {
@@ -758,6 +792,13 @@ impl Running {
             is_hidden: wanted.starts_hidden && !cfg!(any(target_os = "android", target_os = "ios")),
             recording: None,
             touch: Touch::default(),
+            web: None,
+            web_under: None,
+            web_held: None,
+            #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
+            choice,
+            #[cfg(target_os = "android")]
+            web_fingers: 0,
             #[cfg(any(target_os = "android", target_os = "ios"))]
             is_light: None,
         };
@@ -985,6 +1026,15 @@ impl Open {
             let (at, _) = page_of(&self.window, self.titlebar, self.is_under_keyboard);
             frame.scene = frame.scene.set_in(at.x, at.y, (width as f32 / scale, height as f32 / scale));
         }
+        web::paint(&mut frame.scene);
+        #[cfg(target_os = "windows")]
+        if let Some(visual) = web::under(&self.window, &frame.scene) {
+            // SAFETY: it is a visual, and the surface keeps it.
+            match unsafe { WindowSurface::in_visual(gpu, visual, (width, height)) } {
+                Ok(new) => *surface = new,
+                Err(error) => eprintln!("pages of the web cannot be shown: {error}"),
+            }
+        }
         surface.resize(gpu, (width, height));
         if !surface.draw(gpu, &frame.scene) {
             // Covered by other windows, or busy: look again in a while.
@@ -1002,12 +1052,126 @@ impl Open {
                 crate::ios::set_light(&self.window, is_light);
             }
         }
+        self.show_webs(&frame.scene);
         self.film(frame.scene);
         let tree = &self.tree;
         let place = accessible_at(&self.window, self.titlebar, self.is_under_keyboard);
         self.access.update_if_active(|| access::describe(tree, place));
         self.update_ime();
         self.update_cursor();
+    }
+
+    fn show_webs(&mut self, scene: &Scene) {
+        web::show(&self.window, &self.tree, scene, self.origin());
+        let now = self.tree.focused_web();
+        let before = std::mem::replace(&mut self.web, now);
+        if before != now {
+            web::focus(&self.window, before, now);
+        }
+    }
+    /// Where the page starts in the window.
+    fn origin(&self) -> Point {
+        let (page, _) = page_of(&self.window, self.titlebar, self.is_under_keyboard);
+        Point::new(page.x, page.y)
+    }
+    /// A page of the web was pressed and knows it. Here menus close and the focus moves, as with any press.
+    fn press_web(&mut self, web: u64, at: Point) {
+        let at = at - self.origin();
+        if self.tree.web_at(at) == Some(web) {
+            self.tree.pointer_pressed(at, Button::Left, Modifiers::NONE);
+            self.tree.pointer_cancelled();
+            #[cfg(target_os = "ios")]
+            self.follow_field();
+        }
+    }
+    /// Tells a page of the web of the pointer, where the system does not. One that a button was pressed in goes on to
+    /// follow it, also beside it.
+    fn point_web(&mut self) {
+        if !web::SENDS {
+            return;
+        }
+        let now = self.web_held.or_else(|| self.tree.web_at(self.pointer));
+        let before = std::mem::replace(&mut self.web_under, now);
+        if let Some(before) = before.filter(|_| before != now) {
+            web::send(before, self.origin(), web::Input::Leave);
+        }
+        if let Some(now) = now {
+            web::send(now, self.origin(), web::Input::Move { at: self.pointer, modifiers: self.modifiers });
+        }
+    }
+    /// Returns whether a page of the web takes the press.
+    fn press_in_web(&mut self, button: Button) -> bool {
+        let Some(web) = self.tree.web_at(self.pointer).filter(|_| web::SENDS) else { return false };
+        let (at, modifiers) = (self.pointer, self.modifiers);
+        self.tree.pointer_pressed(at, button, modifiers);
+        self.tree.pointer_cancelled();
+        self.web_held = Some(web);
+        self.point_web();
+        web::send(web, self.origin(), web::Input::Press { at, button, modifiers });
+        true
+    }
+    fn release_in_web(&mut self, button: Button) -> bool {
+        let Some(web) = self.web_held.take() else { return false };
+        web::send(web, self.origin(), web::Input::Release { at: self.pointer, button, modifiers: self.modifiers });
+        self.point_web();
+        true
+    }
+    /// Returns whether a page of the web takes the finger. All that come while one is on it are for it too.
+    #[cfg(target_os = "android")]
+    fn touch_web(&mut self, id: u64, phase: TouchPhase, at: Point) -> bool {
+        if phase == TouchPhase::Started && self.web_fingers == 0 && !self.touch.is_down() {
+            self.web_held = self.tree.web_at(at);
+            if self.web_held.is_some() {
+                self.tree.pointer_pressed(at, Button::Left, Modifiers::NONE);
+                self.tree.pointer_cancelled();
+                self.tree.pointer_left();
+            }
+        }
+        let Some(web) = self.web_held else { return false };
+        match phase {
+            TouchPhase::Started => self.web_fingers += 1,
+            TouchPhase::Ended => self.web_fingers = self.web_fingers.saturating_sub(1),
+            // It comes for each finger.
+            TouchPhase::Cancelled => self.web_fingers = 0,
+            TouchPhase::Moved => {}
+        }
+        web::send(web, self.origin(), web::Input::Touch { id, phase, at });
+        if self.web_fingers == 0 {
+            self.web_held = None;
+        }
+        true
+    }
+    /// Returns whether a page of the web takes the key. Those with Ctrl and the like are first for the shortcuts of
+    /// ours, and Escape for what lies over it.
+    fn type_in_web(&mut self, event: &winit::event::KeyEvent) -> bool {
+        use winit::keyboard::{Key, NamedKey};
+        let Some(web) = self.tree.focused_web().filter(|_| web::SENDS) else { return false };
+        let is_down = event.state == ElementState::Pressed;
+        let press = keys::press(event, self.modifiers);
+        #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
+        if let Some(list) = reactive::untracked(|| self.choice.get()) {
+            if is_down {
+                let page = list.page;
+                match list.key(&press.key) {
+                    Ok(chosen) => {
+                        self.choice.set(None);
+                        web::choose(page, chosen);
+                    }
+                    Err(list) => self.choice.set(Some(list)),
+                }
+            }
+            return true;
+        }
+        let is_ours = self.modifiers.ctrl
+            || self.modifiers.alt
+            || self.modifiers.meta
+            || matches!(event.logical_key, Key::Named(NamedKey::Escape))
+            || press.key.len() > 1 && press.key.starts_with('F') && press.key[1..].parse::<u8>().is_ok();
+        if is_ours && is_down && self.tree.key_pressed(press.clone()) {
+            return true;
+        }
+        web::send(web, self.origin(), web::Input::Key { press, key: event.physical_key, is_down });
+        true
     }
 
     #[cfg(target_os = "ios")]
@@ -1063,7 +1227,8 @@ impl Open {
     }
 
     fn update_cursor(&mut self) {
-        let cursor = self.tree.cursor();
+        let over = self.web_under.filter(|_| web::SENDS).and_then(web::cursor);
+        let cursor = over.unwrap_or_else(|| self.tree.cursor());
         if self.edge.is_none() && cursor != self.cursor {
             self.cursor = cursor;
             self.window.set_cursor(keys::cursor(cursor));
@@ -1095,8 +1260,18 @@ impl Open {
         let (tree, none) = (self.tree.clone(), Modifiers::NONE);
         for act in acts {
             match act {
-                Act::Press(at) => tree.finger_pressed(at),
-                Act::Move(at) => tree.pointer_moved(at, none),
+                Act::Press(at) => {
+                    self.pointer = at;
+                    if !self.press_in_web(Button::Left) {
+                        tree.finger_pressed(at);
+                    }
+                }
+                Act::Move(at) => {
+                    self.pointer = at;
+                    tree.pointer_moved(at, none);
+                    self.point_web();
+                }
+                Act::Release(_) if self.release_in_web(Button::Left) => tree.pointer_left(),
                 Act::Release(at) => {
                     tree.pointer_released(at, Button::Left, none);
                     // No finger stays above the page, so nothing stays as if it was pointed at.
@@ -1121,6 +1296,10 @@ impl Open {
                     }
                 }
                 Act::Cancel => tree.pointer_cancelled(),
+                Act::Scroll { at, by } if web::SENDS && tree.web_at(at).is_some() => {
+                    let web = tree.web_at(at).expect("asked above");
+                    web::send(web, self.origin(), web::Input::Wheel { at, by, is_exact: true, modifiers: none });
+                }
                 Act::Scroll { at, by } => {
                     let has_scrolled = tree.wheel_scrolls(at, by, none);
                     if !has_scrolled && self.touch.is_flung() {
@@ -1379,6 +1558,54 @@ impl Running {
         }
     }
 
+    fn hear_web(&mut self, said: web::Said) {
+        use web::Said;
+        match said {
+            Said::Heard(page, heard) => {
+                if let Some(page) = WebPage::find(page) {
+                    page.heard(heard);
+                }
+            }
+            // It is in one window, and the others have nothing there.
+            Said::Pressed(page, at) => {
+                let window = web::window_of(page);
+                self.open
+                    .iter_mut()
+                    .filter(|open| Some(open.window.id()) == window)
+                    .for_each(|open| open.press_web(page, at));
+            }
+            Said::Open(url) => {
+                if let Some(open) = self.front().map(|at| &self.open[at]) {
+                    open.tree.browse(&url);
+                }
+            }
+            Said::May(page, url, number) => {
+                let may = WebPage::find(page).is_some_and(|page| page.allows(&url));
+                web::answer(page, &url, number, may);
+            }
+            Said::Cursor(page, cursor) => {
+                web::set_cursor(page, cursor);
+                self.open.iter_mut().filter(|open| open.web_under == Some(page)).for_each(Open::update_cursor);
+            }
+            #[cfg(not(all(unix, not(any(target_vendor = "apple", target_os = "android")))))]
+            Said::Choose(..) => {}
+            #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
+            Said::Choose(page, at, entries) => {
+                let window = web::window_of(page);
+                if let Some(open) = self.open.iter().find(|open| Some(open.window.id()) == window) {
+                    open.choice.set(web::choice(page, at, entries, open.origin()));
+                }
+            }
+            Said::Painted(page) => {
+                let window = web::window_of(page);
+                self.open
+                    .iter()
+                    .filter(|open| Some(open.window.id()) == window)
+                    .for_each(|open| open.window.request_redraw());
+            }
+        }
+    }
+
     fn close(&mut self, events: &ActiveEventLoop) {
         self.is_over = true;
         self.end();
@@ -1390,6 +1617,7 @@ impl Running {
     fn end(&mut self) {
         // Views first, then services: each may still use what is below it.
         self.open.drain(..).for_each(Open::end);
+        web::end();
         self.desktop = Desktop::new(Wanted::default());
         self.store.end();
     }
@@ -1447,6 +1675,7 @@ impl ApplicationHandler<Wake> for Running {
             Wake::Ios(said) => return self.open.iter_mut().for_each(|open| open.hear(said.clone())),
             Wake::Quit => return self.close(events),
             Wake::Pilot(request) => return self.asked(request),
+            Wake::Web(said) => return self.hear_web(said),
             Wake::Tray => return self.desktop.clicked().into_iter().for_each(|act| act()),
             Wake::Hotkey(id) => return self.desktop.pressed(id).into_iter().for_each(|act| act()),
             Wake::Menu(id) => {
@@ -1532,7 +1761,9 @@ impl ApplicationHandler<Wake> for Running {
                 open.tree.set_reduced_motion(reduced_motion());
                 earkeep_framework_view::set_reduced_motion(reduced_motion());
                 open.arrange();
+                web::window_changed(&open.window, open.web);
             }
+            WindowEvent::Moved(_) => web::window_changed(&open.window, open.web),
             WindowEvent::ModifiersChanged(now) => {
                 let state = now.state();
                 open.modifiers = Modifiers {
@@ -1548,6 +1779,7 @@ impl ApplicationHandler<Wake> for Running {
                     self.close(events);
                 }
             }
+            WindowEvent::KeyboardInput { event, is_synthetic: false, .. } if open.type_in_web(&event) => {}
             WindowEvent::KeyboardInput { event, is_synthetic: false, .. } => {
                 let press = keys::press(&event, modifiers);
                 match event.state {
@@ -1567,10 +1799,16 @@ impl ApplicationHandler<Wake> for Running {
                 let at = position.to_logical::<f32>(open.window.scale_factor());
                 open.pointer = Point::new(at.x, at.y);
                 tree.pointer_moved(open.pointer, modifiers);
+                open.point_web();
                 open.update_cursor();
                 open.update_edge();
             }
-            WindowEvent::CursorLeft { .. } => tree.pointer_left(),
+            WindowEvent::CursorLeft { .. } => {
+                tree.pointer_left();
+                if let Some(web) = open.web_under.take() {
+                    web::send(web, open.origin(), web::Input::Leave);
+                }
+            }
             WindowEvent::MouseInput { state, button, .. } => {
                 let button = match button {
                     MouseButton::Left => Button::Left,
@@ -1580,6 +1818,8 @@ impl ApplicationHandler<Wake> for Running {
                 };
                 match state {
                     ElementState::Pressed if open.press_window(button) => {}
+                    ElementState::Pressed if open.press_in_web(button) => {}
+                    ElementState::Released if open.release_in_web(button) => {}
                     ElementState::Pressed => tree.pointer_pressed(open.pointer, button, modifiers),
                     ElementState::Released => tree.pointer_released(open.pointer, button, modifiers),
                 }
@@ -1591,10 +1831,16 @@ impl ApplicationHandler<Wake> for Running {
                 let at = touch.location.to_logical::<f32>(open.window.scale_factor());
                 let (page, _) = page_of(&open.window, open.titlebar, open.is_under_keyboard);
                 let (at, now) = (Point::new(at.x - page.x, at.y - page.y), clock::now());
+                #[cfg(target_os = "android")]
+                if open.touch_web(touch.id, touch.phase, at) {
+                    return;
+                }
                 let acts = match touch.phase {
                     // A finger that rests on a text asks for its menu, also where nothing scrolls.
                     TouchPhase::Started => open.touch.down(touch.id, at, now, || {
-                        tree.scrolls_by_touch(at) || cfg!(target_os = "ios") && tree.wants_text_menu(at)
+                        tree.scrolls_by_touch(at)
+                            || web::SENDS && tree.web_at(at).is_some()
+                            || cfg!(target_os = "ios") && tree.wants_text_menu(at)
                     }),
                     TouchPhase::Moved => open.touch.moved(touch.id, at, now),
                     TouchPhase::Ended => open.touch.up(touch.id, at, now),
@@ -1603,6 +1849,7 @@ impl ApplicationHandler<Wake> for Running {
                 open.act(acts);
             }
             WindowEvent::MouseWheel { delta, .. } => {
+                let is_exact = matches!(delta, MouseScrollDelta::PixelDelta(_));
                 let delta = match delta {
                     MouseScrollDelta::LineDelta(x, y) => Point::new(-x * 40.0, -y * 40.0),
                     MouseScrollDelta::PixelDelta(by) => {
@@ -1610,7 +1857,13 @@ impl ApplicationHandler<Wake> for Running {
                         Point::new(-by.x, -by.y)
                     }
                 };
-                tree.wheel(open.pointer, delta, modifiers);
+                match tree.web_at(open.pointer).filter(|_| web::SENDS) {
+                    Some(web) => {
+                        let wheel = web::Input::Wheel { at: open.pointer, by: delta, is_exact, modifiers };
+                        web::send(web, open.origin(), wheel);
+                    }
+                    None => tree.wheel(open.pointer, delta, modifiers),
+                }
             }
             _ => {}
         }
@@ -1630,6 +1883,7 @@ impl ApplicationHandler<Wake> for Running {
             return self.close(events);
         }
         self.arrange(events);
+        web::tidy();
         let has_new_styles = self.live.poll();
         let mut wakes = vec![self.live.interval().map(|i| clock::now() + i), self.asked.as_ref().map(|a| a.deadline)];
         for open in &mut self.open {

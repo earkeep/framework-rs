@@ -1,5 +1,5 @@
 use bytemuck::{Pod, Zeroable};
-use earkeep_framework_scene::{Affine, Fill, Prim, Rect, Scene, Shape};
+use earkeep_framework_scene::{Affine, Fill, Image, Prim, Rect, Scene, Shape};
 use earkeep_framework_style::Color;
 
 use crate::atlas::{Atlas, Place};
@@ -63,6 +63,12 @@ impl Instance {
     pub fn is_mask(&self) -> bool {
         self.place[3] == MASK
     }
+    pub fn is_hole(&self) -> bool {
+        self.place[3] == HOLE
+    }
+    pub fn is_page(&self) -> bool {
+        self.place[3] == PAGE
+    }
     pub fn is_picture(&self) -> bool {
         self.place[3] == PICTURE
     }
@@ -104,6 +110,8 @@ const INSET_SHADOW: f32 = 6.0;
 const BACKDROP: f32 = 7.0;
 const RIM: f32 = 8.0;
 const PICTURE: f32 = 9.0;
+const HOLE: f32 = 10.0;
+const PAGE: f32 = 11.0;
 
 /// A `backdrop-filter` among the instances, for [`crate::glass`].
 pub struct Backdrop {
@@ -156,13 +164,16 @@ pub struct Collected {
     pub backdrops: Vec<Backdrop>,
     /// At which instance each primitive starts, and where the last one ends.
     pub marks: Vec<usize>,
+    /// The pictures of the pages of the web, in the order of their instances.
+    pub pages: Vec<(u64, Image)>,
 }
 
-/// `frame` is the size of the target in pixels.
-pub fn collect(scene: &Scene, from: usize, atlas: &mut Atlas, frame: (u32, u32)) -> Collected {
+/// `frame` is the size of the target in pixels. `cuts` says whether pages of the web are seen through it.
+pub fn collect(scene: &Scene, from: usize, atlas: &mut Atlas, frame: (u32, u32), cuts: bool) -> Collected {
     let scale = scene.scale;
     let mut out = Vec::with_capacity(scene.prims.len());
     let mut backdrops = Vec::new();
+    let mut pages = Vec::new();
     let window = Rect::new(0.0, 0.0, scene.size.0, scene.size.1);
     let mut marks = vec![0; from];
     for prim in &scene.prims[from..] {
@@ -300,10 +311,20 @@ pub fn collect(scene: &Scene, from: usize, atlas: &mut Atlas, frame: (u32, u32))
                 it.source = part_of(&place, source);
                 out.push(it);
             }
+            Shape::Web { page, rect, radii, picture: Some(picture) } => {
+                let mut it = Instance { radii: *radii, ..Instance::new(*rect, prim, PAGE) };
+                it.source = [0.0, 0.0, picture.width() as f32, picture.height() as f32];
+                out.push(it);
+                pages.push((*page, picture.clone()));
+            }
+            Shape::Web { rect, radii, .. } if cuts => {
+                out.push(Instance { radii: *radii, ..Instance::new(*rect, prim, HOLE) });
+            }
+            Shape::Web { .. } => {}
         }
     }
     marks.push(out.len());
-    Collected { list: out, backdrops, marks }
+    Collected { list: out, backdrops, marks, pages }
 }
 
 fn part_of(place: &Place, source: &Rect) -> [f32; 4] {

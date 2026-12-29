@@ -42,7 +42,7 @@ roles! {
     Slider "slider", RadioGroup "radiogroup", ComboBox "combobox", ListBox "listbox", Option "option",
     Tooltip "tooltip", Separator "separator", MenuBar "menubar", MenuItemCheckbox "menuitemcheckbox",
     MenuItemRadio "menuitemradio", SpinButton "spinbutton", Tree "tree", TreeItem "treeitem", Grid "grid", Row "row",
-    GridCell "gridcell", ColumnHeader "columnheader",
+    GridCell "gridcell", ColumnHeader "columnheader", Document "document",
 }
 
 impl Role {
@@ -224,6 +224,7 @@ impl Inner {
             Tag::Icon => node.attrs.label.as_ref().map(|_| Role::Image),
             Tag::Form => Some(Role::Form),
             Tag::Layer => node.attrs.modal.then_some(Role::Dialog),
+            Tag::WebView => Some(Role::Document),
             Tag::Canvas => node.attrs.label.as_ref().map(|_| Role::Image),
             Tag::Box | Tag::Span | Tag::Embed => node.attrs.label.as_ref().map(|_| Role::Group),
         });

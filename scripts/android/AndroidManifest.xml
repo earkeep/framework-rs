@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- `scripts/android.sh` fills in @ID@, @TITLE@ and @LIBRARY@. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="@ID@">
+    <!-- For a <webview>, and what an app itself gets from the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x400003" android:required="false" />
     <!-- Without enableOnBackInvokedCallback="false" the system leaves the app on Back, and does not ask it. -->
     <application

@@ -73,6 +73,7 @@ impl LayoutPartialTree for Inner {
                 | Tag::Checkbox
                 | Tag::Icon
                 | Tag::Canvas
+                | Tag::WebView
                 | Tag::Image => tree.leaf(key, inputs),
                 _ => match of.taffy.display {
                     taffy::Display::Flex => compute_flexbox_layout(tree, node, inputs),

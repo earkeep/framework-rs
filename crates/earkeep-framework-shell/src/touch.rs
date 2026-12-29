@@ -195,6 +195,10 @@ impl Touch {
         vec![Act::Scroll { at, by }]
     }
 
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub fn is_down(&self) -> bool {
+        !self.fingers.is_empty()
+    }
     pub fn is_flung(&self) -> bool {
         self.fling.is_some()
     }

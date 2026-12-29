@@ -51,6 +51,7 @@ jobs:
           scripts/android.sh build -p todos
           scripts/android.sh build -p todos --bin todos-gallery
           scripts/android.sh build -p kits --bin kits-gallery
+          scripts/android.sh build -p browser
       # Thread locals are made in another way there, and the lint asks for `const` where there can be none.
       - run: cargo clippy -p earkeep-framework-shell --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
 
@@ -64,6 +65,7 @@ jobs:
           scripts/ios.sh build -p todos --bin todos-gallery
           scripts/ios.sh build -p kits
           scripts/ios.sh build -p kits --bin kits-gallery
+          scripts/ios.sh build -p browser
       - run: cargo clippy -p earkeep-framework-shell --target aarch64-apple-ios-sim -- -D warnings
 
   oldest-rust:

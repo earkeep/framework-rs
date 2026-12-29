@@ -3,7 +3,7 @@ use std::{ops::Range, rc::Rc};
 use earkeep_framework_reactive::Value;
 use earkeep_framework_scene::Picture;
 use earkeep_framework_style::{IntoStyles, Str, Style};
-use earkeep_framework_tree::{Attr, AttrKind, Draw, ElementRef, Event, Handler, On, Role, Tag, Tree};
+use earkeep_framework_tree::{Attr, AttrKind, Draw, ElementRef, Event, Handler, On, Role, Tag, Tree, WebPage};
 
 use crate::{Callback, IntoTemplate, Template};
 
@@ -118,6 +118,8 @@ impl El {
         path(Path: Str),
         /// What an `embed` shows.
         tree(Tree: Option<Tree>),
+        /// What a `webview` shows.
+        page(Page: Option<WebPage>),
         viewbox(ViewBox: f32),
         stroke(Stroke: f32),
         /// Where a slider or a progress bar is, and between what.

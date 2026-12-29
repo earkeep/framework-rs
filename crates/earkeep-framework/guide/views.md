@@ -63,7 +63,7 @@ There is no list yet that makes only the rows in sight. A thousand rows are fine
 
 ## Elements
 
-`<box>`, `<text>`, `<button>`, `<input>`, `<textarea>`, `<form>`, `<icon>`, `<image>`, `<layer>` for what lies over the page, and `<canvas>` to draw by hand. `role`, `label` and the state attributes are what a screen reader hears. A button without words or a `label` does not compile.
+`<box>`, `<text>`, `<button>`, `<input>`, `<textarea>`, `<form>`, `<icon>`, `<image>`, `<layer>` for what lies over the page, `<canvas>` to draw by hand, and `<webview>` for [a page of the web](#pages-of-the-web). `role`, `label` and the state attributes are what a screen reader hears. A button without words or a `label` does not compile.
 
 The state attributes are `checked`, `disabled`, `range`, and:
 
@@ -72,3 +72,44 @@ The state attributes are `checked`, `disabled`, `range`, and:
 - `expanded`, `chosen` (ARIA's `selected`), `level` (from 1, in a tree) and `sort={Sort::Ascending}` (on a column header).
 
 Roles are ARIA's names, such as `menubar`, `menuitemcheckbox`, `menuitemradio`, `spinbutton`, `tree`, `treeitem`, `grid`, `row`, `gridcell` and `columnheader`. A role says what an element is; the keyboard of it is the component's work.
+
+### Pages of the web
+
+`<webview>` shows a `WebPage`, drawn by what the system has for it: WebKit on macOS and iOS, WebView2 on Windows, WebKitGTK on Linux and the `WebView` of Android. It is laid out and styled as any element, and needs a `label`.
+
+```rust
+# use earkeep_framework::prelude::*;
+pub struct Help {
+    page: WebPage,
+}
+impl Default for Help {
+    fn default() -> Self {
+        let page = WebPage::url("https://docs.example.com/")
+            .allow(|url| url.starts_with("https://docs.example.com/"))
+            .on_message(|text| println!("the page says {text}"));
+        Self { page }
+    }
+}
+#[view]
+impl View for Help {
+    fn render(self: Rc<Self>) -> Template {
+        template! {
+            <box style={css! { display: flex; flex-direction: column; height: 100%; }}>
+                <button disabled={!self.page.can_go_back()} on:click={|_| self.page.back()}>"Back"</button>
+                <text>{self.page.error().unwrap_or_else(|| self.page.title())}</text>
+                <webview label="Help" page={self.page.clone()} style={css! { flex: 1; border-radius: 12px; }} />
+            </box>
+        }
+    }
+}
+# fn main() {}
+```
+
+- `WebPage::html("…")` is a page written in the app. `go` and `show` replace what is there; `back`, `forward`, `reload` and `stop` are what a browser has.
+- `address()`, `title()`, `is_loading()`, `can_go_back()`, `can_go_forward()` and `error()` are read live.
+- `run("…")` runs a script in the page. With `on_message`, the page has `window.earkeep.send("…")`. Any site that is shown can call it, so take its texts as you would take those of a stranger, and use `allow` to stay on sites that are yours.
+- The page lives as long as its `WebPage`. Keep that in the view or a ViewModel, and it is as it was when its element comes back. It is seen in one place at a time.
+- Menus, dialogs and anything else can lie over the page. Links that want a window of their own open in the person's browser.
+- Screenshots, recordings, tests and the gallery have a box with a globe in its place, except on Linux, where screenshots and recordings of a window have the page. Elsewhere glass over a page shows a plain colour and not the page.
+- On Linux a person needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu), and on Windows the WebView2 Runtime, which Windows 11 has. They are only looked for when there is a page to show, and it takes nothing more to build the app. Without them `error()` says what is missing.
+- On Android the frames in a page can call `window.earkeep.send("…")` too. Elsewhere only the page itself can.

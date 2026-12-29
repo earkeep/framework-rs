@@ -1,4 +1,5 @@
-struct Globals { size: vec2f, scale: f32, unused: f32 }
+// `paper` is what is behind glass where there is a hole.
+struct Globals { size: vec2f, scale: f32, paper: u32 }
 @group(0) @binding(0) var<uniform> globals: Globals;
 @group(0) @binding(1) var masks: texture_2d<f32>;
 @group(0) @binding(2) var images: texture_2d<f32>;
@@ -198,7 +199,8 @@ fn backdrop(it: Item, in: Pixel, pixel: f32) -> vec4f {
     // `stops` is the part of the window that `source` of the texture shows.
     let at = it.source.xy + (world - it.stops.xy) / it.stops.zw * it.source.zw;
     let uv = clamp(at, it.source.xy + 0.5, it.source.xy + it.source.zw - 0.5) / vec2f(textureDimensions(behind));
-    var rgb = textureSampleLevel(behind, smooth_sampler, uv, 0.0).rgb;
+    let seen = textureSampleLevel(behind, smooth_sampler, uv, 0.0);
+    var rgb = seen.rgb + color(globals.paper).rgb * (1.0 - seen.a);
     // As `saturate()` of CSS mixes them.
     rgb = mix(vec3f(dot(rgb, vec3f(0.213, 0.715, 0.072))), rgb, it.more.y);
     rgb = clamp(rgb * it.more.z, vec3f(0.0), vec3f(1.0));
@@ -237,6 +239,12 @@ fn fragment(in: Pixel) -> @location(0) vec4f {
         }
     } else if kind < 2.5 {
         out = color(it.colors.x) * textureSampleLevel(masks, smooth_sampler, place_in(it, in.local, textureDimensions(masks)), 0.0).r;
+    } else if kind > 10.5 {
+        let page = textureSampleLevel(picture, smooth_sampler, place_in(it, in.local, textureDimensions(picture)), 0.0);
+        out = page * clamp(0.5 - rounded(in.local, it.rect, it.radii) / pixel, 0.0, 1.0);
+    } else if kind > 9.5 {
+        // How much of what is there goes away.
+        out = vec4f(clamp(0.5 - rounded(in.local, it.rect, it.radii) / pixel, 0.0, 1.0));
     } else if kind > 8.5 {
         out = textureLoad(picture, vec2i(in.position.xy), 0);
     } else if kind > 7.5 {

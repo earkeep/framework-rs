@@ -1,6 +1,6 @@
 use std::{fmt, sync::OnceLock};
 
-use earkeep_framework_scene::{Image, Scene};
+use earkeep_framework_scene::{Image, Scene, Shape};
 
 use crate::Renderer;
 
@@ -65,6 +65,10 @@ fn asked() -> wgpu::InstanceDescriptor {
         // The Vulkan of the emulator crashes when things are given names, which wgpu does in debug builds.
         asked.flags |= wgpu::InstanceFlags::DISCARD_HAL_LABELS;
     }
+    if cfg!(target_os = "windows") {
+        // Only this one draws where there can be something under it, as a page of the web is.
+        asked.backends = wgpu::Backends::DX12;
+    }
     #[cfg(all(target_os = "ios", target_abi = "sim"))]
     crate::simulator::without_indirect_commands();
     asked
@@ -75,6 +79,10 @@ pub struct WindowSurface {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     renderer: Renderer,
+    /// How what is under the window's picture can show through it, if it can. The shell puts pages of the web there.
+    clear: Option<wgpu::CompositeAlphaMode>,
+    /// For a window that nothing shows through.
+    solid: wgpu::CompositeAlphaMode,
 }
 
 impl WindowSurface {
@@ -95,6 +103,23 @@ impl WindowSurface {
             }
         };
         let gpu = gpu.as_ref().expect("made above");
+        Self::on(gpu, surface, size, cfg!(any(target_vendor = "apple", target_os = "android")))
+    }
+
+    /// Draws into a visual of DirectComposition, so that there can be others under it.
+    ///
+    /// # Safety
+    ///
+    /// `visual` has to be an `IDCompositionVisual`. The surface keeps it.
+    #[cfg(target_os = "windows")]
+    pub unsafe fn in_visual(gpu: &Gpu, visual: *mut std::ffi::c_void, size: (u32, u32)) -> Result<Self, GpuError> {
+        let target = wgpu::SurfaceTargetUnsafe::CompositionVisual(visual);
+        // SAFETY: it is one, as whoever calls this says.
+        let surface = unsafe { gpu.instance.create_surface_unsafe(target) }.map_err(fail)?;
+        Self::on(gpu, surface, size, true)
+    }
+
+    fn on(gpu: &Gpu, surface: wgpu::Surface<'static>, size: (u32, u32), can_cut: bool) -> Result<Self, GpuError> {
         let mut config = surface
             .get_default_config(&gpu.adapter, size.0.max(1), size.1.max(1))
             .ok_or_else(|| GpuError("it cannot draw into this window".into()))?;
@@ -104,7 +129,14 @@ impl WindowSurface {
         config.desired_maximum_frame_latency = 1;
         surface.configure(&gpu.device, &config);
         let renderer = Renderer::new(gpu, config.format);
-        Ok(Self { surface, config, renderer })
+        let modes = surface.get_capabilities(&gpu.adapter).alpha_modes;
+        // The surface of Android is clear by itself, and its Vulkan calls that inherited.
+        let clear = [wgpu::CompositeAlphaMode::PreMultiplied, wgpu::CompositeAlphaMode::Inherit]
+            .into_iter()
+            .find(|mode| modes.contains(mode))
+            .filter(|_| can_cut);
+        let solid = config.alpha_mode;
+        Ok(Self { surface, config, renderer, clear, solid })
     }
 
     pub fn resize(&mut self, gpu: &Gpu, (width, height): (u32, u32)) {
@@ -117,6 +149,15 @@ impl WindowSurface {
     /// Returns false if the window could not take a picture now, and should be asked again.
     pub fn draw(&mut self, gpu: &Gpu, scene: &Scene) -> bool {
         use wgpu::CurrentSurfaceTexture as Current;
+        let has_web = scene.prims.iter().any(|p| matches!(p.shape, Shape::Web { picture: None, .. }));
+        let clear = self.clear.filter(|_| has_web);
+        let cuts = clear.is_some();
+        if cuts != self.renderer.cuts {
+            // The system has less to do for a window that nothing shows through.
+            self.renderer.cuts = cuts;
+            self.config.alpha_mode = clear.unwrap_or(self.solid);
+            self.surface.configure(&gpu.device, &self.config);
+        }
         let mut current = self.surface.get_current_texture();
         if matches!(current, Current::Outdated | Current::Lost) {
             self.surface.configure(&gpu.device, &self.config);
@@ -142,6 +183,12 @@ impl Offscreen {
     /// The size is in pixels.
     pub fn new(gpu: &Gpu, size: (u32, u32)) -> Self {
         Self { texture: Self::texture(gpu, size), renderer: Renderer::new(gpu, Self::FORMAT) }
+    }
+
+    /// Leaves out pages of the web, as in a window: nothing is there, and what is over them is.
+    pub fn with_holes(mut self) -> Self {
+        self.renderer.cuts = true;
+        self
     }
 
     fn texture(gpu: &Gpu, (width, height): (u32, u32)) -> wgpu::Texture {

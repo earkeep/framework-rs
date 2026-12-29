@@ -41,6 +41,7 @@ path = "ios/my-app.rs"
 - `HOME` and the current folder are `Library/Application Support` of the app, since iOS lets nobody write above it.
 - The window has the whole screen, whatever size was asked for. The bars, the keyboard and touches are as [on Android](android.md#what-is-different-there), without its Back.
 - iOS itself writes in the inputs: it corrects words, starts sentences with a capital, composes Chinese and Japanese and takes dictation. A finger that rests on an input, or taps a word twice, gets iOS's menu with Cut, Copy and Paste, unless the page has an `on:contextmenu` there.
+- A `<webview>` only opens `https:` addresses: iOS refuses `http:`, unless the `Info.plist` allows it.
 - A tray, hotkeys, the main menu and the Dock are not there; an app that has them still compiles.
 
 ## Not there yet

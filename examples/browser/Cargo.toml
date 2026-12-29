@@ -1,0 +1,26 @@
+[package]
+name = "browser"
+description = "Pages of the web in an app: a sample app of earkeep-framework"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+earkeep-framework.workspace = true
+earkeep-framework-native.workspace = true
+
+# On Android a program is a library: `scripts/android.sh run -p browser`.
+[[example]]
+name = "browser-android"
+path = "android/browser.rs"
+crate-type = ["cdylib"]
+
+# On iOS it is an app that starts in a folder of its own: `scripts/ios.sh run -p browser`.
+[[example]]
+name = "browser-ios"
+path = "ios/browser.rs"
+
+[lints]
+workspace = true
