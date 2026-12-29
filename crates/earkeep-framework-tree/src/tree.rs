@@ -594,6 +594,10 @@ impl Tree {
                 AttrKind::Path => attrs.path = "".into(),
                 AttrKind::Range => attrs.range = None,
                 AttrKind::Modal => attrs.modal = false,
+                AttrKind::KeepsPlace => {
+                    attrs.keeps_place = None;
+                    s.nodes[id].seen.clear();
+                }
                 AttrKind::Decorative => attrs.decorative = false,
                 AttrKind::Caret => s.set(id, Attr::Caret(None)),
                 AttrKind::Selected => attrs.selected = None,
@@ -835,6 +839,7 @@ impl Inner {
             Attr::Stroke(width) => node.attrs.stroke = Some(width),
             Attr::Range(range) => node.attrs.range = range,
             Attr::Modal(on) => node.attrs.modal = on,
+            Attr::KeepsPlace(on) => node.attrs.keeps_place = Some(on),
             Attr::Decorative(on) => node.attrs.decorative = on,
             Attr::Caret(at) => {
                 if std::mem::replace(&mut node.attrs.caret, at) != at {

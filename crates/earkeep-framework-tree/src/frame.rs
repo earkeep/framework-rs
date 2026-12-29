@@ -181,9 +181,12 @@ impl Inner {
             let inner = exact.inset(borders);
             node.content = (inner.w + node.layout.scroll_width(), inner.h + node.layout.scroll_height());
         }
+        let moved = self.moved_since_seen(id);
         let node = &mut self.nodes[id];
         let limit = node.scroll_limit();
-        node.scroll = Point::new(node.scroll.x.clamp(0.0, limit.x), node.scroll.y.clamp(0.0, limit.y));
+        node.scroll = Point::new(node.scroll.x.clamp(0.0, limit.x), (node.scroll.y + moved).clamp(0.0, limit.y));
+        self.look_at_seen(id);
+        let node = &mut self.nodes[id];
 
         let inner = rect.inset(node.borders());
         let mut inside = clip;
@@ -224,6 +227,56 @@ impl Inner {
             // Positioned by this element, but it fades and moves with the one it is in.
             let around = self.nodes[child].parent.map_or(placed.clone(), |p| self.nodes[p].placed.clone());
             self.place(child, from, inside, &around);
+        }
+    }
+
+    /// How much further down the first is that was seen in a box that keeps its place, and is still there.
+    fn moved_since_seen(&self, id: NodeId) -> f32 {
+        let place = |of: NodeId| {
+            let (mut at, mut y) = (of, 0.0);
+            while at != id {
+                let node = self.nodes.get(at)?;
+                if node.taffy.display == taffy::Display::None {
+                    return None;
+                }
+                y += node.layout.location.y;
+                at = node.parent?;
+            }
+            Some(y)
+        };
+        self.nodes[id].seen.iter().find_map(|(of, was)| Some(place(*of)? - was)).unwrap_or(0.0)
+    }
+
+    fn look_at_seen(&mut self, id: NodeId) {
+        let node = &self.nodes[id];
+        if node.attrs.keeps_place != Some(true) {
+            if !node.seen.is_empty() {
+                self.nodes[id].seen.clear();
+            }
+            return;
+        }
+        let [top, _, bottom, _] = node.borders();
+        let view = node.scroll.y + top..node.scroll.y + node.layout.size.height - bottom;
+        let mut seen = std::mem::take(&mut self.nodes[id].seen);
+        seen.clear();
+        self.find_seen(id, 0.0, &view, &mut seen);
+        self.nodes[id].seen = seen;
+    }
+
+    fn find_seen(&self, id: NodeId, top: f32, view: &std::ops::Range<f32>, seen: &mut Vec<(NodeId, f32)>) {
+        for &child in &self.nodes[id].boxes {
+            let node = &self.nodes[child];
+            let y = top + node.layout.location.y;
+            let is_seen = node.layout.size.height > 0.0 && y < view.end && y + node.layout.size.height > view.start;
+            let is_hidden = node.taffy.display == taffy::Display::None || node.taffy.position.is_out_of_flow();
+            if !is_seen || is_hidden || node.gone || node.attrs.keeps_place == Some(false) {
+                continue;
+            }
+            // Of what is cut off, what is in it counts first, as in browsers: something may come above that as well.
+            if y < view.start || y + node.layout.size.height > view.end {
+                self.find_seen(child, y, view, seen);
+            }
+            seen.push((child, y));
         }
     }
 

@@ -91,6 +91,9 @@ pub enum Attr {
     Range(Option<crate::semantics::Range>),
     /// Keeps focus and the pointer inside this layer.
     Modal(bool),
+    /// What is read in a box that scrolls stays where it is seen when something above it comes, goes or grows. On what
+    /// is in such a box, `false` says to go by what is next to it instead, as for a spinner above the rows it loads.
+    KeepsPlace(bool),
     /// Not visible to screen readers.
     Decorative(bool),
     /// Where the caret is in a `text`, in bytes. It shows while the focus is on the text or on
@@ -143,6 +146,7 @@ kinds!(
     Stroke,
     Range,
     Modal,
+    KeepsPlace,
     Decorative,
     Caret,
     Selected,
@@ -261,6 +265,7 @@ pub(crate) struct Attrs {
     pub stroke: Option<f32>,
     pub range: Option<crate::semantics::Range>,
     pub modal: bool,
+    pub keeps_place: Option<bool>,
     pub decorative: bool,
     pub caret: Option<usize>,
     pub selected: Option<Range<usize>>,
@@ -357,6 +362,8 @@ pub(crate) struct Node {
     pub editor: Option<Editor>,
 
     pub scroll: Point,
+    /// What is seen in it from the top on, and how far down in the content, if it keeps its place.
+    pub seen: Vec<(NodeId, f32)>,
     pub content: (f32, f32),
     pub placed: Placed,
     /// What clips the children.
@@ -400,6 +407,7 @@ impl Node {
             span_owners: vec![],
             editor: matches!(tag, Tag::Input | Tag::TextArea).then(|| Editor::new(tag == Tag::TextArea)),
             scroll: Point::default(),
+            seen: vec![],
             content: (0.0, 0.0),
             placed: Placed::default(),
             inside: Clip::new(Rect::default()),

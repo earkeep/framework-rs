@@ -313,6 +313,74 @@ fn scrolling() {
     assert_eq!(p.0.scroll_position(list).0.y, 200.0);
 }
 
+#[test]
+fn what_is_read_stays_when_something_comes_above_it() {
+    let p = Page::new();
+    let list = p.el(p.0.root(), Tag::Box, "height: 100px; overflow-y: auto");
+    p.0.set(list, Attr::KeepsPlace(true));
+    // In a box of their own, as a list with a heading has them.
+    let group = p.el(list, Tag::Box, "");
+    let mut rows: Vec<_> = (0..10).map(|_| p.el(group, Tag::Box, "height: 30px")).collect();
+    let put_above = |rows: &mut Vec<NodeId>, height: &str| {
+        let new = p.0.create(Tag::Box);
+        p.0.set(new, Attr::Styles(vec![Style::parse(height).unwrap()]));
+        rows.insert(0, new);
+        p.0.set_children(group, rows.clone());
+        new
+    };
+    p.0.frame();
+    // At the very top as well.
+    let first = put_above(&mut rows, "height: 50px");
+    p.0.frame();
+    assert_eq!((p.at(rows[1])[1], p.0.scroll_position(list).0.y), (0.0, 50.0));
+    // With a row that is cut off, and a wheel that turns before the next frame.
+    p.0.wheel(Point::new(10.0, 10.0), Point::new(0.0, 40.0), Modifiers::NONE);
+    p.0.frame();
+    assert_eq!(p.at(rows[2])[1], -10.0);
+    p.0.wheel(Point::new(10.0, 10.0), Point::new(0.0, 5.0), Modifiers::NONE);
+    put_above(&mut rows, "height: 33px");
+    p.0.set(first, Attr::Styles(vec![Style::parse("height: 57px").unwrap()]));
+    p.0.frame();
+    assert_eq!(p.at(rows[3])[1], -15.0);
+    // What comes below changes nothing, and what is read may go itself: the next one stays then.
+    let next = rows[4];
+    assert_eq!(p.at(next)[1], 15.0);
+    p.el(group, Tag::Box, "height: 30px");
+    rows.push(*p.0.children(group).last().unwrap());
+    p.0.frame();
+    assert_eq!(p.at(next)[1], 15.0);
+    rows.remove(3);
+    p.0.set_children(group, rows.clone());
+    p.0.frame();
+    assert_eq!(p.at(next)[1], 15.0);
+    // Code that scrolls gets where it wants.
+    p.0.scroll_to(list, Point::default());
+    let top = put_above(&mut rows, "height: 30px");
+    p.0.frame();
+    assert_eq!(p.at(top)[1], 0.0);
+    // Without it, a box stays as far down as it was.
+    p.0.reset(list, AttrKind::KeepsPlace);
+    let top = put_above(&mut rows, "height: 30px");
+    p.0.frame();
+    assert_eq!(p.at(top)[1], 0.0);
+}
+
+#[test]
+fn a_spinner_above_the_rows_is_not_what_is_read() {
+    let p = Page::new();
+    let list = p.el(p.0.root(), Tag::Box, "height: 100px; overflow-y: auto");
+    p.0.set(list, Attr::KeepsPlace(true));
+    let spinner = p.el(list, Tag::Box, "height: 20px");
+    p.0.set(spinner, Attr::KeepsPlace(false));
+    let rows: Vec<_> = (0..10).map(|_| p.el(list, Tag::Box, "height: 30px")).collect();
+    p.0.frame();
+    assert_eq!(p.at(rows[0])[1], 20.0);
+    let older = p.el(list, Tag::Box, "height: 60px");
+    p.0.set_children(list, [vec![spinner, older], rows.clone()].concat());
+    p.0.frame();
+    assert_eq!(p.at(rows[0])[1], 20.0);
+}
+
 fn background(p: &Page, id: NodeId) -> Color {
     let rect = p.0.bounds(id).unwrap();
     let scene = p.0.frame().scene;

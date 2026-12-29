@@ -384,6 +384,7 @@ impl Inner {
         // One line sits in the middle however high the input is.
         let above = if node.tag == Tag::Input { ((content.h - editor.size().1) / 2.0).max(0.0) } else { 0.0 };
         let at = Point::new(content.x - node.scroll.x, content.y + above - node.scroll.y);
+        let seen = content.y - at.y..content.bottom() - at.y;
         if editor.is_blank() && !node.attrs.placeholder.is_empty() {
             let text = node.attrs.placeholder.to_string();
             let paragraph = node.paragraph.get_or_insert_with(|| {
@@ -394,11 +395,11 @@ impl Inner {
         }
         let moved = |r: Rect| Rect::new(r.x + at.x, r.y + at.y, r.w, r.h);
         if focused {
-            for part in editor.selection() {
+            for part in editor.selection(seen.clone()) {
                 brush.rect(moved(part), selection, 0.0);
             }
         }
-        brush.text(editor.runs(look.color), at);
+        brush.text(editor.runs(look.color, seen), at);
         if focused
             && shows_caret
             && !node.attrs.read_only

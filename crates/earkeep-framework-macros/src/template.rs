@@ -56,6 +56,7 @@ const EVERYWHERE: &[&str] = &[
     "autofocus",
     "shortcut",
     "decorative",
+    "keepsplace",
     "ref",
     "range",
 ];

@@ -196,11 +196,13 @@ impl Inner {
             }
             tag @ (Tag::Input | Tag::TextArea) => {
                 let width = known.width.unwrap_or(INPUT_WIDTH);
-                let (_, height) = self.fit_editor(node, width);
+                let style = self.text_style(node);
                 let editor = self.nodes[node].editor.as_mut().expect("inputs have an editor");
+                editor.set_style(&style);
+                let height = editor.height_in(width);
                 let line = editor.first_baseline();
                 let lines = if tag == Tag::TextArea { TEXTAREA_LINES } else { 1.0 };
-                let one = height / (editor.text().matches('\n').count() as f32 + 1.0).max(1.0);
+                let one = height / editor.line_count() as f32;
                 (sized(INPUT_WIDTH, height.max(one * lines)), Some(line))
             }
             Tag::Image => {

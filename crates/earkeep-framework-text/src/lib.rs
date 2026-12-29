@@ -5,6 +5,7 @@
 
 mod color;
 mod editor;
+mod lines;
 mod paragraph;
 mod raster;
 

@@ -131,6 +131,9 @@ impl El {
         /// Where a slider or a progress bar is, and between what.
         range(Range: Option<earkeep_framework_tree::Range>),
         modal(Modal: bool),
+        /// What is read in a box that scrolls stays where it is seen when something above it comes, goes or grows. On
+        /// what is in such a box, `false` says to go by what is next to it, as for a spinner above the rows it loads.
+        keepsplace(KeepsPlace: bool),
         decorative(Decorative: bool),
         /// Where the caret is in a `text`, in bytes. It shows while the focus is on what it is in.
         caret(Caret: Option<usize>),

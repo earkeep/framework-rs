@@ -402,6 +402,8 @@ impl Tree {
         self.edit(|s| {
             let limit = s.nodes[id].scroll_limit();
             s.nodes[id].scroll = Point::new(to.x.clamp(0.0, limit.x), to.y.clamp(0.0, limit.y));
+            // There, whatever was read before.
+            s.nodes[id].seen.clear();
         });
     }
 
