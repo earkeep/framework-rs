@@ -4,9 +4,12 @@
 //! and would be gone from the screen as soon as that is read again. They are found before and
 //! opened again after.
 
-use super::{Editor, Pos};
+use super::{
+    Editor, Pos,
+    place::{at_index, edge_of, follow},
+};
 use crate::md::{
-    Id, Kind,
+    Doc, Id, Kind,
     node::ROOT,
     opened::{self, Like, cannot_be_empty, is_blank, is_opened},
 };
@@ -24,7 +27,32 @@ pub(super) struct Ghost {
     like: Option<Like>,
 }
 
+impl Ghost {
+    pub fn move_to(&mut self, block: usize) {
+        self.real = block;
+    }
+}
+
 impl Editor {
+    /// Where the block with the caret belongs in the same document read again, which someone else may have changed: an
+    /// empty one is after the block that it was after.
+    pub(super) fn follow_caret_block(&self, doc: &Doc) -> Option<usize> {
+        let tops = self.doc.children(ROOT);
+        let at = tops.iter().position(|id| self.holds_caret(*id))?;
+        let is_there = |id: &&Id| !self.is_gone(**id);
+        let (beside, is_end) = match tops[at] {
+            own if !self.is_gone(own) => (own, false),
+            _ => match tops[..at].iter().rfind(is_there) {
+                Some(before) => (*before, true),
+                None => (*tops[at..].iter().find(is_there)?, false),
+            },
+        };
+        let index = follow(&self.doc, doc, edge_of(&self.doc, beside, is_end));
+        let node = at_index(doc, index, !is_end)?.node;
+        let top = doc.children(ROOT).iter().position(|id| *id == node || doc.is_in(node, *id))?;
+        Some(top + usize::from(is_end))
+    }
+
     /// Whether a block will not be in the file.
     pub(super) fn is_gone(&self, id: Id) -> bool {
         let top = *self.doc.kind(id) == Kind::Paragraph && self.doc.parent(id) == Some(ROOT);

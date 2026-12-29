@@ -267,37 +267,42 @@ pub fn collect_edits(doc: &Doc) -> Vec<Edit> {
     let blank = source.len() - source.trim_start_matches([' ', '\t', '\n']).len();
     let mut at = source[..blank].rfind('\n').map_or(0, |i| i + 1);
     let mut pending = String::new();
-    let flush = |pending: &mut String, at: usize, followed: bool, edits: &mut Vec<Edit>| {
+    // What is before a place and stays: nothing, after paragraphs at the start that were emptied.
+    let mut is_top = true;
+    let stays = |is_top: bool, at: usize| if is_top { "" } else { &source[..at] };
+    let flush = |pending: &mut String, at: usize, is_top: bool, followed: bool, edits: &mut Vec<Edit>| {
         if !pending.is_empty() {
-            if followed && source[..at].trim().is_empty() {
+            if followed && stays(is_top, at).trim().is_empty() {
                 pending.push_str("\n\n");
             }
             edits.push(Edit { start: at, end: at, text: std::mem::take(pending), label: "opened" });
         }
     };
     let children = doc.children(ROOT);
+    let is_emptied = |id: Id| *doc.kind(id) == Kind::Paragraph && doc.has_dirty(id) && is_blank(doc, id);
     for (i, child) in children.iter().enumerate() {
         if is_opened(doc, *child) {
-            let more = opened(doc, ROOT, *child, &format!("{}{pending}", &source[..at]));
+            let more = opened(doc, ROOT, *child, &format!("{}{pending}", stays(is_top, at)));
             pending.push_str(&more);
             continue;
         }
         let Some(span) = doc[*child].span else { continue };
-        flush(&mut pending, at, true, &mut edits);
-        if *doc.kind(*child) == Kind::Paragraph && doc.has_dirty(*child) && is_blank(doc, *child) {
-            // An emptied paragraph goes with the blank line beside it.
-            let first = !children[..i].iter().any(|c| doc[*c].span.is_some());
+        let followed = children[i..].iter().any(|c| doc[*c].span.is_some() && !is_emptied(*c));
+        flush(&mut pending, at, is_top, followed, &mut edits);
+        if is_emptied(*child) {
+            // An emptied paragraph goes with the blank line before it, or after it if nothing before it stays.
             let next = children[i + 1..].iter().find_map(|c| doc[*c].span);
-            let (start, end) = if first { (span.start, next.map_or(span.end, |n| n.start)) } else { (at, span.end) };
+            let (start, end) = if is_top { (span.start, next.map_or(span.end, |n| n.start)) } else { (at, span.end) };
             edits.push(Edit { start, end, text: String::new(), label: "emptied" });
-            at = span.end;
+            at = end;
             continue;
         }
+        is_top = false;
         collect(doc, *child, &mut edits);
         // A list's range takes in the blank line after it, which has to stay after what is opened.
         at = last_char(source, span.start, span.end);
     }
-    flush(&mut pending, at, false, &mut edits);
+    flush(&mut pending, at, is_top, false, &mut edits);
     edits
 }
 

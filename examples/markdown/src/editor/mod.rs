@@ -225,11 +225,9 @@ impl Editor {
     }
 
     fn is_changed(&self) -> bool {
-        let focus = self.selection.map(|s| s.focus.node);
         has_provisional(&self.doc)
             || self.doc.walk(ROOT).into_iter().any(|id| {
-                let holds = focus.is_some_and(|f| f == id || self.doc.is_in(f, id));
-                (is_opened(&self.doc, id) && (holds || !is_blank(&self.doc, id)))
+                (is_opened(&self.doc, id) && !is_blank(&self.doc, id))
                     || matches!(self.doc.kind(id), Kind::Text { original: Some(_), .. })
             })
     }
@@ -238,11 +236,19 @@ impl Editor {
     /// they were.
     fn adopt(&mut self, doc: Doc) {
         let at = self.selection.map(|s| (follow(&self.doc, &doc, s.anchor), follow(&self.doc, &doc, s.focus)));
-        self.adopt_at(doc, at);
+        let near = self.follow_caret_block(&doc);
+        self.adopt_near(doc, at, near);
     }
     /// `at` is where the selection goes, as [`index_of`] counts.
     fn adopt_at(&mut self, doc: Doc, at: Option<(usize, usize)>) {
-        let ghosts = self.ghosts();
+        self.adopt_near(doc, at, None);
+    }
+    /// `near` is where the empty block with the caret belongs among the blocks of `doc`, if it is another one.
+    fn adopt_near(&mut self, doc: Doc, at: Option<(usize, usize)>, near: Option<usize>) {
+        let mut ghosts = self.ghosts();
+        if let (Some(near), Some(ghost)) = (near, ghosts.iter_mut().find(|g| g.caret)) {
+            ghost.move_to(near);
+        }
         let forward = self.at_line_start();
         let whole = self.whole.take().and_then(|w| self.wholes().iter().position(|id| *id == w));
         let real = self.real_blocks();
