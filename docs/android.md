@@ -41,7 +41,9 @@ crate-type = ["cdylib"]
 
 - `HOME` and the current folder are the app's own folder. Comments left in a gallery stay on the phone.
 - A window `without_titlebar()`, or with a `titlebar_height`, has the whole screen, also under the system's bars and the cutout. `env(safe-area-inset-top)`, `-right`, `-bottom` and `-left` say what they cover. In another window the page is laid out in what they leave free, and only its background goes on under them.
-- The keyboard makes the page lower. With `under_keyboard()` it lies over the page instead, and `env(keyboard-inset-height)` is the room to leave at the end of what scrolls.
+- The keyboard knows the text of the input, so it corrects words that are already written, and starts a sentence with a capital and nothing else. `inputmode`, `autocapitalize` and `autocorrect` choose the keyboard and what it does by itself.
+- Text is as large as the person has chosen in the system's settings, also while the app runs. That goes for every font size and line height. Give what holds a text a `min-height` and not a `height`.
+- The keyboard makes the page lower, and the page follows it while it slides. With `under_keyboard()` it lies over the page instead, and `env(keyboard-inset-height)` is the room to leave at the end of what scrolls.
 - A finger scrolls, and goes on after a swipe. A long press is the right button. Two fingers zoom as the wheel with Ctrl does. What hears both `on:pointerdown` and `on:pointermove`, such as a slider, follows the finger instead. The focus moves when the finger lifts, so the keyboard does not come or go under it.
 - Back closes the keyboard, then what lies over the page. Then the page gets the key `BrowserBack`, and what does not take it leaves the app.
 - A `<webview>` only opens `https:` addresses: Android refuses `http:`, unless the manifest allows it. Every app may use the internet, as `scripts/android/AndroidManifest.xml` asks for it.
@@ -50,6 +52,5 @@ crate-type = ["cdylib"]
 ## Not there yet
 
 - Screen readers do not see the page.
-- The keyboard does not know the text around the caret, so it cannot correct a word that is already written.
 - Icons of one's own, a signature for the Play Store, and an app bundle: the APK is signed with a key for debugging.
 - The gallery does not build itself again when its source changes, and styles do not follow.

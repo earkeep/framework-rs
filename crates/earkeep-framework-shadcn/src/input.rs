@@ -80,6 +80,7 @@ impl View for InputOtp {
                     })}
                     <input
                         label={props.label()} bind={props.bind()} disabled={props.disabled()} style={OVER}
+                        autocapitalize={Capitals::None} autocorrect={false}
                         on:input={|e| typed(e.value())} on:focus={|_| has_focus.set(true)} on:blur={|_| has_focus.set(false)}
                     />
                 </box>

@@ -8,19 +8,25 @@ use std::{
     path::PathBuf,
     ptr::NonNull,
     rc::Rc,
+    time::{Duration, Instant},
 };
 
 use block2::RcBlock;
 use earkeep_framework_scene::Rect;
 use earkeep_framework_tree::{NodeId, Written};
-use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, rc::Retained, runtime::NSObjectProtocol};
-use objc2_core_foundation::CGRect;
-use objc2_foundation::{NSDictionary, NSNotification, NSNotificationCenter, NSString, NSURL, NSValue};
+use objc2::{
+    ClassType, MainThreadMarker, MainThreadOnly, define_class, msg_send,
+    rc::Retained,
+    runtime::{AnyObject, NSObjectProtocol},
+};
+use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+use objc2_foundation::{NSDictionary, NSNotification, NSNotificationCenter, NSNumber, NSString, NSURL, NSValue};
 use objc2_ui_kit::{
     NSValueUIGeometryExtensions, UIAccessibilityIsReduceMotionEnabled, UIAccessibilityIsReduceTransparencyEnabled,
-    UIApplication, UIKeyboardFrameEndUserInfoKey, UIKeyboardWillChangeFrameNotification, UIPasteboard, UIResponder,
-    UISceneDelegate, UISceneDidActivateNotification, UITraitEnvironment, UIUserInterfaceStyle, UIView, UIWindowScene,
-    UIWindowSceneDelegate,
+    UIApplication, UIFontMetrics, UIKeyboardAnimationCurveUserInfoKey, UIKeyboardAnimationDurationUserInfoKey,
+    UIKeyboardFrameEndUserInfoKey, UIKeyboardWillChangeFrameNotification, UIPasteboard, UIResponder, UISceneDelegate,
+    UISceneDidActivateNotification, UITraitEnvironment, UIUserInterfaceStyle, UIView, UIViewAnimationOptions,
+    UIWindowScene, UIWindowSceneDelegate,
 };
 use winit::{
     raw_window_handle::{HasWindowHandle, RawWindowHandle},
@@ -35,6 +41,8 @@ use crate::{
 thread_local! {
     /// Where the keyboard is or is going to, on the screen. It is below the screen when it is not shown.
     static KEYBOARD: Cell<CGRect> = const { Cell::new(CGRect::ZERO) };
+    /// Goes along with the keyboard, unseen, and until when.
+    static ALONG: RefCell<Option<(Retained<UIView>, Instant)>> = const { RefCell::new(None) };
     static LISTENER: RefCell<Option<Rc<dyn Fn(Said)>>> = const { RefCell::new(None) };
 }
 
@@ -102,10 +110,11 @@ pub fn listen(listener: impl Fn(Said) + 'static) {
         // SAFETY: the system lends it for the call.
         let info = unsafe { notification.as_ref() }.userInfo();
         // SAFETY: the key is a constant of UIKit.
-        let frame = info.and_then(|info| info.objectForKey(unsafe { UIKeyboardFrameEndUserInfoKey }));
-        if let Some(frame) = frame.and_then(|f| f.downcast::<NSValue>().ok()) {
+        let frame = info.as_ref().and_then(|info| info.objectForKey(unsafe { UIKeyboardFrameEndUserInfoKey }));
+        if let (Some(frame), Some(info)) = (frame.and_then(|f| f.downcast::<NSValue>().ok()), info) {
             // SAFETY: UIKit documents that this one is a rectangle.
-            KEYBOARD.set(unsafe { frame.CGRectValue() });
+            let to = unsafe { frame.CGRectValue() };
+            slide(KEYBOARD.replace(to), to, &info);
             listener(Said::Cover);
         }
     });
@@ -121,6 +130,72 @@ pub fn listen(listener: impl Fn(Said) + 'static) {
             &moved,
         );
     }
+}
+
+/// Has a view move as the keyboard is about to. iOS says how long it takes and by which curve, and that curve has no name.
+fn slide(from: CGRect, to: CGRect, info: &NSDictionary) {
+    let number = |key: &NSString| info.objectForKey(key).and_then(|n| n.downcast::<NSNumber>().ok());
+    // SAFETY: the keys are constants of UIKit.
+    let (duration, curve) = unsafe {
+        let duration = number(UIKeyboardAnimationDurationUserInfoKey).map_or(0.0, |n| n.doubleValue());
+        (duration, number(UIKeyboardAnimationCurveUserInfoKey).map_or(0, |n| n.unsignedIntegerValue()))
+    };
+    let above = scene().and_then(|scene| scene.windows().firstObject());
+    let (Some(main), Some(above)) = (MainThreadMarker::new(), above) else { return };
+    let now = sliding();
+    if let Some((before, _)) = ALONG.take() {
+        before.removeFromSuperview();
+    }
+    // It has not been anywhere before it comes for the first time.
+    let below = above.bounds().size.height;
+    let start = now.unwrap_or(if from.size.height > 0.0 { from.origin.y } else { below });
+    if duration <= 0.0 || start == to.origin.y {
+        return;
+    }
+    let at = |y| CGRect::new(CGPoint::new(0.0, y), CGSize::new(1.0, 1.0));
+    let along = UIView::initWithFrame(UIView::alloc(main), at(start));
+    along.setUserInteractionEnabled(false);
+    above.addSubview(&along);
+    let moves = {
+        let along = along.clone();
+        RcBlock::new(move || along.setFrame(at(to.origin.y)))
+    };
+    // Where the options have the curve.
+    let options = UIViewAnimationOptions(curve << 16);
+    UIView::animateWithDuration_delay_options_animations_completion(duration, 0.0, options, &moves, None, main);
+    ALONG.set(Some((along, Instant::now() + Duration::from_secs_f64(duration))));
+}
+
+/// How far down the screen the keyboard is while it moves.
+fn sliding() -> Option<f64> {
+    ALONG.with_borrow(|along| {
+        let (view, _) = along.as_ref().filter(|(_, until)| Instant::now() < *until)?;
+        // SAFETY: every view has a layer, and what is shown of a layer is one too. Both are asked on the main thread.
+        let seen: Option<Retained<AnyObject>> = unsafe {
+            let layer: Retained<AnyObject> = msg_send![&**view, layer];
+            msg_send![&*layer, presentationLayer]
+        };
+        // SAFETY: a layer has a frame.
+        let frame: CGRect = unsafe { msg_send![&*seen?, frame] };
+        Some(frame.origin.y)
+    })
+}
+/// Whether the keyboard comes or goes right now.
+pub fn is_sliding() -> bool {
+    let is_sliding = sliding().is_some();
+    if !is_sliding && let Some((view, _)) = ALONG.take() {
+        view.removeFromSuperview();
+    }
+    is_sliding
+}
+
+/// How many times larger than usual the person wants text, going by the size for reading.
+pub fn text_scale() -> f32 {
+    const USUAL: f64 = 17.0;
+    let traits = scene().map(|scene| scene.traitCollection());
+    let scaled =
+        UIFontMetrics::defaultMetrics().scaledValueForValue_compatibleWithTraitCollection(USUAL, traits.as_deref());
+    (scaled / USUAL) as f32
 }
 
 /// Has iOS write in the input with the focus, which is `written`.
@@ -166,7 +241,9 @@ pub fn covered(window: &Window) -> [f32; 5] {
     let below = all.origin.y + all.size.height;
     // One that floats over the page, as on an iPad, leaves the page as it is.
     let is_docked = keyboard.size.height > 0.0 && keyboard.origin.y + keyboard.size.height >= below - 1.0;
-    let keyboard = if is_docked { (below - keyboard.origin.y).max(0.0) as f32 } else { 0.0 };
+    // The window has the whole screen where the keyboard is docked.
+    let top_edge = sliding().unwrap_or(keyboard.origin.y);
+    let keyboard = if is_docked { (below - top_edge).max(0.0) as f32 } else { 0.0 };
     [top, right, bottom, left, keyboard]
 }
 

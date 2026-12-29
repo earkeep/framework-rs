@@ -1,4 +1,5 @@
-//! What a text field of iOS holds, in the units of the page: iOS counts in UTF-16, and the page in characters.
+//! What the text field of a phone holds, in the units of the page: iOS and Android count in UTF-16, and the page in
+//! characters.
 
 /// A stretch of UTF-16, as `NSRange`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,7 +38,7 @@ pub fn utf16_at(text: &str, chars: usize) -> usize {
 }
 
 impl Typed {
-    /// `marked` is what iOS calls the text that is being composed.
+    /// `marked` is the text that is being composed.
     pub fn new(text: &str, selected: Stretch, marked: Option<Stretch>) -> Self {
         let Some(marked) = marked.filter(|m| m.length > 0) else {
             let caret = [selected.start, selected.start + selected.length].map(|at| chars_at(text, at));

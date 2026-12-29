@@ -34,7 +34,8 @@ pub mod titlebar;
 mod touch;
 #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 mod tray;
-#[cfg(any(target_os = "ios", test))]
+#[cfg(any(target_os = "android", target_os = "ios", test))]
+#[cfg_attr(target_os = "android", allow(dead_code))]
 mod typed;
 mod web;
 mod windows;

@@ -8,8 +8,8 @@ use earkeep_framework_style::{AppRegion, State};
 use earkeep_framework_text::{Editor, Move};
 
 use crate::{
-    Button, Event, EventKind, Handler, KeyPress, Modifiers, NodeId, Tag, Tree, event::dispatch, paint::SCROLLBAR,
-    tree::Inner,
+    Button, Event, EventKind, Handler, KeyPress, Modifiers, NodeId, Tag, Tree, Typing, event::dispatch,
+    paint::SCROLLBAR, tree::Inner,
 };
 
 const MULTI_CLICK: Duration = Duration::from_millis(400);
@@ -25,6 +25,8 @@ pub struct Written {
     pub is_composing: bool,
     pub is_masked: bool,
     pub is_multiline: bool,
+    /// What it asks of the keyboard on the screen.
+    pub typing: Typing,
 }
 
 impl Tree {
@@ -729,7 +731,7 @@ impl Tree {
             let editor = node.editor.as_ref().filter(|_| !node.attrs.read_only)?;
             let (is_masked, is_multiline) = (node.attrs.masked, node.tag == Tag::TextArea);
             let (text, caret, is_composing) = (editor.settled_text(), editor.caret_chars(), editor.is_composing());
-            Some(Written { id, text, caret, is_composing, is_masked, is_multiline })
+            Some(Written { id, text, caret, is_composing, is_masked, is_multiline, typing: node.attrs.typing })
         })
     }
 

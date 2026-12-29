@@ -64,7 +64,7 @@ pub struct Theme {
     /// As the system setting of that name: glass is opaque, and
     /// `@media (prefers-reduced-transparency: reduce)` holds.
     pub reduced_transparency: bool,
-    /// Multiplies every font size, for people who need larger text.
+    /// Multiplies every font size and line height, on top of what the system's setting does.
     pub text_scale: Option<f32>,
     pub colors: HashMap<&'static str, Color>,
     /// Used for a colour that is not in `colors`.

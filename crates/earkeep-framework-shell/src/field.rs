@@ -7,7 +7,7 @@
 use std::cell::{Cell, RefCell};
 
 use earkeep_framework_scene::{Point, Rect};
-use earkeep_framework_tree::{NodeId, Written};
+use earkeep_framework_tree::{Capitals, InputMode, NodeId, Typing, Written};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
     rc::Retained,
@@ -18,9 +18,9 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSRange, NSString};
 use objc2_ui_kit::{
     NSObjectUIAccessibility, UIColor, UIEditMenuConfiguration, UIEditMenuInteraction, UIEvent, UIInteraction,
-    UIScrollViewDelegate, UITextAutocapitalizationType, UITextAutocorrectionType, UITextInlinePredictionType,
-    UITextInput, UITextPosition, UITextRange, UITextSelectionRect, UITextSpellCheckingType, UITextView,
-    UITextViewDelegate, UIView, UIViewAutoresizing,
+    UIKeyboardType, UIReturnKeyType, UIScrollViewDelegate, UITextAutocapitalizationType, UITextAutocorrectionType,
+    UITextInlinePredictionType, UITextInput, UITextPosition, UITextRange, UITextSelectionRect, UITextSpellCheckingType,
+    UITextView, UITextViewDelegate, UIView, UIViewAutoresizing,
 };
 
 use crate::{
@@ -35,6 +35,7 @@ struct Purpose {
     id: Option<NodeId>,
     is_masked: bool,
     is_multiline: bool,
+    typing: Typing,
 }
 
 /// Where some of the text is on the page, counted in characters.
@@ -291,6 +292,7 @@ impl Field {
             id: Some(w.id),
             is_masked: w.is_masked,
             is_multiline: w.is_multiline,
+            typing: w.typing,
         });
         let is_other = *state.purpose.borrow() != purpose || !self.isFirstResponder();
         if state.unheard.get() > 0 && !is_other {
@@ -298,11 +300,32 @@ impl Field {
         }
         state.is_told.set(true);
         if is_other {
-            let (correction, capitals) = if purpose.is_masked {
-                (UITextAutocorrectionType::No, UITextAutocapitalizationType::None)
+            let typing = purpose.typing;
+            let correction = if purpose.is_masked || !typing.corrects() {
+                UITextAutocorrectionType::No
             } else {
-                (UITextAutocorrectionType::Default, UITextAutocapitalizationType::Sentences)
+                UITextAutocorrectionType::Default
             };
+            let capitals = match typing.capitals() {
+                _ if purpose.is_masked => UITextAutocapitalizationType::None,
+                Capitals::None => UITextAutocapitalizationType::None,
+                Capitals::Sentences => UITextAutocapitalizationType::Sentences,
+                Capitals::Words => UITextAutocapitalizationType::Words,
+                Capitals::Characters => UITextAutocapitalizationType::AllCharacters,
+            };
+            let keyboard = match typing.mode {
+                InputMode::Text | InputMode::Search => UIKeyboardType::Default,
+                InputMode::Decimal => UIKeyboardType::DecimalPad,
+                InputMode::Signed => UIKeyboardType::NumbersAndPunctuation,
+                InputMode::Numeric => UIKeyboardType::NumberPad,
+                InputMode::Tel => UIKeyboardType::PhonePad,
+                InputMode::Email => UIKeyboardType::EmailAddress,
+                InputMode::Url => UIKeyboardType::URL,
+            };
+            let enter =
+                if typing.mode == InputMode::Search { UIReturnKeyType::Search } else { UIReturnKeyType::Default };
+            self.set(sel!(setKeyboardType:), keyboard.0);
+            self.set(sel!(setReturnKeyType:), enter.0);
             self.set(sel!(setSecureTextEntry:), purpose.is_masked.into());
             self.set(sel!(setAutocorrectionType:), correction.0);
             self.set(sel!(setAutocapitalizationType:), capitals.0);

@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use earkeep_framework_lifecycle::clock;
 use earkeep_framework_scene::{Fill, Point, Rect, Shape};
-use earkeep_framework_style::{Color, Style, token};
+use earkeep_framework_style::{Color, Style, Theme, token};
 use earkeep_framework_tree::*;
 
 struct Page(Tree);
@@ -761,6 +761,63 @@ fn composing_can_be_undone_and_ends_where_the_caret_goes() {
     assert_eq!((p.0.value_of(secret).as_deref(), p.0.is_composing()), (Some(""), true));
     p.0.focus(None);
     assert_eq!(p.0.value_of(secret).as_deref(), Some("pass"));
+}
+
+#[test]
+fn an_input_says_what_it_takes() {
+    let p = Page::new();
+    let input = p.el(p.0.root(), Tag::Input, "width: 200px; height: 40px");
+    p.0.frame();
+    p.0.focus(Some(input));
+    let typing = || p.0.written().unwrap().typing;
+    assert_eq!((typing().mode, typing().capitals(), typing().corrects()), (InputMode::Text, Capitals::Sentences, true));
+
+    // No sentence, and no words. What is asked for wins.
+    p.0.set(input, Attr::InputMode(InputMode::Url));
+    assert_eq!((typing().capitals(), typing().corrects()), (Capitals::None, false));
+    p.0.set(input, Attr::Capitals(Some(Capitals::Words)));
+    p.0.set(input, Attr::Corrects(Some(true)));
+    assert_eq!((typing().capitals(), typing().corrects()), (Capitals::Words, true));
+    for kind in [AttrKind::InputMode, AttrKind::Capitals, AttrKind::Corrects] {
+        p.0.reset(input, kind);
+    }
+    assert_eq!(typing(), Typing::default());
+}
+
+#[test]
+fn text_grows_with_the_setting_of_the_system() {
+    let p = Page::new();
+    let page = p.el(p.0.root(), Tag::Box, "display: flex; flex-direction: column; align-items: flex-start");
+    let styles = [
+        "font-size: 20px",
+        "font-size: 20px; line-height: 30px",
+        "font-size: 20px; line-height: 1.5",
+        "font-size: 20px; line-height: 1.5em",
+    ];
+    let texts = styles.map(|style| {
+        let text = p.el(page, Tag::Text, style);
+        p.0.set_children(text, vec![p.0.create_chars("Words")]);
+        text
+    });
+    let input = p.el(page, Tag::Input, "font-size: 20px; width: 200px");
+    p.0.set(input, Attr::Value("Words".into()));
+    let around = p.el(page, Tag::Box, "width: 40px; height: 40px");
+    let sizes = || {
+        p.0.frame();
+        (texts.map(|id| (p.at(id)[2], p.at(id)[3])), p.at(input)[3], p.at(around))
+    };
+    let (before, field, _) = sizes();
+    p.0.set_text_scale(2.0);
+    let (after, large, around) = sizes();
+    for ((w, h), (wide, high)) in before.into_iter().zip(after) {
+        assert!((wide / w - 2.0).abs() < 0.1 && (high / h - 2.0).abs() < 0.1, "{w} x {h} became {wide} x {high}");
+    }
+    assert_eq!(large - field, after[0].1 - before[0].1, "all but its text stays as it is");
+    assert_eq!(around[2..], [40.0, 40.0], "only text grows");
+
+    // The theme's comes on top.
+    p.0.set_theme(Theme { text_scale: Some(0.5), ..Theme::light() });
+    assert_eq!(sizes().0, before);
 }
 
 #[test]

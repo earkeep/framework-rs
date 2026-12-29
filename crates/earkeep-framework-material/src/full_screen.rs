@@ -145,7 +145,7 @@ fn search_window(props: &Props<SearchViewProps>) -> Template {
             <box style={[WINDOW, props.style()]}>
                 <box style={SEARCH_HEADER}>
                     <IconButton label="Back" icon={arrow_back()} on:click={|_| props.open().set(false)} />
-                    <input label={props.label()} placeholder={props.placeholder()} bind={props.bind()} autofocus style={INPUT}
+                    <input label={props.label()} placeholder={props.placeholder()} bind={props.bind()} inputmode={InputMode::Search} autofocus style={INPUT}
                         on:keydown={|e| enter(e)} />
                     <IconButton label="Clear" icon={cross()} on:click={|_| props.bind().set(String::new())} />
                 </box>

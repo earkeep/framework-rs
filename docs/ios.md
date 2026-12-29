@@ -40,7 +40,8 @@ path = "ios/my-app.rs"
 
 - `HOME` and the current folder are `Library/Application Support` of the app, since iOS lets nobody write above it.
 - The window has the whole screen, whatever size was asked for. The bars, the keyboard and touches are as [on Android](android.md#what-is-different-there), without its Back.
-- iOS itself writes in the inputs: it corrects words, starts sentences with a capital, composes Chinese and Japanese and takes dictation. A finger that rests on an input, or taps a word twice, gets iOS's menu with Cut, Copy and Paste, unless the page has an `on:contextmenu` there.
+- iOS itself writes in the inputs: it corrects words, starts sentences with a capital, composes Chinese and Japanese and takes dictation. A finger that rests on an input, or taps a word twice, gets iOS's menu with Cut, Copy and Paste, unless the page has an `on:contextmenu` there. `inputmode`, `autocapitalize` and `autocorrect` choose the keyboard and what it does by itself.
+- Text is as large as the person has chosen in the system's settings, also while the app runs.
 - A `<webview>` only opens `https:` addresses: iOS refuses `http:`, unless the `Info.plist` allows it.
 - A tray, hotkeys, the main menu and the Dock are not there; an app that has them still compiles.
 
@@ -49,5 +50,4 @@ path = "ios/my-app.rs"
 - Signing. An iPhone only takes a signed app: `build --target aarch64-apple-ios` makes one that is not.
 - Of a keyboard that is connected, only what iOS does in any text arrives, and no other keys and shortcuts.
 - Handles at the ends of a selection, to drag them. A double tap selects a word, and the menu has Select All.
-- An input cannot say that its words are not to be corrected, as an address would. One that is `masked` never is.
 - The gallery does not build itself again when its source changes, and styles do not follow.

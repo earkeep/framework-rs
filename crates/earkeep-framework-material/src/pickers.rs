@@ -645,7 +645,7 @@ fn time_input(clock: Clock, minutes: bool) -> Template {
         clock.time.set(time);
     };
     let name = if minutes { "Minute" } else { "Hour" };
-    template! { <input label={name} bind={text.clone()} style={PART_INPUT} on:input={|e| typed(e.value())} /> }
+    template! { <input label={name} bind={text.clone()} inputmode={InputMode::Numeric} style={PART_INPUT} on:input={|e| typed(e.value())} /> }
 }
 
 fn period(clock: Clock) -> Template {

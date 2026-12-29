@@ -11,6 +11,8 @@ use earkeep_framework_reactive as reactive;
 use earkeep_framework_render::{Gpu, WindowSurface};
 use earkeep_framework_scene::{Point, Rect, Scene, Svg};
 use earkeep_framework_style::{AnyToken, Cursor, Theme, token};
+#[cfg(not(target_os = "ios"))]
+use earkeep_framework_tree::Typing;
 use earkeep_framework_tree::{Button, Covered, Host, Modifiers, Next, NodeId, Tag, Tree, WebPage};
 use earkeep_framework_view::{Root, Template, View};
 use winit::{
@@ -21,6 +23,8 @@ use winit::{
     window::{ResizeDirection, WindowId},
 };
 
+#[cfg(target_os = "android")]
+use crate::typed::Typed;
 use crate::{
     access,
     desktop::{self, Ask, Desktop, Wanted},
@@ -377,7 +381,10 @@ struct Open {
     editing: bool,
     /// What has the focus, and the input in it, when the keyboard was last told.
     #[cfg(not(target_os = "ios"))]
-    typing_in: Option<(Option<NodeId>, Option<NodeId>)>,
+    typing_in: Option<(Option<NodeId>, Option<(NodeId, bool, Typing)>)>,
+    /// What the keyboard has as the text of the input, and how much it has told.
+    #[cfg(target_os = "android")]
+    held: (Typed, i32),
     /// The input method is composing a word, as far as it knows.
     #[cfg(not(target_os = "ios"))]
     composes: bool,
@@ -409,6 +416,9 @@ struct Open {
     /// Whether the page was light when the system's bars were last told.
     #[cfg(any(target_os = "android", target_os = "ios"))]
     is_light: Option<bool>,
+    /// The keyboard of iOS comes or goes, and the page follows it.
+    #[cfg(target_os = "ios")]
+    slides: bool,
 }
 
 /// A video for an agent.
@@ -544,6 +554,13 @@ fn reduced_motion() -> bool {
     return crate::ios::is_still();
     #[cfg(not(any(target_os = "macos", target_os = "android", target_os = "ios")))]
     false
+}
+
+/// The keyboard only knows where a selection starts and ends.
+#[cfg(target_os = "android")]
+fn held(written: earkeep_framework_tree::Written) -> Typed {
+    let (a, b) = written.caret;
+    Typed { text: written.text, caret: (a.min(b), a.max(b)), composed: None }
 }
 
 /// winit does not know it on Android and iOS.
@@ -724,6 +741,10 @@ impl Running {
         tree.set_host(Rc::new(system));
         let (area, now) = titlebar.arrange(&window);
         tree.set_titlebar(area);
+        #[cfg(target_os = "android")]
+        tree.set_text_scale(crate::android::text_scale());
+        #[cfg(target_os = "ios")]
+        tree.set_text_scale(crate::ios::text_scale());
         tree.set_reduced_transparency(reduced_transparency());
         tree.set_reduced_motion(reduced_motion());
         earkeep_framework_view::set_reduced_motion(reduced_motion());
@@ -778,6 +799,8 @@ impl Running {
             editing: false,
             #[cfg(not(target_os = "ios"))]
             typing_in: None,
+            #[cfg(target_os = "android")]
+            held: Default::default(),
             #[cfg(not(target_os = "ios"))]
             composes: false,
             #[cfg(not(target_os = "ios"))]
@@ -801,6 +824,8 @@ impl Running {
             web_fingers: 0,
             #[cfg(any(target_os = "android", target_os = "ios"))]
             is_light: None,
+            #[cfg(target_os = "ios")]
+            slides: false,
         };
         // The first picture is there when the window appears.
         open.draw(self.gpu.as_ref().expect("made with the surface"));
@@ -1183,7 +1208,8 @@ impl Open {
     #[cfg(not(target_os = "ios"))]
     fn update_ime(&mut self) {
         let area = self.tree.caret_area();
-        let typing_in = area.is_some().then(|| (self.tree.focused(), self.tree.written().map(|w| w.id)));
+        let typing_in =
+            area.is_some().then(|| (self.tree.focused(), self.tree.written().map(|w| (w.id, w.is_masked, w.typing))));
         // A word that it still composes for another input, or that the page has settled, would be written again.
         if typing_in != self.typing_in || self.composes && !self.tree.is_composing() {
             self.typing_in = typing_in;
@@ -1197,6 +1223,8 @@ impl Open {
                 self.window.set_ime_allowed(self.editing);
             }
         }
+        #[cfg(target_os = "android")]
+        self.hold();
         if let Some(area) = area {
             let at = LogicalPosition::new(area.x as f64, area.y as f64);
             self.window.set_ime_cursor_area(at, LogicalSize::new(area.w.max(1.0) as f64, area.h as f64));
@@ -1371,7 +1399,10 @@ impl Open {
                 self.window.request_redraw();
                 return self.uncover();
             }
-            Said::Cover => return self.uncover(),
+            Said::Cover => {
+                self.slides = true;
+                return self.uncover();
+            }
             Said::Typed(id, typed) => {
                 let composed = typed.composed.as_ref().map(|(text, caret)| (text.as_str(), *caret));
                 tree.write(id, &typed.text, typed.caret, composed);
@@ -1390,16 +1421,26 @@ impl Open {
     }
 
     #[cfg(target_os = "android")]
-    fn show_keyboard(&self) {
+    fn show_keyboard(&mut self) {
         // The keyboard starts anew, and what it says of the word before is not heard.
         self.tree.settle();
-        let (mut is_secret, mut is_multiline) = (false, false);
-        self.tree.semantics().walk(&mut |s| {
-            if s.focused {
-                (is_secret, is_multiline) = (s.masked, s.multiline);
-            }
-        });
-        crate::android::type_text(self.editing, is_secret, is_multiline);
+        let written = self.tree.written();
+        crate::android::type_text(self.editing, written.as_ref());
+        self.held = (written.map_or_else(Default::default, held), 0);
+    }
+    /// Tells the keyboard what the page has made of the text, unless it has the same.
+    #[cfg(target_os = "android")]
+    fn hold(&mut self) {
+        let Some(written) = self.tree.written().filter(|_| self.editing) else { return };
+        let (last, told) = &self.held;
+        let is_composing = written.is_composing;
+        let now = held(written);
+        // While it composes, it knows better where its caret is.
+        let is_same = last.text == now.text && last.composed.is_some() == is_composing;
+        if !is_same || !is_composing && last.caret != now.caret {
+            crate::android::hold(*told, &now.text, now.caret);
+            self.held.0 = now;
+        }
     }
 
     /// The system puts its buttons back when it lays the window out.
@@ -1427,6 +1468,10 @@ impl Open {
 
     /// Asks for the next picture if it is due, and says when to look again.
     fn wait(&mut self) -> [Option<Duration>; 2] {
+        #[cfg(target_os = "ios")]
+        if self.slides {
+            self.next = Next::Now;
+        }
         let now = clock::now();
         if self.touch.next().is_some_and(|at| at <= now) {
             let acts = self.touch.pass(now);
@@ -1537,12 +1582,26 @@ impl Running {
             tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), ..Default::default() });
         };
         // The page may have moved the focus since the last picture.
-        if matches!(said, Said::Commit(..) | Said::Compose(..) | Said::Erase(..)) {
+        if !matches!(said, Said::Cover | Said::Scale | Said::End) {
             open.update_ime();
         }
         match said {
-            Said::Commit(turn, _) | Said::Compose(turn, _) | Said::Erase(turn, ..)
+            Said::Commit(turn, _)
+            | Said::Compose(turn, _)
+            | Said::Erase(turn, ..)
+            | Said::Typed(turn, ..)
+            | Said::Key(turn, _)
                 if turn != crate::android::typing_turn() => {}
+            Said::Typed(_, told, typed) => {
+                if let Some(written) = tree.written() {
+                    let composed = typed.composed.as_ref().map(|(text, caret)| (text.as_str(), *caret));
+                    tree.write(written.id, &typed.text, typed.caret, composed);
+                }
+                open.held = (typed, told);
+            }
+            Said::Key(_, key) => press(&key),
+            // Looked at before the next picture.
+            Said::Scale => open.window.request_redraw(),
             Said::Commit(_, text) => open.commit(&text),
             Said::Compose(_, text) => {
                 let end = text.len();
@@ -1736,6 +1795,11 @@ impl ApplicationHandler<Wake> for Running {
                     let acts = open.touch.pass(clock::now());
                     open.act(acts);
                 }
+                #[cfg(target_os = "ios")]
+                if open.slides {
+                    open.slides = crate::ios::is_sliding();
+                    open.uncover();
+                }
                 work();
                 open.draw(gpu);
             }
@@ -1891,7 +1955,13 @@ impl ApplicationHandler<Wake> for Running {
                 open.tree.restyle_all();
             }
             #[cfg(any(target_os = "android", target_os = "ios"))]
-            open.dark.set(is_dark(&open.window));
+            {
+                open.dark.set(is_dark(&open.window));
+                #[cfg(target_os = "android")]
+                open.tree.set_text_scale(crate::android::text_scale());
+                #[cfg(target_os = "ios")]
+                open.tree.set_text_scale(crate::ios::text_scale());
+            }
             wakes.extend(open.wait());
         }
         wakes.push(clock::next_deadline());

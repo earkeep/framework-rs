@@ -236,6 +236,15 @@ pub struct TextFieldProps {
     /// The label is only told, not shown: the place or the placeholder says it already.
     #[prop(default)]
     pub bare: bool,
+    /// What it takes, for the keyboard on the screen: an address, a number, a phone number.
+    #[prop(default)]
+    pub inputmode: InputMode,
+    /// Where that keyboard starts with a capital. Without it, where a sentence starts, and nowhere in an address.
+    #[prop(default)]
+    pub autocapitalize: Option<Capitals>,
+    /// Whether that keyboard corrects words. Without it, it does except in an address or a number.
+    #[prop(default)]
+    pub autocorrect: Option<bool>,
     /// Takes the focus when it appears.
     #[prop(default)]
     pub autofocus: bool,

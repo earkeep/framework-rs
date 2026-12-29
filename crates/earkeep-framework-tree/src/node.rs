@@ -52,6 +52,12 @@ pub enum Attr {
     Indeterminate(bool),
     /// Of an input: dots instead of its text.
     Masked(bool),
+    /// Of an input: what it takes, for the keyboard on the screen.
+    InputMode(InputMode),
+    /// Of an input: where that keyboard starts with a capital. `None` leaves it to the input mode.
+    Capitals(Option<Capitals>),
+    /// Of an input: whether that keyboard corrects words. `None` leaves it to the input mode.
+    Corrects(Option<bool>),
     /// Whether what it opens is open.
     Expanded(bool),
     /// Whether it is the chosen one, as a row or a tab is.
@@ -115,6 +121,9 @@ kinds!(
     Checked,
     Indeterminate,
     Masked,
+    InputMode,
+    Capitals,
+    Corrects,
     Expanded,
     Chosen,
     Level,
@@ -165,6 +174,63 @@ pub enum Sort {
     Descending,
 }
 
+/// What an input takes, as HTML's `inputmode`. The keyboard on the screen has the keys for it. It is only a wish: a page
+/// still gets whatever is typed or pasted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InputMode {
+    #[default]
+    Text,
+    /// Digits and the decimal sign.
+    Decimal,
+    /// Digits, the decimal sign and a minus, which HTML has no mode for.
+    Signed,
+    /// Digits.
+    Numeric,
+    /// A phone number.
+    Tel,
+    /// Enter says that it searches.
+    Search,
+    Email,
+    Url,
+}
+
+/// Where the keyboard on the screen starts with a capital, as HTML's `autocapitalize`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Capitals {
+    None,
+    #[default]
+    Sentences,
+    Words,
+    Characters,
+}
+
+/// What an input asks of the keyboard on the screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Typing {
+    pub mode: InputMode,
+    capitals: Option<Capitals>,
+    corrects: Option<bool>,
+}
+
+impl Typing {
+    pub(crate) fn set_capitals(&mut self, to: Option<Capitals>) {
+        self.capitals = to;
+    }
+    pub(crate) fn set_corrects(&mut self, to: Option<bool>) {
+        self.corrects = to;
+    }
+    /// An address or a number is no sentence, and no word in it is wrong.
+    fn has_words(self) -> bool {
+        matches!(self.mode, InputMode::Text | InputMode::Search)
+    }
+    pub fn capitals(self) -> Capitals {
+        self.capitals.unwrap_or(if self.has_words() { Capitals::Sentences } else { Capitals::None })
+    }
+    pub fn corrects(self) -> bool {
+        self.corrects.unwrap_or(self.has_words())
+    }
+}
+
 /// Attributes most elements do not have.
 #[derive(Default)]
 pub(crate) struct Attrs {
@@ -174,6 +240,7 @@ pub(crate) struct Attrs {
     pub checked: Option<bool>,
     pub indeterminate: bool,
     pub masked: bool,
+    pub typing: Typing,
     pub expanded: Option<bool>,
     pub chosen: Option<bool>,
     pub level: Option<u32>,

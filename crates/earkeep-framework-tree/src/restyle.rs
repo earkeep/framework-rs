@@ -379,9 +379,14 @@ impl Inner {
         self.size
     }
 
+    /// How many times larger than its style says a text is.
+    fn text_scale(&self) -> f32 {
+        self.text_scale * self.theme.text_scale.unwrap_or(1.0)
+    }
+
     /// What a sheet comes to in pixels and colours. `base_size` is what `em` in a font size means.
     fn pose(&self, sheet: &Sheet, tag: Tag, base_size: f32) -> Pose {
-        let scale = self.theme.text_scale.unwrap_or(1.0);
+        let scale = self.text_scale();
         let size = match &sheet.font_size {
             Length::Em(v) => v * base_size,
             Length::Percent(v) => v * base_size,
@@ -395,7 +400,9 @@ impl Inner {
             leading: match &sheet.line_height {
                 LineHeight::Normal => Leading::Normal,
                 LineHeight::Times(v) | LineHeight::Fixed(Length::Percent(v)) => Leading::Times(*v),
-                LineHeight::Fixed(l) => units.px(l).map_or(Leading::Normal, Leading::Px),
+                // Those have the scale from the font size.
+                LineHeight::Fixed(l @ Length::Em(_)) => units.px(l).map_or(Leading::Normal, Leading::Px),
+                LineHeight::Fixed(l) => units.px(l).map_or(Leading::Normal, |px| Leading::Px(px * scale)),
             },
         };
         Pose { look: Look::new(sheet, &units), flow: Flow { taffy: layout_style(sheet, tag, &units), font } }
@@ -419,7 +426,7 @@ impl Inner {
         };
         let node = &self.nodes[id];
         let mut sheet = Sheet::INITIAL;
-        let mut base_size = 14.0 * self.theme.text_scale.unwrap_or(1.0);
+        let mut base_size = 14.0 * self.text_scale();
         // ST-3: a span takes what it does not set from its text, since they are one paragraph.
         if node.tag == Tag::Span
             && let Some(parent) = node.parent.map(|p| &self.nodes[p])

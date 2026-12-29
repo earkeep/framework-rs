@@ -110,7 +110,7 @@ impl View for Command {
                 <box style={SEARCH}>
                     <icon path="M11 3a8 8 0 1 0 0 16a8 8 0 1 0 0-16M21 21l-4.3-4.3" stroke={2.0} style={GLASS} />
                     <input
-                        label={props.label()} placeholder={props.placeholder()} bind={props.query()} autofocus={props.autofocus()} style={FIELD}
+                        label={props.label()} placeholder={props.placeholder()} bind={props.query()} inputmode={InputMode::Search} autofocus={props.autofocus()} style={FIELD}
                         on:keydown={|e| keys(e)} on:input={|_| active.set(0)}
                     />
                 </box>

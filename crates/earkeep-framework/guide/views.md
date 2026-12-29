@@ -69,6 +69,7 @@ The state attributes are `checked`, `disabled`, `range`, and:
 
 - `indeterminate`: a checkbox that is neither on nor off. Styles ask with `&:indeterminate`, a screen reader hears "mixed", and a click means on.
 - `masked`, on an `<input>`: dots instead of the text, as for a password. The bound value has the text. Copy and cut give nothing, and screen readers, snapshots and agents see only dots. Set it to `false` to show the password.
+- `inputmode`, `autocapitalize` and `autocorrect`, on an `<input>` or `<textarea>`: what the keyboard on the screen of a phone is to do. `inputmode={InputMode::Decimal}` asks for the keys of a number; there are also `Numeric`, `Signed` with a minus, `Tel`, `Search`, `Email` and `Url`. In all but text and `Search`, no word is corrected and none starts with a capital. `autocapitalize={Capitals::None}` and `autocorrect={false}` ask for the same elsewhere, as in a field for a user name. They are wishes: anything can still be pasted. The keyboard for numbers has no Enter on iOS, so give such a form a button. The kits' `TextField` takes all three.
 - `expanded`, `chosen` (ARIA's `selected`), `level` (from 1, in a tree) and `sort={Sort::Ascending}` (on a column header).
 
 Roles are ARIA's names, such as `menubar`, `menuitemcheckbox`, `menuitemradio`, `spinbutton`, `tree`, `treeitem`, `grid`, `row`, `gridcell` and `columnheader`. A role says what an element is; the keyboard of it is the component's work.

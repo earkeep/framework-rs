@@ -336,8 +336,9 @@ pub fn number_field(props: Props<NumberProps>, look: &'static NumberLook) -> Tem
             <box style={[look.row.clone(), if props.error().is_some() { look.row_error.clone() } else { Style::NONE }, ROOM]}>
                 <input
                     label={props.label()} placeholder={props.placeholder()} disabled={props.disabled()} value={shown()}
+                    inputmode={if props.min() < 0.0 { InputMode::Signed } else { InputMode::Decimal }}
                     range={range()}
-                    style={[look.input.clone(), if props.error().is_some() { look.input_error.clone() } else { Style::NONE },
+                    style={[crate::parts::GROWS, look.input.clone(), if props.error().is_some() { look.input_error.clone() } else { Style::NONE },
                         if props.compact() { ALONE } else { Style::NONE }]}
                     on:input={|e| typed.set(Some(e.value()))} on:change={|_| submitted()} on:focus={|_| entered.set(true)}
                     on:blur={|_| {

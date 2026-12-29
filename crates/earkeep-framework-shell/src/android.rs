@@ -16,9 +16,13 @@ use jni::{
     errors::LogErrorAndDefault,
     jni_sig, jni_str,
     objects::{JClass, JObject, JString},
-    sys::jint,
+    sys::{jfloat, jint},
 };
 use winit::platform::android::activity::{MainEvent, PollEvent};
+
+use earkeep_framework_tree::{Capitals, InputMode, Typing, Written};
+
+use crate::typed::{Stretch, Typed, utf16_at};
 
 pub use winit::platform::android::activity::AndroidApp;
 
@@ -29,6 +33,12 @@ pub enum Said {
     Commit(i32, String),
     /// Text that the keyboard may still change.
     Compose(i32, String),
+    /// What became of the text of an input, and how much was told with it.
+    Typed(i32, i32, Typed),
+    /// A key of the keyboard that the page decides about.
+    Key(i32, String),
+    /// The person wants text in another size.
+    Scale,
     /// So many characters before and after the caret go away.
     Erase(i32, usize, usize),
     /// The bars or the keyboard cover another part of the window.
@@ -43,6 +53,7 @@ static APP: OnceLock<AndroidApp> = OnceLock::new();
 static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
 /// In physical pixels: top, right, bottom and left by the bars, and the keyboard.
 static COVERED: Mutex<[i32; 5]> = Mutex::new([0; 5]);
+static SCALE: Mutex<f32> = Mutex::new(1.0);
 static TURN: AtomicI32 = AtomicI32::new(0);
 static HAS_ENDED: OnceLock<()> = OnceLock::new();
 
@@ -99,17 +110,94 @@ pub fn covered() -> [i32; 5] {
     *COVERED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// How many times larger than usual the person wants text.
+pub fn text_scale() -> f32 {
+    *SCALE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 pub fn is_dark() -> bool {
     use winit::platform::android::activity::ndk::configuration::UiModeNight;
     app().config().ui_mode_night() == UiModeNight::Yes
 }
 
-/// Shows the keyboard, or hides it. Another turn starts.
-pub fn type_text(is_on: bool, is_secret: bool, is_multiline: bool) {
+/// `InputType` of Android, for what an input takes.
+fn input_type(typing: Typing, is_masked: bool, is_multiline: bool) -> i32 {
+    const TEXT: i32 = 1;
+    const NUMBER: i32 = 2;
+    const PHONE: i32 = 3;
+    const SIGNED: i32 = 0x1000;
+    const DECIMAL: i32 = 0x2000;
+    const CHARACTERS: i32 = 0x1000;
+    const WORDS: i32 = 0x2000;
+    const SENTENCES: i32 = 0x4000;
+    const CORRECTS: i32 = 0x8000;
+    const MULTILINE: i32 = 0x2_0000;
+    const CORRECTS_NOTHING: i32 = 0x8_0000;
+    const URI: i32 = 0x10;
+    const EMAIL: i32 = 0x20;
+    const PASSWORD: i32 = 0x80;
+    const NUMBER_PASSWORD: i32 = 0x10;
+    let variation = match typing.mode {
+        InputMode::Decimal | InputMode::Signed | InputMode::Numeric if is_masked => return NUMBER | NUMBER_PASSWORD,
+        InputMode::Decimal => return NUMBER | DECIMAL,
+        InputMode::Signed => return NUMBER | DECIMAL | SIGNED,
+        InputMode::Numeric => return NUMBER,
+        _ if is_masked => return TEXT | PASSWORD,
+        InputMode::Tel => return PHONE,
+        InputMode::Email => EMAIL,
+        InputMode::Url => URI,
+        InputMode::Text | InputMode::Search => 0,
+    };
+    let capitals = match typing.capitals() {
+        Capitals::None => 0,
+        Capitals::Sentences => SENTENCES,
+        Capitals::Words => WORDS,
+        Capitals::Characters => CHARACTERS,
+    };
+    let corrects = if typing.corrects() { CORRECTS } else { CORRECTS_NOTHING };
+    TEXT | variation | capitals | corrects | if is_multiline { MULTILINE } else { 0 }
+}
+
+/// Where a selection is in UTF-16.
+fn stretch(text: &str, (a, b): (usize, usize)) -> [i32; 2] {
+    [a.min(b), a.max(b)].map(|at| i32::try_from(utf16_at(text, at)).unwrap_or(i32::MAX))
+}
+
+/// Shows the keyboard, or hides it. `written` is the input it writes in, if it is one. Another turn starts.
+pub fn type_text(is_on: bool, written: Option<&Written>) {
+    // `IME_ACTION_NONE`, `_SEARCH` and `_DONE`.
+    const NONE: i32 = 1;
+    const SEARCH: i32 = 3;
+    const DONE: i32 = 6;
     let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
-    let [is_on, is_secret, is_multiline] = [is_on, is_secret, is_multiline].map(JValue::Bool);
-    let arguments = [JValue::Int(turn), is_on, is_secret, is_multiline];
-    call(|env, activity| env.call_method(activity, jni_str!("type"), jni_sig!("(IZZZ)V"), &arguments).map(drop));
+    let (typing, is_masked, is_multiline) =
+        written.map_or_else(Default::default, |w| (w.typing, w.is_masked, w.is_multiline));
+    let action = match typing.mode {
+        _ if is_multiline => NONE,
+        InputMode::Search => SEARCH,
+        _ => DONE,
+    };
+    let [start, end] = written.map_or([0; 2], |w| stretch(&w.text, w.caret));
+    call(|env, activity| {
+        let text = match written {
+            Some(written) => env.new_string(&written.text)?.into(),
+            None => JObject::null(),
+        };
+        let kind = input_type(typing, is_masked, is_multiline);
+        let [turn, kind, action, start, end] = [turn, kind, action, start, end].map(JValue::Int);
+        let arguments = [turn, JValue::Bool(is_on), kind, action, JValue::Object(&text), start, end];
+        env.call_method(activity, jni_str!("type"), jni_sig!("(IZIILjava/lang/String;II)V"), &arguments).map(drop)
+    });
+}
+/// Tells the keyboard what the page has, which had heard `told` of what the keyboard told.
+pub fn hold(told: i32, text: &str, caret: (usize, usize)) {
+    let [start, end] = stretch(text, caret);
+    call(|env, activity| {
+        let text = env.new_string(text)?;
+        let [turn, told, start, end] = [typing_turn(), told, start, end].map(JValue::Int);
+        let arguments = [turn, told, JValue::Object(&text), start, end];
+        env.call_method(activity, jni_str!("hold"), jni_sig!("(IILjava/lang/String;II)V"), &arguments).map(drop)
+    });
 }
 /// Counts the inputs that the keyboard has written in. What it says late, in an older turn, was for another one.
 pub fn typing_turn() -> i32 {
@@ -191,6 +279,45 @@ extern "system" fn Java_com_earkeep_framework_EarkeepActivity_compose(
     text: JString,
 ) {
     hear(env, turn, text, Said::Compose);
+}
+/// Stretches are in UTF-16 there, and `from` is negative when nothing is being composed.
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_earkeep_framework_EarkeepActivity_typed(
+    mut env: EnvUnowned,
+    _: JClass,
+    turn: jint,
+    told: jint,
+    text: JString,
+    start: jint,
+    end: jint,
+    from: jint,
+    to: jint,
+) {
+    let stretch = |start: jint, end: jint| {
+        let [start, end] = [start, end].map(|at| at.max(0) as usize);
+        Stretch { start, length: end.saturating_sub(start) }
+    };
+    let composed = (from >= 0).then(|| stretch(from, to));
+    env.with_env(|env| -> jni::errors::Result<()> {
+        let text = text.try_to_string(env)?;
+        say(Said::Typed(turn, told, Typed::new(&text, stretch(start, end), composed)));
+        Ok(())
+    })
+    .resolve::<LogErrorAndDefault>();
+}
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_earkeep_framework_EarkeepActivity_key(
+    env: EnvUnowned,
+    _: JClass,
+    turn: jint,
+    key: JString,
+) {
+    hear(env, turn, key, Said::Key);
+}
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_earkeep_framework_EarkeepActivity_scale(_: EnvUnowned, _: JClass, text: jfloat) {
+    *SCALE.lock().unwrap_or_else(PoisonError::into_inner) = text;
+    say(Said::Scale);
 }
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_earkeep_framework_EarkeepActivity_erase(

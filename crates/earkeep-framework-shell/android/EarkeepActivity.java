@@ -7,22 +7,33 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.graphics.PixelFormat;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
+import android.text.Editable;
+import android.text.Selection;
+import android.text.SpannableStringBuilder;
+import android.util.DisplayMetrics;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowInsetsAnimation;
 import android.view.WindowInsetsController;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
+
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * The part of the shell that only Java can do: text from the keyboard on the screen, what the system's bars cover, and
@@ -33,6 +44,13 @@ public final class EarkeepActivity extends NativeActivity {
 
     private static native void compose(int turn, String text);
 
+    /** The whole text of an input, with the selection and what is being composed in it. */
+    private static native void typed(int turn, int told, String text, int start, int end, int from, int to);
+
+    private static native void key(int turn, String key);
+
+    private static native void scale(float text);
+
     private static native void erase(int turn, int before, int after);
 
     private static native void cover(int top, int right, int bottom, int left, int keyboard);
@@ -42,6 +60,9 @@ public final class EarkeepActivity extends NativeActivity {
     private Typing typing;
     /** Read on the thread of the app. */
     volatile EarkeepPages pages;
+
+    /** The keyboard comes or goes, and the page follows it. */
+    private boolean isSliding;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -64,12 +85,64 @@ public final class EarkeepActivity extends NativeActivity {
         addContentView(surface, all);
         typing = new Typing();
         addContentView(typing, new ViewGroup.LayoutParams(1, 1));
-        getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
-            Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
-            cover(bars.top, bars.right, bars.bottom, bars.left, keyboard);
+        tellScale();
+        View whole = getWindow().getDecorView();
+        whole.setOnApplyWindowInsetsListener((view, insets) -> {
+            // Where the keyboard will be is said before it goes there.
+            if (!isSliding) {
+                cover(insets);
+            }
             return insets;
         });
+        whole.setWindowInsetsAnimationCallback(
+            new WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP) {
+                private boolean isKeyboard(WindowInsetsAnimation animation) {
+                    return (animation.getTypeMask() & WindowInsets.Type.ime()) != 0;
+                }
+
+                @Override
+                public void onPrepare(WindowInsetsAnimation animation) {
+                    isSliding |= isKeyboard(animation);
+                }
+
+                @Override
+                public WindowInsets onProgress(WindowInsets insets, List<WindowInsetsAnimation> running) {
+                    if (isSliding) {
+                        cover(insets);
+                    }
+                    return insets;
+                }
+
+                @Override
+                public void onEnd(WindowInsetsAnimation animation) {
+                    if (isKeyboard(animation)) {
+                        isSliding = false;
+                        WindowInsets insets = whole.getRootWindowInsets();
+                        if (insets != null) {
+                            cover(insets);
+                        }
+                    }
+                }
+            });
+    }
+
+    private void cover(WindowInsets insets) {
+        Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
+        cover(bars.top, bars.right, bars.bottom, bars.left, keyboard);
+    }
+
+    /** How large the person wants text. Android makes large text grow less, so this is about what is read. */
+    private void tellScale() {
+        DisplayMetrics screen = getResources().getDisplayMetrics();
+        float usual = 14;
+        scale(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, usual, screen) / (usual * screen.density));
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        tellScale();
     }
 
     @Override
@@ -90,19 +163,44 @@ public final class EarkeepActivity extends NativeActivity {
 
     // Called from Rust, on the thread of the app.
 
-    void type(int turn, boolean isOn, boolean isSecret, boolean isMultiline) {
+    /** Shows the keyboard, or hides it. {@code text} is `null` for what is no input. */
+    void type(int turn, boolean isOn, int inputType, int action, String text, int start, int end) {
         runOnUiThread(() -> {
             InputMethodManager keyboard = getSystemService(InputMethodManager.class);
             typing.turn = turn;
+            typing.held = isOn && text != null ? new Held(turn, text, start, end) : null;
             if (isOn) {
-                typing.isSecret = isSecret;
-                typing.isMultiline = isMultiline;
+                typing.inputType = inputType;
+                typing.action = action;
                 typing.requestFocus();
                 keyboard.restartInput(typing);
                 keyboard.showSoftInput(typing, 0);
             } else {
                 keyboard.hideSoftInputFromWindow(typing.getWindowToken(), 0);
                 typing.clearFocus();
+            }
+        });
+    }
+
+    /** The page has another text than the keyboard, or its caret elsewhere. It had heard `told` of what was told. */
+    void hold(int turn, int told, String text, int start, int end) {
+        runOnUiThread(() -> {
+            Held held = typing.held;
+            if (held == null || held.turn != turn || held.told != told) {
+                return;
+            }
+            boolean isOther = held.from != -1 || !held.known.equals(text);
+            BaseInputConnection.removeComposingSpans(held.text);
+            if (!held.known.equals(text)) {
+                held.text.replace(0, held.text.length(), text);
+            }
+            Selection.setSelection(held.text, start, end);
+            held.know();
+            InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+            if (isOther) {
+                keyboard.restartInput(typing);
+            } else {
+                keyboard.updateSelection(typing, start, end, -1, -1);
             }
         });
     }
@@ -141,8 +239,10 @@ public final class EarkeepActivity extends NativeActivity {
     /** What the keyboard writes to. It shows nothing: the field on the page does. */
     private final class Typing extends View {
         int turn;
-        boolean isSecret;
-        boolean isMultiline;
+        /** Of an input on the page. What is none only hears of what is written. */
+        Held held;
+        int inputType;
+        int action;
 
         Typing() {
             super(EarkeepActivity.this);
@@ -158,21 +258,190 @@ public final class EarkeepActivity extends NativeActivity {
 
         @Override
         public InputConnection onCreateInputConnection(EditorInfo info) {
-            info.inputType = InputType.TYPE_CLASS_TEXT;
-            if (isSecret) {
-                info.inputType |= InputType.TYPE_TEXT_VARIATION_PASSWORD;
-            } else {
-                info.inputType |= InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
+            info.inputType = inputType;
+            info.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI | action;
+            if (held == null) {
+                return new Connection(this, turn);
             }
-            if (isMultiline) {
-                info.inputType |= InputType.TYPE_TEXT_FLAG_MULTI_LINE;
-            }
-            info.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI
-                | (isMultiline ? EditorInfo.IME_ACTION_NONE : EditorInfo.IME_ACTION_DONE);
-            return new Connection(this, turn);
+            Field field = new Field(this, held);
+            info.initialSelStart = held.start;
+            info.initialSelEnd = held.end;
+            info.initialCapsMode = field.getCursorCapsMode(inputType);
+            info.setInitialSurroundingText(held.text);
+            return field;
         }
     }
 
+    /** The text of the input with the focus, as the keyboard knows it. The page has the last word. */
+    private static final class Held {
+        final int turn;
+        final Editable text;
+        /** Counts what was told. An answer of the page to something older comes too late. */
+        int told;
+        /** What the page knows. */
+        String known;
+        int start;
+        int end;
+        int from = -1;
+        int to = -1;
+
+        Held(int turn, String text, int start, int end) {
+            this.turn = turn;
+            this.text = new SpannableStringBuilder(text);
+            Selection.setSelection(this.text, start, end);
+            know();
+        }
+
+        /** Returns whether there is anything new in it. */
+        boolean know() {
+            int[] was = {start, end, from, to};
+            String before = known;
+            start = Math.min(Selection.getSelectionStart(text), Selection.getSelectionEnd(text));
+            end = Math.max(Selection.getSelectionStart(text), Selection.getSelectionEnd(text));
+            from = BaseInputConnection.getComposingSpanStart(text);
+            to = BaseInputConnection.getComposingSpanEnd(text);
+            known = text.toString();
+            return !known.equals(before) || !Arrays.equals(was, new int[] {start, end, from, to});
+        }
+    }
+
+    /** Has the text of an input, so that the keyboard can correct words in it and knows where a sentence starts. */
+    private final class Field extends BaseInputConnection {
+        private final Held held;
+        private int batches;
+
+        Field(View view, Held held) {
+            super(view, true);
+            this.held = held;
+        }
+
+        @Override
+        public Editable getEditable() {
+            // The class above asks before this one has it.
+            return held == null ? null : held.text;
+        }
+
+        private void tell() {
+            if (batches > 0 || !held.know()) {
+                return;
+            }
+            held.told++;
+            typed(held.turn, held.told, held.known, held.start, held.end, held.from, held.to);
+            if (typing.held == held) {
+                InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+                keyboard.updateSelection(typing, held.start, held.end, held.from, held.to);
+            }
+        }
+
+        private boolean told(boolean isDone) {
+            tell();
+            return isDone;
+        }
+
+        @Override
+        public boolean beginBatchEdit() {
+            batches++;
+            return true;
+        }
+
+        @Override
+        public boolean endBatchEdit() {
+            batches = Math.max(batches - 1, 0);
+            tell();
+            return batches > 0;
+        }
+
+        @Override
+        public boolean commitText(CharSequence text, int caret) {
+            // A line break is the key, which also sends a form.
+            return text.toString().equals("\n") ? enter() : told(super.commitText(text, caret));
+        }
+
+        @Override
+        public boolean setComposingText(CharSequence text, int caret) {
+            return told(super.setComposingText(text, caret));
+        }
+
+        @Override
+        public boolean setComposingRegion(int start, int end) {
+            return told(super.setComposingRegion(start, end));
+        }
+
+        @Override
+        public boolean finishComposingText() {
+            boolean isDone = super.finishComposingText();
+            return held == null ? isDone : told(isDone);
+        }
+
+        @Override
+        public boolean setSelection(int start, int end) {
+            return told(super.setSelection(start, end));
+        }
+
+        @Override
+        public boolean deleteSurroundingText(int before, int after) {
+            return told(super.deleteSurroundingText(before, after));
+        }
+
+        @Override
+        public boolean deleteSurroundingTextInCodePoints(int before, int after) {
+            return told(super.deleteSurroundingTextInCodePoints(before, after));
+        }
+
+        @Override
+        public ExtractedText getExtractedText(ExtractedTextRequest request, int flags) {
+            ExtractedText all = new ExtractedText();
+            all.text = held.text.toString();
+            all.selectionStart = Selection.getSelectionStart(held.text);
+            all.selectionEnd = Selection.getSelectionEnd(held.text);
+            return all;
+        }
+
+        @Override
+        public boolean performEditorAction(int action) {
+            return enter();
+        }
+
+        /** Some keyboards send keys for digits and to delete. They stay in order with the rest here. */
+        @Override
+        public boolean sendKeyEvent(KeyEvent event) {
+            int code = event.getKeyCode();
+            int letter = event.isCtrlPressed() || event.isAltPressed() ? 0 : event.getUnicodeChar();
+            boolean isDown = event.getAction() == KeyEvent.ACTION_DOWN;
+            if (code == KeyEvent.KEYCODE_ENTER) {
+                return !isDown || enter();
+            }
+            if (code == KeyEvent.KEYCODE_DEL) {
+                return !isDown || erase();
+            }
+            if (letter > 0 && !Character.isISOControl(letter)) {
+                return !isDown || commitText(new String(Character.toChars(letter)), 1);
+            }
+            return super.sendKeyEvent(event);
+        }
+
+        private boolean erase() {
+            beginBatchEdit();
+            super.finishComposingText();
+            int start = Math.min(Selection.getSelectionStart(held.text), Selection.getSelectionEnd(held.text));
+            int end = Math.max(Selection.getSelectionStart(held.text), Selection.getSelectionEnd(held.text));
+            if (start != end) {
+                held.text.delete(start, end);
+            } else if (start > 0) {
+                held.text.delete(Character.offsetByCodePoints(held.text, start, -1), start);
+            }
+            endBatchEdit();
+            return true;
+        }
+
+        private boolean enter() {
+            finishComposingText();
+            key(held.turn, "Enter");
+            return true;
+        }
+    }
+
+    /** For what is no input: it hears of what is written, and what it makes of that is not known here. */
     private static final class Connection extends BaseInputConnection {
         /** What the keyboard may still change. */
         private String composed = "";

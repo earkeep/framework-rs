@@ -57,8 +57,9 @@ pub static BUTTON: ButtonLook = ButtonLook {
 };
 
 const FIELD_COLUMN: Style = css! { display: flex; position: relative; flex-direction: column; gap: 4px; min-width: 0; };
+// A field is higher than usual only where large text would run into its label.
 const FILLED_INPUT: Style = css! {
-    height: $field-height; padding: 16px 16px 0 16px; border: 0px solid transparent; border-radius: 0;
+    height: $field-height; min-height: em(3); padding: 16px 16px 0 16px; border: 0px solid transparent; border-radius: 0;
     border-top-left-radius: $radius-field; border-top-right-radius: $radius-field; border-bottom: 1px solid $text-2;
     background: $surface-highest;
     font-family: $sans; font-size: $text-large; color: $ink;
@@ -66,7 +67,7 @@ const FILLED_INPUT: Style = css! {
     &:focus { border-bottom: 2px solid $primary; background: $surface-highest; } &:disabled { opacity: 0.38; }
 };
 const OUTLINED_INPUT: Style = css! {
-    height: $field-height; padding: 0 15px; border: 1px solid $outline; border-radius: $radius-field;
+    height: $field-height; min-height: em(3); padding: 0 15px; border: 1px solid $outline; border-radius: $radius-field;
     background: transparent; font-family: $sans; font-size: $text-large; color: $ink; &:hover { border-color: $ink; }
     &:focus { border-color: $primary; outline: 2px solid $primary; outline-offset: -1px; } &:disabled { opacity: 0.38; }
 };
@@ -217,7 +218,7 @@ pub static SELECT: SelectLook = SelectLook {
         color: $text-2; pointer-events: none;
     },
     button: css! {
-        justify-content: space-between; gap: 8px; height: $field-height; padding: 16px 12px 0 16px;
+        justify-content: space-between; gap: 8px; height: $field-height; min-height: em(3); padding: 16px 12px 0 16px; font-size: $text-large;
         border-top-left-radius: $radius-field; border-top-right-radius: $radius-field; border-bottom: 1px solid $text-2;
         background: $surface-highest; &:hover { background: color-mix(in srgb, $surface-highest, $ink 8%); }
         &:focus { border-bottom: 2px solid $primary; } &:disabled { opacity: 0.38; }

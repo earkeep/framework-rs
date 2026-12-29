@@ -590,3 +590,20 @@ fn the_text_of_a_field_is_clear_of_its_label_and_in_the_middle_without_one() {
     let middle = (rows[0] + rows[rows.len() - 1]) as f32 / 4.0;
     assert!((middle - at.center().y).abs() <= 2.0, "{middle} in {at:?}");
 }
+
+#[test]
+fn a_field_with_large_text_keeps_clear_of_its_label() {
+    let ui = mount(|| {
+        template! {
+            <TextField label="Filled" bind={Value::new("Text".to_owned())} />
+            <OutlinedTextField label="Outlined" bind={Value::new("Text".to_owned())} />
+        }
+    });
+    let heights = |scale| {
+        ui.set_theme(Theme { text_scale: Some(scale), ..token::light() });
+        later(&ui);
+        ["Filled", "Outlined"].map(|name| ui.by_role(Role::TextBox, name).semantics().bounds.h)
+    };
+    assert_eq!(heights(1.0), [56.0, 56.0], "as Material has it");
+    assert_eq!(heights(2.0), [96.0, 96.0], "it grows with the text");
+}

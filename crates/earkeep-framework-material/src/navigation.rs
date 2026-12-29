@@ -548,7 +548,7 @@ component! {
                 <box style={SEARCH_ROW}>
                     <icon path={paths::SEARCH} stroke={2.0} style={ICON} />
                     <input
-                        label={props.label()} placeholder={props.placeholder()} bind={props.bind()} style={SEARCH_INPUT}
+                        label={props.label()} placeholder={props.placeholder()} bind={props.bind()} inputmode={InputMode::Search} style={SEARCH_INPUT}
                         on:keydown={|e| keys(e)} on:pointerdown={|_| press.set(true)} on:input={|_| open.set(true)}
                         on:focus={|_| focus.set(true)} on:blur={|_| blur.set(false)}
                     />

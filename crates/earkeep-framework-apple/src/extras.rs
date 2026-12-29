@@ -140,7 +140,7 @@ fn field(props: Props<SearchFieldProps>) -> Template {
             }}
         >
             <icon path="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16.2 16.2L20.5 20.5" stroke={2.0} style={GLASS} />
-            <input label={props.label()} placeholder={props.label()} bind={props.bind()} style={SEARCH_INPUT} />
+            <input label={props.label()} placeholder={props.label()} bind={props.bind()} inputmode={InputMode::Search} style={SEARCH_INPUT} />
             {props.bind().with(|t| !t.is_empty()).then(|| template! {
                 <button label="Clear" style={CLEAR} on:click={|_| props.bind().set(String::new())}>
                     <icon path="M7 7l10 10M17 7L7 17" stroke={3.0} style={CLEAR_ICON} />

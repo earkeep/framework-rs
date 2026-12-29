@@ -81,7 +81,7 @@ impl View for Main {
                     <Button disabled={!page.can_go_back()} on:click={|_| page.back()}>"Back"</Button>
                     <Button disabled={!page.can_go_forward()} on:click={|_| page.forward()}>"Forward"</Button>
                     <input
-                        style={ADDRESS} label="Address" bind={self.browser.typed} ref={self.address}
+                        style={ADDRESS} label="Address" bind={self.browser.typed} ref={self.address} inputmode={InputMode::Url}
                         placeholder={if page.address().is_empty() { "Address".into() } else { page.address() }}
                     />
                     <button style={HIDDEN} label="Go to the address" shortcut="cmd+l" on:click={|_| self.address.focus()} />

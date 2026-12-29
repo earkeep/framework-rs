@@ -85,7 +85,7 @@ impl View for Finder {
         template! {
             <box style={FINDER} on:keydown$capture={|e| press(e)}>
                 <input
-                    style={FIELD} label={props.label()} placeholder={props.placeholder()} bind={self.query} autofocus
+                    style={FIELD} label={props.label()} placeholder={props.placeholder()} bind={self.query} inputmode={InputMode::Search} autofocus
                     on:input={|_| self.active.set(0)}
                 />
                 <box style={LIST} role="list" label={props.label()} on:pointerdown={|e| e.prevent_default()}>

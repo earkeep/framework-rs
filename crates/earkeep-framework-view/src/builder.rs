@@ -98,6 +98,12 @@ impl El {
         indeterminate(Indeterminate: bool),
         /// Dots instead of an input's text, as for a password.
         masked(Masked: bool),
+        /// What an input takes, for the keyboard on the screen.
+        inputmode(InputMode: earkeep_framework_tree::InputMode),
+        /// Where that keyboard starts with a capital. An address or a number has none by itself.
+        autocapitalize(Capitals: Option<earkeep_framework_tree::Capitals>),
+        /// Whether that keyboard corrects words. In an address or a number it does not by itself.
+        autocorrect(Corrects: Option<bool>),
         expanded(Expanded: bool),
         /// The chosen row, cell or item: `aria-selected`.
         chosen(Chosen: bool),

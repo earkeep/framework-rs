@@ -499,7 +499,7 @@ impl View for ColorPicker {
                     <box style={[KNOB, knob()]} />
                 </box>
                 <input
-                    label="Hex" value={written()} style={HEX} on:input={|e| typed.set(Some(e.value()))}
+                    label="Hex" value={written()} autocorrect={false} style={HEX} on:input={|e| typed.set(Some(e.value()))}
                     on:blur={|_| left()} on:change={|_| entered()}
                 />
             </box>

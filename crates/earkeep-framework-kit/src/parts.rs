@@ -69,7 +69,7 @@ pub fn button(props: Props<ButtonProps>, look: &'static ButtonLook) -> Template 
     let of = |kind: Kind| &look.kinds[Kind::ALL.iter().position(|k| *k == kind).unwrap_or(1)];
     template! {
         <button
-            style={[look.base.clone(), of(props.kind()).base.clone(), props.style()]} label={props.label()}
+            style={[GROWS, look.base.clone(), of(props.kind()).base.clone(), props.style()]} label={props.label()}
             disabled={props.disabled()} shortcut={props.shortcut()} on:click={|_| props.on_click().call(())}
         >
             {props.icon().map(|icon| template! { <icon src={icon.clone()} style={of(props.kind()).icon.clone()} /> })}
@@ -358,6 +358,9 @@ fn below(props: &Props<TextFieldProps>) -> String {
 
 /// Above and below the text of a field with several lines.
 const LINES_PAD: f32 = 8.0;
+/// The least height of what has a line of text and a height of its own: it gives way once the text is so large that it
+/// would be cut off.
+pub(crate) const GROWS: Style = css! { min-height: em(1.25); };
 const LINES: Style = css! { height: 96px; padding-top: 8px; padding-bottom: 8px; };
 const PASSWORD: Style = css! { display: flex; flex-direction: column; position: relative; min-width: 0; };
 const BEFORE_EYE: Style = css! { padding-right: 40px; };
@@ -451,7 +454,8 @@ fn upright(props: &Props<TextFieldProps>, look: &FieldLook) -> Style {
         return Style::NONE;
     }
     match (props.multiline(), props.bare()) {
-        (true, false) => css! { padding-top: {LINES_PAD + 2.0 * drop_of(&look.input)}px; },
+        // The label above the text grows with it. At its usual size the text of such a field has 16 pixels.
+        (true, false) => css! { padding-top: em({(LINES_PAD + 2.0 * drop_of(&look.input)) / 16.0}); },
         (false, true) => css! { padding-top: 0; padding-bottom: 0; },
         _ => Style::NONE,
     }
@@ -582,7 +586,7 @@ fn field(props: Props<TextFieldProps>, look: &'static FieldLook, inside: &'stati
                 template! {
                     <textarea
                         label={props.label()} placeholder={placeholder(&props, &has_focus, look)} disabled={props.disabled()} bind={props.bind()}
-                        autofocus={props.autofocus()} shortcut={props.shortcut()}
+                        autofocus={props.autofocus()} shortcut={props.shortcut()} inputmode={props.inputmode()} autocapitalize={props.autocapitalize()} autocorrect={props.autocorrect()}
                         style={[look.input.clone(), LINES, upright(&props, look), when(props.error().is_some(), &look.input_error), room(&props, &beside, inside)]}
                         on:focus={|_| has_focus.set(true)} on:blur={|_| has_focus.set(false)}
                         on:change={|e| props.on_change().call(e.value())}
@@ -593,8 +597,8 @@ fn field(props: Props<TextFieldProps>, look: &'static FieldLook, inside: &'stati
                     <box style={PASSWORD}>
                         <input
                             label={props.label()} placeholder={placeholder(&props, &has_focus, look)} disabled={props.disabled()} bind={props.bind()}
-                            autofocus={props.autofocus()} shortcut={props.shortcut()} masked={!props.shown().get()}
-                            style={[look.input.clone(), upright(&props, look), when(props.error().is_some(), &look.input_error), room(&props, &beside, inside), BEFORE_EYE]}
+                            autofocus={props.autofocus()} shortcut={props.shortcut()} inputmode={props.inputmode()} autocapitalize={props.autocapitalize()} autocorrect={props.autocorrect()} masked={!props.shown().get()}
+                            style={[GROWS, look.input.clone(), upright(&props, look), when(props.error().is_some(), &look.input_error), room(&props, &beside, inside), BEFORE_EYE]}
                             on:focus={|_| has_focus.set(true)} on:blur={|_| has_focus.set(false)}
                             on:change={|e| props.on_change().call(e.value())}
                         />
@@ -610,8 +614,8 @@ fn field(props: Props<TextFieldProps>, look: &'static FieldLook, inside: &'stati
                 template! {
                     <input
                         label={props.label()} placeholder={placeholder(&props, &has_focus, look)} disabled={props.disabled()} bind={props.bind()}
-                        autofocus={props.autofocus()} shortcut={props.shortcut()}
-                        style={[look.input.clone(), upright(&props, look), when(props.error().is_some(), &look.input_error), room(&props, &beside, inside)]}
+                        autofocus={props.autofocus()} shortcut={props.shortcut()} inputmode={props.inputmode()} autocapitalize={props.autocapitalize()} autocorrect={props.autocorrect()}
+                        style={[GROWS, look.input.clone(), upright(&props, look), when(props.error().is_some(), &look.input_error), room(&props, &beside, inside)]}
                         on:focus={|_| has_focus.set(true)} on:blur={|_| has_focus.set(false)}
                         on:change={|e| props.on_change().call(e.value())}
                     />
@@ -816,7 +820,7 @@ pub fn select(props: Props<ChoiceProps>, look: &'static SelectLook) -> Template 
         <box style={[look.column.clone(), props.style()]}>
             <text decorative style={look.label.clone()}>{props.label()}</text>
             <button
-                ref={anchor} role="combobox" label={name()} disabled={props.disabled()} style={look.button.clone()}
+                ref={anchor} role="combobox" label={name()} disabled={props.disabled()} style={[GROWS, look.button.clone()]}
                 on:click={|_| open.set(true)} on:keydown={|e| keys(e)} on:resize={|_| measured.update(|n| *n += 1)}
             >
                 <text style={look.text.clone()}>{now()}</text>
@@ -852,7 +856,7 @@ pub fn menu_button(props: Props<MenuButtonProps>, button: &'static ButtonLook, l
     template! {
         <box style={props.style()}>
             <button
-                ref={anchor} style={[button.base.clone(), of(props.kind()).base.clone(), when(open.get(), &props.opened())]}
+                ref={anchor} style={[GROWS, button.base.clone(), of(props.kind()).base.clone(), when(open.get(), &props.opened())]}
                 disabled={props.disabled()} label={props.label()}
                 on:click={|_| open.set(true)} on:resize={|_| measured.update(|n| *n += 1)}
             >

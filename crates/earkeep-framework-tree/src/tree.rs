@@ -107,6 +107,8 @@ pub(crate) struct Inner {
     pub theme: Theme,
     pub reduced_motion: bool,
     pub reduced_transparency: bool,
+    /// The system's setting, which the one of the theme comes on top of.
+    pub text_scale: f32,
     pub restyle: HashSet<NodeId>,
     pub restyle_all: bool,
     /// Elements with a transition or an animation under way.
@@ -175,6 +177,7 @@ impl Tree {
                 theme: Theme::light(),
                 reduced_motion: false,
                 reduced_transparency: false,
+                text_scale: 1.0,
                 restyle: HashSet::from([root]),
                 restyle_all: false,
                 moving: HashSet::new(),
@@ -321,6 +324,19 @@ impl Tree {
             self.edit(|s| {
                 s.reduced_transparency = on;
                 s.restyle_all = true;
+            });
+        }
+    }
+    /// The system's setting: how many times larger than usual the person wants text. It goes for every font size and
+    /// line height, and [`Theme::text_scale`] comes on top of it.
+    pub fn set_text_scale(&self, scale: f32) {
+        if self.read(|s| s.text_scale != scale) {
+            self.edit(|s| {
+                s.text_scale = scale;
+                // No text glides to its new size, as with a new theme.
+                s.theme_changed = true;
+                s.restyle_all = true;
+                s.reflow = true;
             });
         }
     }
@@ -554,6 +570,9 @@ impl Tree {
                 AttrKind::OnCheck => attrs.on_check = None,
                 AttrKind::Indeterminate => s.set(id, Attr::Indeterminate(false)),
                 AttrKind::Masked => s.set(id, Attr::Masked(false)),
+                AttrKind::InputMode => attrs.typing.mode = Default::default(),
+                AttrKind::Capitals => attrs.typing.set_capitals(None),
+                AttrKind::Corrects => attrs.typing.set_corrects(None),
                 AttrKind::Expanded => attrs.expanded = None,
                 AttrKind::Chosen => attrs.chosen = None,
                 AttrKind::Level => attrs.level = None,
@@ -768,6 +787,9 @@ impl Inner {
                 node.attrs.indeterminate = on;
                 self.set_state(id, State::Indeterminate, on);
             }
+            Attr::InputMode(mode) => node.attrs.typing.mode = mode,
+            Attr::Capitals(to) => node.attrs.typing.set_capitals(to),
+            Attr::Corrects(to) => node.attrs.typing.set_corrects(to),
             Attr::Masked(on) => {
                 node.attrs.masked = on;
                 if let Some(editor) = &mut node.editor {
