@@ -13,7 +13,7 @@ use earkeep_framework_scene::{Point, Rect, Scene, Svg};
 use earkeep_framework_style::{AnyToken, Cursor, Theme, token};
 #[cfg(not(target_os = "ios"))]
 use earkeep_framework_tree::Typing;
-use earkeep_framework_tree::{Button, Covered, Host, Modifiers, Next, NodeId, Tag, Tree, WebPage};
+use earkeep_framework_tree::{Button, Covered, Grip, Host, Modifiers, Next, NodeId, Tag, Tree, WebPage};
 use earkeep_framework_view::{Root, Template, View};
 use winit::{
     application::ApplicationHandler,
@@ -442,6 +442,9 @@ struct Open {
     is_hidden: bool,
     recording: Option<Recording>,
     touch: Touch,
+    /// Android shows its menu for the text that is selected.
+    #[cfg(target_os = "android")]
+    has_text_menu: bool,
     /// The page of the web that has the keys.
     web: Option<u64>,
     /// The one under the pointer, and the one in which a button or a finger is down.
@@ -770,6 +773,8 @@ impl Running {
         let (page, covered) = page_of(&window, titlebar, wanted.is_under_keyboard);
         let tree = Tree::new((page.w, page.h), scale);
         tree.set_covered(covered);
+        #[cfg(target_os = "ios")]
+        tree.set_grip_look(earkeep_framework_tree::GripLook::Pins);
         let dark = reactive::Value::new(is_dark(&window));
         let theme = {
             let (tree, dark, themes) = (tree.clone(), dark.clone(), self.themes.clone());
@@ -857,6 +862,8 @@ impl Running {
             is_hidden: wanted.starts_hidden && !cfg!(any(target_os = "android", target_os = "ios")),
             recording: None,
             touch: Touch::default(),
+            #[cfg(target_os = "android")]
+            has_text_menu: false,
             web: None,
             web_under: None,
             web_held: None,
@@ -1359,10 +1366,10 @@ impl Open {
                         }
                         // The person may have closed the keyboard.
                         self.follow_field();
-                        let has_selected = tree.written().is_some_and(|w| w.caret.0 != w.caret.1);
-                        if has_selected && tree.wants_text_menu(at) {
-                            self.show_text_menu(at);
-                        }
+                    }
+                    tree.finger_tapped(at);
+                    if tree.gripped().is_some_and(|gripped| gripped.copies) {
+                        self.show_text_menu();
                     }
                 }
                 Act::Cancel => tree.pointer_cancelled(),
@@ -1371,6 +1378,7 @@ impl Open {
                     web::send(web, self.origin(), web::Input::Wheel { at, by, is_exact: true, modifiers: none });
                 }
                 Act::Scroll { at, by } => {
+                    self.hide_text_menu();
                     let has_scrolled = tree.wheel_scrolls(at, by, none);
                     if !has_scrolled && self.touch.is_flung() {
                         self.touch.stop();
@@ -1381,16 +1389,31 @@ impl Open {
                     tree.wheel(at, zooming(by), Modifiers { ctrl: true, ..none });
                     tree.pointer_left();
                 }
-                #[cfg(target_os = "ios")]
-                Act::Menu(at) if tree.wants_text_menu(at) => {
-                    // What is selected stays, since the menu is about it.
-                    if tree.written().is_none_or(|w| w.caret.0 == w.caret.1) {
+                Act::Menu(at) if tree.is_text_at(at) => {
+                    let is_input = tree.wants_text_menu(at);
+                    if cfg!(target_os = "ios") && is_input && !tree.gripped().is_some_and(|gripped| gripped.copies) {
+                        // There a finger that rests moves the caret, and two taps take a word.
                         tree.pointer_pressed(at, Button::Left, none);
                         tree.pointer_released(at, Button::Left, none);
                         tree.pointer_left();
+                        tree.grip_held(Grip::Caret, at);
+                    } else {
+                        tree.finger_rests(at);
                     }
+                    self.touch.select();
+                    self.hide_text_menu();
+                    #[cfg(target_os = "ios")]
                     self.follow_field();
-                    self.show_text_menu(at);
+                }
+                Act::Lead(at) => {
+                    self.hide_text_menu();
+                    tree.grip_moved(at);
+                }
+                Act::Drop(at) => {
+                    tree.grip_dropped(at);
+                    #[cfg(target_os = "ios")]
+                    self.follow_field();
+                    self.show_text_menu();
                 }
                 Act::Menu(at) => {
                     tree.pointer_pressed(at, Button::Right, none);
@@ -1421,11 +1444,36 @@ impl Open {
             None => field.leave(),
         }
     }
+    /// The system's menu beside what is selected with fingers.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    fn show_text_menu(&mut self) {}
     #[cfg(target_os = "ios")]
-    fn show_text_menu(&self, at: Point) {
+    fn show_text_menu(&mut self) {
+        let Some(gripped) = self.tree.gripped() else { return };
         let (page, _) = page_of(&self.window, self.titlebar, self.is_under_keyboard);
+        // As far as the dots at both ends go.
+        const PIN: f32 = 12.0;
         if let Some(field) = crate::ios::field(&self.window) {
-            field.show_menu(Point::new(page.x + at.x, page.y + at.y));
+            let area = gripped.area.grow(PIN);
+            field.show_menu(Rect { x: area.x + page.x, y: area.y + page.y, ..area }, gripped.copies, gripped.writes);
+        }
+    }
+    #[cfg(target_os = "android")]
+    fn show_text_menu(&mut self) {
+        let Some(gripped) = self.tree.gripped() else { return };
+        let (page, _) = page_of(&self.window, self.titlebar, self.is_under_keyboard);
+        let (area, scale) = (gripped.area, self.window.scale_factor() as f32);
+        // The grips below it stay free.
+        let sides = [area.x + page.x, area.y + page.y, area.right() + page.x, area.bottom() + page.y + 24.0];
+        crate::android::show_menu(sides.map(|side| (side * scale) as i32), gripped.copies, gripped.writes);
+        self.has_text_menu = true;
+    }
+    #[cfg(not(target_os = "android"))]
+    fn hide_text_menu(&mut self) {}
+    #[cfg(target_os = "android")]
+    fn hide_text_menu(&mut self) {
+        if std::mem::take(&mut self.has_text_menu) {
+            crate::android::hide_menu();
         }
     }
     #[cfg(target_os = "ios")]
@@ -1456,6 +1504,15 @@ impl Open {
                 }
             }
             Said::Key(key) => press(key),
+            Said::Command(key) => {
+                let modifiers = Modifiers { meta: true, ..Modifiers::NONE };
+                tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), modifiers, ..Default::default() });
+                if key == "a" {
+                    tree.grip_all();
+                    self.show_text_menu();
+                }
+                return;
+            }
         }
         if let Some(field) = crate::ios::field(&self.window) {
             field.heard();
@@ -1513,6 +1570,9 @@ impl Open {
         #[cfg(target_os = "ios")]
         if self.slides {
             self.next = Next::Now;
+        }
+        if !self.tree.is_gripped() {
+            self.hide_text_menu();
         }
         let now = clock::now();
         if self.touch.next().is_some_and(|at| at <= now) {
@@ -1663,6 +1723,15 @@ impl Running {
                 open.held = (typed, told);
             }
             Said::Key(_, key) => press(&key),
+            Said::Menu(key) => {
+                let modifiers = Modifiers { ctrl: true, ..Modifiers::NONE };
+                tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), modifiers, ..Default::default() });
+                open.has_text_menu = false;
+                if key == "a" {
+                    tree.grip_all();
+                    open.show_text_menu();
+                }
+            }
             // Looked at before the next picture.
             Said::Scale => open.window.request_redraw(),
             Said::Commit(_, text) => open.commit(&text),
@@ -1978,18 +2047,25 @@ impl ApplicationHandler<Wake> for Running {
                 if open.touch_web(touch.id, touch.phase, at) {
                     return;
                 }
+                let held = tree.grip_at(at).filter(|_| touch.phase == TouchPhase::Started && !open.touch.is_down());
                 let acts = match touch.phase {
-                    // A finger that rests on a text asks for its menu, also where nothing scrolls.
+                    // A finger that rests on a text asks for its menu, also where nothing scrolls. One that takes hold of
+                    // an end of the selection presses nothing: that end may hang out of the input.
                     TouchPhase::Started => open.touch.down(touch.id, at, now, || {
-                        tree.scrolls_by_touch(at)
+                        held.is_some()
+                            || tree.scrolls_by_touch(at)
                             || web::SENDS && tree.web_at(at).is_some()
-                            || cfg!(target_os = "ios") && tree.wants_text_menu(at)
+                            || tree.is_text_at(at)
                     }),
                     TouchPhase::Moved => open.touch.moved(touch.id, at, now),
                     TouchPhase::Ended => open.touch.up(touch.id, at, now),
                     TouchPhase::Cancelled => open.touch.cancelled(),
                 };
                 open.act(acts);
+                if let Some(grip) = held {
+                    open.touch.select();
+                    tree.grip_held(grip, at);
+                }
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let is_exact = matches!(delta, MouseScrollDelta::PixelDelta(_));

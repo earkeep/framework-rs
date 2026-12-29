@@ -595,6 +595,24 @@ impl Lines {
         (self.focus, self.column) = (to, None);
     }
 
+    pub fn ends(&mut self) -> [BoundingBox; 2] {
+        self.refresh();
+        let (a, b) = (self.anchor, self.focus);
+        [if a.index <= b.index { a } else { b }, if a.index <= b.index { b } else { a }]
+            .map(|at| self.caret_at(at, 0.0))
+    }
+    pub fn turn(&mut self) {
+        (self.anchor, self.focus, self.start) = (self.focus, self.anchor, Start::Place);
+    }
+    pub fn lead(&mut self, x: f32, y: f32, extends: bool) {
+        self.refresh();
+        let to = self.place_at_point(x, y);
+        if !extends || to.index != self.anchor.index {
+            self.start = Start::Place;
+            self.put(to, extends);
+        }
+    }
+
     fn caret_at(&self, place: Place, width: f32) -> BoundingBox {
         let (line, _, cursor) = self.cursor(place);
         moved(cursor.geometry(self.lines[line].layout(), width), self.top_of(line))

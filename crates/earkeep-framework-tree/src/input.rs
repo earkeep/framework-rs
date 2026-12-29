@@ -8,7 +8,7 @@ use earkeep_framework_style::{AppRegion, State};
 use earkeep_framework_text::{Editor, Move};
 
 use crate::{
-    Button, Event, EventKind, Handler, KeyPress, Modifiers, NodeId, Tag, Tree, Typing, event::dispatch,
+    Button, Event, EventKind, Handler, KeyPress, Modifiers, NodeId, Tag, Tree, Typing, event::dispatch, grips::Aim,
     node::SCROLLBAR, tree::Inner,
 };
 
@@ -177,24 +177,27 @@ impl Tree {
     }
 
     pub fn pointer_pressed(&self, p: Point, button: Button, modifiers: Modifiers) {
-        self.press(p, button, modifiers, false);
+        self.press(p, button, modifiers, false, None);
     }
 
     /// As [`Tree::pointer_pressed`], by a finger. As in browsers, the focus only moves when it lifts: a keyboard on the
     /// screen comes and goes with the focus, and what the finger is on would move away from under it.
     pub fn finger_pressed(&self, p: Point) {
-        self.press(p, Button::Left, Modifiers::NONE, true);
+        self.press(p, Button::Left, Modifiers::NONE, true, None);
     }
 
-    fn press(&self, p: Point, button: Button, modifiers: Modifiers, is_finger: bool) {
+    /// Clicks are counted if there is no `aim`.
+    pub(crate) fn press(&self, p: Point, button: Button, modifiers: Modifiers, is_finger: bool, aim: Option<Aim>) {
+        self.let_go();
         self.0.state.borrow_mut().pointer.will_focus = None;
         self.pointer_moved(p, modifiers);
-        let grabbed = (button == Button::Left).then(|| self.read(|s| s.scrollbar_at(p))).flatten();
+        let grabbed = (button == Button::Left && aim.is_none()).then(|| self.read(|s| s.scrollbar_at(p))).flatten();
         if grabbed.is_some() {
             self.edit(|s| s.pointer.scrollbar = grabbed);
             return;
         }
-        let Some(target) = self.hit_test(p) else { return };
+        let on = aim.and_then(|aim| aim.on).filter(|id| self.exists(*id));
+        let Some(target) = on.or_else(|| self.hit_test(p)) else { return };
         let clicks = {
             let mut s = self.0.state.borrow_mut();
             s.by_keyboard = false;
@@ -205,6 +208,7 @@ impl Tree {
                 }
                 _ => 1,
             };
+            let clicks = aim.map_or(clicks, |aim| aim.clicks);
             s.pointer.last_press = Some((now, p, clicks));
             clicks
         };
@@ -231,7 +235,7 @@ impl Tree {
             self.focus(takes);
         }
         if let Some((inner, p)) = self.embedded(target, p) {
-            inner.press(p, button, modifiers, is_finger);
+            inner.press(p, button, modifiers, is_finger, aim);
         }
         if let Some(id) = takes.filter(|_| !waits) {
             self.place_caret(id, p, clicks, modifiers.shift);
@@ -288,6 +292,9 @@ impl Tree {
             dispatch(self, &self.pointer_event(EventKind::ContextMenu, hit, p, button, modifiers));
             return;
         }
+        if clicks == 0 {
+            return;
+        }
         // As in browsers, a click is on what both the press and the release were in.
         let Some(pressed) = pressed.filter(|id| self.exists(*id)) else { return };
         let above = self.path(pressed);
@@ -327,10 +334,12 @@ impl Tree {
         if self.embedded(hit, p).is_some_and(|(inner, p)| inner.scrolls_by_touch(p)) {
             return true;
         }
+        // There a finger that rests selects, and one that moves scrolls.
+        let is_text = self.is_text_at(p);
         self.read(|s| {
             for node in s.path(hit).into_iter().map(|id| &s.nodes[id]) {
                 let hears = |kind| node.handlers.iter().any(|h| !h.on.window && h.on.kind == kind);
-                if hears(EventKind::PointerDown) && hears(EventKind::PointerMove) {
+                if hears(EventKind::PointerDown) && hears(EventKind::PointerMove) && !is_text {
                     return false;
                 }
                 let limit = node.scroll_limit();
@@ -492,6 +501,10 @@ impl Tree {
             let modifier = matches!(&*press.key, "Shift" | "Control" | "Alt" | "Meta");
             if !modifier {
                 s.by_keyboard = true;
+                // What copies or selects all is done with what they hold.
+                if !(press.modifiers.cmd() && matches!(&*press.key, "c" | "a")) {
+                    s.grips = None;
+                }
             }
             s.focused
         });
@@ -593,6 +606,7 @@ impl Tree {
             change(editor);
             let after = editor.text();
             (before != after).then(|| {
+                s.grips = None;
                 if s.nodes[id].tag == Tag::TextArea {
                     s.dirty_layout(id);
                 }
@@ -787,6 +801,7 @@ impl Tree {
         if let Some((inner, _)) = self.focused().and_then(|id| self.embedded(id, Point::default())) {
             return inner.commit(text);
         }
+        self.let_go();
         if let Some(id) = self.focused().filter(|id| self.read(|s| s.nodes[*id].editor.is_none())) {
             dispatch(self, &Event { value: Some(text.into()), ..Event::new(self, EventKind::Commit, id) });
         } else if let Some(id) = self.focused().filter(|id| self.read(|s| !s.nodes[*id].attrs.read_only)) {
@@ -797,7 +812,7 @@ impl Tree {
 
 impl Inner {
     /// A point of the window from the top left corner of an input's text.
-    fn in_text(&mut self, id: NodeId, p: Point) -> Point {
+    pub fn in_text(&mut self, id: NodeId, p: Point) -> Point {
         let node = &mut self.nodes[id];
         let content = node.content_rect();
         let local = node.placed.transform.inverse().unwrap_or(Affine::IDENTITY).apply(p);

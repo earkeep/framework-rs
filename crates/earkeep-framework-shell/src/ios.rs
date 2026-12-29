@@ -92,6 +92,8 @@ pub enum Said {
     Written(usize, String),
     /// A key of the keyboard on the screen that the page decides about.
     Key(&'static str),
+    /// What was chosen in the menu for a text that is no input, as the key that does it with Command.
+    Command(&'static str),
 }
 
 pub fn say(said: Said) {

@@ -38,6 +38,8 @@ pub enum Said {
     Typed(i32, i32, Typed),
     /// A key of the keyboard that the page decides about.
     Key(i32, String),
+    /// What was chosen in the menu for a text, as the key that does it with Ctrl.
+    Menu(&'static str),
     /// The person wants text in another size.
     Scale,
     /// So many characters before and after the caret go away.
@@ -227,6 +229,17 @@ pub fn type_text(is_on: bool, written: Option<&Written>) {
         env.call_method(activity, jni_str!("type"), jni_sig!("(IZIILjava/lang/String;II)V"), &arguments).map(drop)
     });
 }
+/// The menu for what is selected, beside a part of the window in physical pixels: left, top, right and bottom.
+pub fn show_menu(area: [i32; 4], copies: bool, writes: bool) {
+    call(|env, activity| {
+        let [left, top, right, bottom] = area.map(JValue::Int);
+        let arguments = [left, top, right, bottom, JValue::Bool(copies), JValue::Bool(writes)];
+        env.call_method(activity, jni_str!("showMenu"), jni_sig!("(IIIIZZ)V"), &arguments).map(drop)
+    });
+}
+pub fn hide_menu() {
+    call(|env, activity| env.call_method(activity, jni_str!("hideMenu"), jni_sig!("()V"), &[]).map(drop));
+}
 /// Tells the keyboard what the page has, which had heard `told` of what the keyboard told.
 pub fn hold(told: i32, text: &str, caret: (usize, usize)) {
     let [start, end] = stretch(text, caret);
@@ -309,6 +322,12 @@ extern "system" fn Java_com_earkeep_framework_EarkeepActivity_begin(mut env: Env
         Ok(())
     })
     .resolve::<LogErrorAndDefault>();
+}
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_earkeep_framework_EarkeepActivity_menu(_: EnvUnowned, _: JClass, item: jint) {
+    if let Some(key) = usize::try_from(item).ok().and_then(|item| ["x", "c", "v", "a"].get(item)) {
+        say(Said::Menu(key));
+    }
 }
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_earkeep_framework_EarkeepActivity_show(_: EnvUnowned, _: JClass) {

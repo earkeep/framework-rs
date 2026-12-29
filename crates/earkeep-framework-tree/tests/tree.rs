@@ -1059,3 +1059,169 @@ fn scrollbars_can_be_left_out_and_coloured() {
     let shown = p.0.frame().scene.to_text();
     assert!(shown.contains("ff0000") && shown.contains("00ff00"), "{shown}");
 }
+
+/// Fingers on an input that holds "one two three four".
+fn words() -> (Page, NodeId) {
+    let p = Page::new();
+    p.el(p.0.root(), Tag::Box, "height: 100px");
+    let input = p.el(p.0.root(), Tag::Input, "width: 300px; height: 30px; font-size: 14px; padding: 0 10px");
+    p.0.set(input, Attr::Value("one two three four".into()));
+    p.0.frame();
+    (p, input)
+}
+fn chosen(p: &Page) -> String {
+    let written = p.0.written().unwrap();
+    let (a, b) = written.caret;
+    written.text.chars().skip(a.min(b)).take(a.abs_diff(b)).collect()
+}
+/// Where a grip is, found as a finger does.
+fn grip(p: &Page, grip: Grip) -> Point {
+    let points = (0..400).flat_map(|x| (80..180).step_by(2).map(move |y| Point::new(x as f32, y as f32)));
+    let all: Vec<_> = points.filter(|at| p.0.grip_at(*at) == Some(grip)).collect();
+    assert!(!all.is_empty(), "there is no {grip:?}");
+    let middle = |of: fn(&Point) -> f32| all.iter().map(of).sum::<f32>() / all.len() as f32;
+    Point::new(middle(|p| p.x), middle(|p| p.y))
+}
+
+#[test]
+fn a_finger_selects_a_word_and_moves_both_ends() {
+    let (p, _) = words();
+    let at = |p: &Page, range| p.0.place_of_written(range).unwrap();
+    assert!(p.0.is_text_at(Point::new(20.0, 115.0)) && !p.0.is_text_at(Point::new(20.0, 50.0)));
+    p.click(12.0, 115.0);
+    let two = at(&p, (4, 7)).center();
+    let plain = p.0.frame().scene.prims.len();
+    p.0.finger_rests(two);
+    p.0.grip_moved(two.moved(2.0, 1.0));
+    p.0.grip_dropped(two.moved(2.0, 1.0));
+    assert_eq!(chosen(&p), "two");
+    assert!(p.0.frame().scene.prims.len() > plain, "there are grips");
+    let gripped = p.0.gripped().unwrap();
+    assert!(gripped.copies && gripped.writes && gripped.area.w > 10.0);
+
+    // The end, letter by letter, and the start beyond the end.
+    let end = grip(&p, Grip::End);
+    p.0.grip_held(Grip::End, end);
+    let still = p.0.frame().scene.prims.len();
+    let three = at(&p, (8, 13));
+    p.0.grip_moved(end.moved(three.right() - at(&p, (4, 7)).right(), 5.0));
+    assert_eq!(chosen(&p), "two three");
+    assert!(p.0.frame().scene.prims.len() >= still, "with a lens");
+    p.0.grip_dropped(end);
+    let start = grip(&p, Grip::Start);
+    p.0.grip_held(Grip::Start, start);
+    p.0.grip_moved(start.moved(three.x - at(&p, (4, 7)).x, 0.0));
+    assert_eq!(chosen(&p), "three");
+    p.0.grip_moved(start.moved(-500.0, 0.0));
+    assert_eq!(chosen(&p), "one two three");
+    p.0.grip_moved(start.moved(500.0, 0.0));
+    assert_eq!(chosen(&p), " four");
+    let lens = p.0.frame().scene.prims.len();
+    p.0.grip_dropped(start);
+    assert!(p.0.frame().scene.prims.len() < lens, "the lens stays with the finger beyond the other end");
+
+    p.0.commit("!");
+    assert!(!p.0.is_gripped() && p.0.gripped().is_none());
+    assert_eq!(p.0.written().unwrap().text, "one two three!");
+}
+
+#[test]
+fn a_tap_gives_the_caret_a_grip_that_does_not_click() {
+    let (p, input) = words();
+    let (seen, note) = log();
+    p.on(input, EventKind::Click, move |_| note("click"));
+    p.0.finger_pressed(Point::new(14.0, 115.0));
+    p.0.pointer_released(Point::new(14.0, 115.0), Button::Left, Modifiers::NONE);
+    p.0.finger_tapped(Point::new(14.0, 115.0));
+    p.0.frame();
+    let caret = grip(&p, Grip::Caret);
+    p.0.grip_held(Grip::Caret, caret);
+    p.0.grip_moved(caret.moved(500.0, 3.0));
+    p.0.grip_dropped(caret.moved(500.0, 3.0));
+    assert_eq!(p.0.written().unwrap().caret, (18, 18));
+    assert_eq!(*seen.borrow(), ["click"]);
+    p.key("ArrowLeft");
+    assert!(!p.0.is_gripped());
+}
+
+#[test]
+fn what_an_app_selects_by_itself_has_grips_as_well() {
+    let p = Page::new();
+    p.el(p.0.root(), Tag::Box, "height: 100px");
+    let page = p.el(p.0.root(), Tag::Box, "cursor: text; height: 60px");
+    p.0.set(page, Attr::Focusable(true));
+    let text = p.el(page, Tag::Text, "font-size: 14px");
+    p.text(text, "one two three four");
+    // As the Markdown example does it: from where it was pressed to where the pointer is.
+    let ends = Rc::new(std::cell::Cell::new((0, 0)));
+    let clicks = Rc::new(RefCell::new(vec![]));
+    let point = {
+        let (tree, ends, clicks) = (p.0.clone(), ends.clone(), clicks.clone());
+        move |event: &Event| {
+            let at = tree.offset_at(text, event.position).unwrap();
+            let is_press = event.kind == EventKind::PointerDown;
+            if is_press {
+                clicks.borrow_mut().push(event.clicks);
+            }
+            let (a, b) = match event.clicks {
+                2 if is_press => (4, 7),
+                _ if is_press && !event.modifiers.shift => (at, at),
+                _ => (ends.get().0, at),
+            };
+            ends.set((a, b));
+            tree.set(text, Attr::Caret(Some(b)));
+            tree.set(text, Attr::Selected(Some(a.min(b)..a.max(b))));
+        }
+    };
+    let call: Rc<dyn Fn(&Event)> = Rc::new(point);
+    let hears = |kind| Handler { on: On::new(kind), call: call.clone() };
+    p.0.set_handlers(page, vec![hears(EventKind::PointerDown), hears(EventKind::PointerMove)]);
+    p.0.frame();
+    let caret = |offset| p.0.caret_rect(text, offset).unwrap();
+    let two = caret(5).center();
+    assert!(p.0.is_text_at(two));
+    p.0.finger_rests(two);
+    p.0.grip_dropped(two);
+    p.0.frame();
+    assert_eq!(ends.get(), (4, 7));
+
+    let end = grip(&p, Grip::End);
+    p.0.grip_held(Grip::End, end);
+    p.0.grip_moved(end.moved(caret(13).x - caret(7).x, 0.0));
+    p.0.grip_dropped(end);
+    p.0.frame();
+    assert_eq!(ends.get(), (4, 13));
+    let start = grip(&p, Grip::Start);
+    p.0.grip_held(Grip::Start, start);
+    p.0.grip_moved(start.moved(caret(0).x - caret(4).x, 0.0));
+    p.0.grip_dropped(start);
+    assert_eq!(ends.get(), (13, 0), "the caret is where the finger was");
+    assert_eq!(*clicks.borrow(), [2, 0, 0], "a grip is no click");
+    let gripped = p.0.gripped().unwrap();
+    assert!(gripped.copies && !gripped.writes);
+}
+
+#[test]
+fn an_end_where_a_line_is_broken_is_on_the_line_before_and_not_over_what_covers_it() {
+    let p = Page::new();
+    let page = p.el(p.0.root(), Tag::Box, "margin: 100px 0 0 40px; width: 70px; cursor: text");
+    p.0.set(page, Attr::Focusable(true));
+    let text = p.el(page, Tag::Text, "font-size: 14px");
+    p.text(text, "one two three four");
+    p.0.focus(Some(page));
+    p.0.set(text, Attr::Selected(Some(4..8)));
+    p.0.set(text, Attr::Caret(Some(8)));
+    p.0.frame();
+    p.0.grip_all();
+    let (before, after) = (p.0.caret_rect(text, 7).unwrap(), p.0.caret_rect(text, 8).unwrap());
+    assert!(after.y > before.y, "the line is broken after `two `");
+    let area = p.0.gripped().unwrap().area;
+    assert!(area.bottom() <= after.y + 1.0 && area.right() >= before.x, "{area:?}");
+    grip(&p, Grip::Start);
+    grip(&p, Grip::End);
+
+    p.el(p.0.root(), Tag::Box, "position: absolute; left: 0; top: 0; width: 300px; height: 300px; background: #fff");
+    p.0.frame();
+    assert_eq!(p.0.gripped(), None);
+    assert!((0..300).all(|x| p.0.grip_at(Point::new(x as f32, area.bottom() + 8.0)).is_none()));
+}

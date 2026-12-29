@@ -11,7 +11,8 @@ use earkeep_framework_style::{Cursor, Decl, Overflow, State, Str, Style, Theme};
 use slotmap::SlotMap;
 
 use crate::{
-    Attr, AttrKind, EventKind, Handler, Next, NodeId, On, Origin, Playing, Tag,
+    Attr, AttrKind, EventKind, GripLook, Handler, Next, NodeId, On, Origin, Playing, Tag,
+    grips::Grips,
     node::{Node, States},
 };
 
@@ -121,6 +122,8 @@ pub(crate) struct Inner {
     pub theme_changed: bool,
     /// And that one has other fonts, so that all text is shaped again.
     pub fonts_changed: bool,
+    pub grips: Option<Grips>,
+    pub grip_look: GripLook,
     pub reflow: bool,
     pub repaint: bool,
     pub pointer: Pointer,
@@ -242,6 +245,8 @@ impl Tree {
                 ended: vec![],
                 theme_changed: false,
                 fonts_changed: false,
+                grips: None,
+                grip_look: GripLook::default(),
                 reflow: true,
                 repaint: true,
                 pointer: Pointer {

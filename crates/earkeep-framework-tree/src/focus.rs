@@ -50,6 +50,7 @@ impl Tree {
         if self.focused() == id {
             return;
         }
+        self.let_go();
         // A word that is still being composed was written here, and not where the focus goes.
         self.settle();
         let old = self.focused();

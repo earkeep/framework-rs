@@ -37,6 +37,9 @@ pub enum Act {
         by: f32,
     },
     Menu(Point),
+    /// The finger selects, or moves an end of the selection.
+    Lead(Point),
+    Drop(Point),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,6 +51,7 @@ enum Doing {
     Pointing,
     Scrolling,
     Pinching,
+    Selecting,
     /// What there was to do is done, and the fingers are still there.
     Over,
 }
@@ -113,7 +117,11 @@ impl Touch {
             }
             2 => {
                 let was = std::mem::replace(&mut self.doing, Doing::Pinching);
-                if was == Doing::Pointing { vec![Act::Cancel] } else { vec![] }
+                match was {
+                    Doing::Pointing => vec![Act::Cancel],
+                    Doing::Selecting => vec![Act::Drop(self.fingers[0].at)],
+                    _ => vec![],
+                }
             }
             _ => vec![],
         }
@@ -130,6 +138,7 @@ impl Touch {
         self.way.push((now, at));
         match self.doing {
             Doing::Pointing => vec![Act::Move(at)],
+            Doing::Selecting => vec![Act::Lead(at)],
             Doing::Waiting if at.distance(self.from) >= SLOP => {
                 self.doing = Doing::Scrolling;
                 vec![Act::Scroll { at: self.from, by: last - at }]
@@ -157,6 +166,7 @@ impl Touch {
         match doing {
             Doing::Waiting => vec![Act::Press(at), Act::Release(at)],
             Doing::Pointing => vec![Act::Release(at)],
+            Doing::Selecting => vec![Act::Drop(at)],
             Doing::Scrolling => {
                 let speed = self.speed(at, now);
                 let is_fast = speed.distance(Point::default()) > SLOWEST * 2.0;
@@ -169,9 +179,20 @@ impl Touch {
 
     /// The system took the touch, such as for its own gesture.
     pub fn cancelled(&mut self) -> Vec<Act> {
+        let last = self.fingers.first().map_or(self.from, |finger| finger.at);
         self.fingers.clear();
-        let doing = std::mem::replace(&mut self.doing, Doing::Nothing);
-        if doing == Doing::Pointing { vec![Act::Cancel] } else { vec![] }
+        match std::mem::replace(&mut self.doing, Doing::Nothing) {
+            Doing::Pointing => vec![Act::Cancel],
+            Doing::Selecting => vec![Act::Drop(last)],
+            _ => vec![],
+        }
+    }
+
+    /// From now on the finger that is down selects.
+    pub fn select(&mut self) {
+        if self.fingers.len() == 1 {
+            self.doing = Doing::Selecting;
+        }
     }
 
     /// What time alone does: a long press, and a page that goes on by itself.
@@ -299,6 +320,19 @@ mod tests {
         assert_eq!(touch.pass(ms(500)), [Act::Menu(at(5.0, 5.0))]);
         assert_eq!(touch.pass(ms(600)), []);
         assert_eq!(touch.up(1, at(5.0, 5.0), ms(700)), [], "no click after it");
+    }
+
+    #[test]
+    fn a_finger_that_rests_on_text_goes_on_selecting() {
+        let mut touch = Touch::default();
+        touch.down(1, at(5.0, 5.0), ms(0), || true);
+        assert_eq!(touch.pass(ms(500)), [Act::Menu(at(5.0, 5.0))]);
+        touch.select();
+        assert_eq!(touch.moved(1, at(9.0, 5.0), ms(520)), [Act::Lead(at(9.0, 5.0))]);
+        assert_eq!(touch.up(1, at(9.0, 5.0), ms(700)), [Act::Drop(at(9.0, 5.0))]);
+        touch.down(1, at(5.0, 5.0), ms(800), || true);
+        touch.select();
+        assert_eq!(touch.down(2, at(50.0, 5.0), ms(810), || true), [Act::Drop(at(5.0, 5.0))]);
     }
 
     #[test]

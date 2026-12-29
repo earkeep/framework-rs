@@ -117,6 +117,7 @@ impl Inner {
         for layer in self.painted_layers() {
             self.paint_node(layer, &mut scene, now);
         }
+        self.paint_grips(&mut scene);
         scene
     }
 

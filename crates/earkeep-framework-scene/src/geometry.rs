@@ -7,6 +7,9 @@ impl Point {
     pub const fn new(x: f32, y: f32) -> Self {
         Self { x, y }
     }
+    pub fn moved(self, x: f32, y: f32) -> Point {
+        Point::new(self.x + x, self.y + y)
+    }
     pub fn distance(self, other: Point) -> f32 {
         (self.x - other.x).hypot(self.y - other.y)
     }

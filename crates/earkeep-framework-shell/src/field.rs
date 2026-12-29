@@ -6,7 +6,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use earkeep_framework_scene::{Point, Rect};
+use earkeep_framework_scene::Rect;
 use earkeep_framework_tree::{Capitals, InputMode, NodeId, Typing, Written};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
@@ -17,10 +17,10 @@ use objc2::{
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSRange, NSString};
 use objc2_ui_kit::{
-    NSObjectUIAccessibility, UIColor, UIEditMenuConfiguration, UIEditMenuInteraction, UIEvent, UIInteraction,
-    UIKeyboardType, UIReturnKeyType, UIScrollViewDelegate, UITextAutocapitalizationType, UITextAutocorrectionType,
-    UITextInlinePredictionType, UITextInput, UITextPosition, UITextRange, UITextSelectionRect, UITextSpellCheckingType,
-    UITextView, UITextViewDelegate, UIView, UIViewAutoresizing,
+    NSObjectUIAccessibility, UIColor, UIEditMenuConfiguration, UIEditMenuInteraction, UIEditMenuInteractionDelegate,
+    UIEvent, UIInteraction, UIKeyboardType, UIReturnKeyType, UIScrollViewDelegate, UITextAutocapitalizationType,
+    UITextAutocorrectionType, UITextInlinePredictionType, UITextInput, UITextPosition, UITextRange,
+    UITextSelectionRect, UITextSpellCheckingType, UITextView, UITextViewDelegate, UIView, UIViewAutoresizing,
 };
 
 use crate::{
@@ -56,6 +56,8 @@ pub struct State {
     caret: Cell<CGRect>,
     places: RefCell<Option<Places>>,
     menu: RefCell<Option<Retained<UIEditMenuInteraction>>>,
+    /// Whether something is selected that may be copied, and whether the page writes there.
+    offers: Cell<(bool, bool)>,
     listener: RefCell<Option<Retained<Listener>>>,
 }
 
@@ -108,10 +110,40 @@ define_class!(
         /// Nothing gets out of a password.
         #[unsafe(method(canPerformAction:withSender:))]
         fn can(&self, action: Sel, sender: Option<&AnyObject>) -> bool {
-            let is_masked = self.ivars().purpose.borrow().is_masked;
+            let (is_masked, is_input) = {
+                let purpose = self.ivars().purpose.borrow();
+                (purpose.is_masked, purpose.id.is_some())
+            };
+            // What the page selects by itself is not in here.
+            if !is_input && [sel!(copy:), sel!(cut:), sel!(selectAll:)].contains(&action) {
+                let (copies, writes) = self.ivars().offers.get();
+                let may = action == sel!(selectAll:) || copies && (writes || action == sel!(copy:));
+                return may.into();
+            }
             let may = !is_masked || [sel!(paste:), sel!(selectAll:)].contains(&action);
             // SAFETY: as the text view has it.
             may && unsafe { msg_send![super(self), canPerformAction: action, withSender: sender] }
+        }
+        #[unsafe(method(copy:))]
+        fn copy(&self, sender: Option<&AnyObject>) {
+            if !self.asks_page("c") {
+                // SAFETY: as the text view has it.
+                unsafe { msg_send![super(self), copy: sender] }
+            }
+        }
+        #[unsafe(method(cut:))]
+        fn cut(&self, sender: Option<&AnyObject>) {
+            if !self.asks_page("x") {
+                // SAFETY: as the text view has it.
+                unsafe { msg_send![super(self), cut: sender] }
+            }
+        }
+        #[unsafe(method(selectAll:))]
+        fn select_all(&self, sender: Option<&AnyObject>) {
+            if !self.asks_page("a") {
+                // SAFETY: as the text view has it.
+                unsafe { msg_send![super(self), selectAll: sender] }
+            }
         }
     }
 );
@@ -121,10 +153,19 @@ define_class!(
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "EarkeepFieldListener"]
+    #[ivars = Cell<CGRect>]
     pub struct Listener;
 
     unsafe impl NSObjectProtocol for Listener {}
     unsafe impl UIScrollViewDelegate for Listener {}
+
+    unsafe impl UIEditMenuInteractionDelegate for Listener {
+        /// The menu leaves what is selected free, and what a finger takes hold of there.
+        #[unsafe(method(editMenuInteraction:targetRectForConfiguration:))]
+        fn target(&self, _: &UIEditMenuInteraction, _: &UIEditMenuConfiguration) -> CGRect {
+            self.ivars().get()
+        }
+    }
 
     unsafe impl UITextViewDelegate for Listener {
         #[unsafe(method(textView:shouldChangeTextInRange:replacementText:))]
@@ -190,13 +231,15 @@ fn make(view: &UIView) -> Option<Retained<Field>> {
         caret: Cell::new(CGRect::ZERO),
         places: RefCell::default(),
         menu: RefCell::default(),
+        offers: Cell::default(),
         listener: RefCell::default(),
     };
     let field = Field::alloc(main).set_ivars(state);
     // SAFETY: a text view is made so.
     let field: Retained<Field> = unsafe { msg_send![super(field), initWithFrame: view.bounds()] };
     // SAFETY: a plain object is made so.
-    let listener: Retained<Listener> = unsafe { msg_send![super(Listener::alloc(main).set_ivars(())), init] };
+    let listener: Retained<Listener> =
+        unsafe { msg_send![super(Listener::alloc(main).set_ivars(Cell::new(CGRect::ZERO))), init] };
     let nothing = UIColor::clearColor();
     field.setTag(TAG);
     field.setAutoresizingMask(UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight);
@@ -216,7 +259,10 @@ fn make(view: &UIView) -> Option<Retained<Field>> {
         field.setTintColor(Some(&nothing));
         field.setDelegate(Some(ProtocolObject::from_ref(&*listener)));
     }
-    let menu = UIEditMenuInteraction::initWithDelegate(UIEditMenuInteraction::alloc(main), None);
+    let menu = UIEditMenuInteraction::initWithDelegate(
+        UIEditMenuInteraction::alloc(main),
+        Some(ProtocolObject::from_ref(&*listener)),
+    );
     field.addInteraction(ProtocolObject::<dyn UIInteraction>::from_ref(&*menu));
     field.ivars().menu.replace(Some(menu));
     field.ivars().listener.replace(Some(listener));
@@ -237,6 +283,14 @@ impl Field {
         unsafe {
             std::mem::transmute::<unsafe extern "C-unwind" fn(), Set>(objc2::ffi::objc_msgSend)(self, what, value)
         }
+    }
+    /// For what is no input. Returns whether it is.
+    fn asks_page(&self, key: &'static str) -> bool {
+        let is_page = self.ivars().purpose.borrow().id.is_none();
+        if is_page {
+            say(Said::Command(key));
+        }
+        is_page
     }
     fn say(&self, said: Said) {
         self.ivars().unheard.set(self.ivars().unheard.get() + 1);
@@ -399,9 +453,15 @@ impl Field {
         }
     }
 
-    /// Cut, copy, paste and what else iOS has for a text.
-    pub fn show_menu(&self, at: Point) {
+    /// Cut, copy, paste and what else iOS has for a text, beside a part of the window.
+    pub fn show_menu(&self, area: Rect, copies: bool, writes: bool) {
+        self.ivars().offers.set((copies, writes));
         let (Some(menu), Some(main)) = (&*self.ivars().menu.borrow(), MainThreadMarker::new()) else { return };
+        if let Some(listener) = &*self.ivars().listener.borrow() {
+            let [x, y, w, h] = [area.x, area.y, area.w, area.h].map(f64::from);
+            listener.ivars().set(CGRect::new(CGPoint::new(x, y), CGSize::new(w, h)));
+        }
+        let at = area.center();
         let at = CGPoint::new(at.x.into(), at.y.into());
         // SAFETY: there is no identifier that could be of another type.
         let there = unsafe { UIEditMenuConfiguration::configurationWithIdentifier_sourcePoint(None, at, main) };

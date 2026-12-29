@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
@@ -20,7 +21,10 @@ import android.text.method.BaseKeyListener;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.TypedValue;
+import android.view.ActionMode;
 import android.view.KeyEvent;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -61,6 +65,9 @@ public final class EarkeepActivity extends NativeActivity {
     private static native void begin(EarkeepActivity activity);
 
     private static native void show();
+
+    /** Cut, copy, paste or select all, from 0. */
+    private static native void menu(int item);
 
     /** Returns when the app has saved what it saves. */
     private static native void hide();
@@ -249,6 +256,67 @@ public final class EarkeepActivity extends NativeActivity {
                 keyboard.updateSelection(typing, start, end, -1, -1);
             }
         });
+    }
+
+    private ActionMode menu;
+
+    /** Android's own menu for a text, beside a part of the window. */
+    void showMenu(int left, int top, int right, int bottom, boolean copies, boolean writes) {
+        runOnUiThread(() -> {
+            finishMenu();
+            boolean pastes = writes && getSystemService(ClipboardManager.class).hasPrimaryClip();
+            menu = getWindow().getDecorView().startActionMode(new ActionMode.Callback2() {
+                private void add(Menu menu, int item, int name, boolean isThere) {
+                    if (isThere) {
+                        menu.add(Menu.NONE, item, item, name).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+                    }
+                }
+
+                @Override
+                public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+                    add(menu, 0, android.R.string.cut, copies && writes);
+                    add(menu, 1, android.R.string.copy, copies);
+                    add(menu, 2, android.R.string.paste, pastes);
+                    add(menu, 3, android.R.string.selectAll, true);
+                    return true;
+                }
+
+                @Override
+                public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+                    return false;
+                }
+
+                @Override
+                public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+                    menu(item.getItemId());
+                    mode.finish();
+                    return true;
+                }
+
+                @Override
+                public void onDestroyActionMode(ActionMode mode) {
+                    if (menu == mode) {
+                        menu = null;
+                    }
+                }
+
+                @Override
+                public void onGetContentRect(ActionMode mode, View view, Rect area) {
+                    area.set(left, top, right, bottom);
+                }
+            }, ActionMode.TYPE_FLOATING);
+        });
+    }
+
+    void hideMenu() {
+        runOnUiThread(this::finishMenu);
+    }
+
+    private void finishMenu() {
+        if (menu != null) {
+            menu.finish();
+            menu = null;
+        }
     }
 
     /** Dark icons in the system's bars for a light page, and the other way around. */

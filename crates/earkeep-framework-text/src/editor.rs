@@ -342,6 +342,20 @@ impl Editor {
         self.inner.drag(x, y);
     }
 
+    /// The caret at the start and at the end of the selection.
+    pub fn ends(&mut self) -> [Rect; 2] {
+        self.inner.ends().map(rect)
+    }
+    /// Has the caret at the other end of the selection.
+    pub fn turn(&mut self) {
+        self.inner.turn();
+    }
+    /// The caret follows a finger, letter by letter. A selection that it `extends` keeps at least one.
+    pub fn lead(&mut self, x: f32, y: f32, extends: bool) {
+        self.typing = false;
+        self.inner.lead(x, y, extends);
+    }
+
     /// Nothing from a masked text, so that nothing of it can be copied.
     pub fn selected_text(&self) -> Option<String> {
         self.inner.selected_text().filter(|_| self.secret.is_none()).map(str::to_owned)

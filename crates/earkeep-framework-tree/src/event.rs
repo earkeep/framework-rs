@@ -140,7 +140,7 @@ pub struct Event {
     /// In the window.
     pub position: Point,
     pub button: Button,
-    /// How many clicks came in a row.
+    /// How many clicks came in a row. None if a finger moves an end of the selection: nothing is clicked then.
     pub clicks: u32,
     /// For `wheel`, in pixels.
     pub delta: Point,
