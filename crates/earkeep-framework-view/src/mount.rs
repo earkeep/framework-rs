@@ -9,7 +9,7 @@ use earkeep_framework_lifecycle::Life;
 use earkeep_framework_reactive::{Effect, effect, untracked};
 use earkeep_framework_tree::{Attr, AttrKind, ElementRef, NodeId, Origin, Tag, Tree};
 
-use crate::{El, Key, Template, View, builder::AttrPart, component, view::MountedView};
+use crate::{El, Key, Template, View, builder::AttrPart, component, near::NearList, view::MountedView};
 
 /// What a template is mounted with.
 #[derive(Clone)]
@@ -42,7 +42,11 @@ impl Host {
         })
     }
 
-    fn change<R>(&self, f: impl FnOnce() -> R) -> R {
+    pub fn id(&self) -> NodeId {
+        self.id
+    }
+
+    pub fn change<R>(&self, f: impl FnOnce() -> R) -> R {
         self.busy.set(self.busy.get() + 1);
         let result = f();
         self.busy.set(self.busy.get() - 1);
@@ -63,6 +67,7 @@ pub enum Mounted {
     Fragment(Vec<Mounted>),
     Dynamic(Rc<Part>),
     Keyed(Vec<(Key, Mounted)>),
+    Near(Rc<NearList>),
     View(Box<dyn MountedView>),
 }
 
@@ -137,6 +142,7 @@ impl Mounted {
             }
             Template::Dynamic(f) => Mounted::Dynamic(Part::mount(cx, host, f)),
             Template::Keyed(items) => patch_keyed(vec![], items, cx, host),
+            Template::Near(near) => Mounted::Near(NearList::mount(cx, host, near)),
             Template::View(view) => Mounted::View(view.mount(cx, host)),
         }
     }
@@ -159,6 +165,10 @@ impl Mounted {
                 Mounted::Dynamic(part)
             }
             (Mounted::Keyed(old), Template::Keyed(new)) => patch_keyed(old, new, cx, host),
+            (Mounted::Near(list), Template::Near(near)) => {
+                list.update(near);
+                Mounted::Near(list)
+            }
             (Mounted::View(old), Template::View(new)) if old.type_id() == new.type_id() => {
                 old.update(new);
                 Mounted::View(old)
@@ -170,7 +180,7 @@ impl Mounted {
         }
     }
 
-    fn collect(&self, out: &mut Vec<NodeId>) {
+    pub fn collect(&self, out: &mut Vec<NodeId>) {
         match self {
             Mounted::Empty => {}
             Mounted::Text(id) => out.push(*id),
@@ -178,12 +188,13 @@ impl Mounted {
             Mounted::Fragment(parts) => parts.iter().for_each(|p| p.collect(out)),
             Mounted::Dynamic(part) => part.slot.borrow().collect(out),
             Mounted::Keyed(items) => items.iter().for_each(|(_, item)| item.collect(out)),
+            Mounted::Near(list) => list.collect(out),
             Mounted::View(view) => view.content().slot.borrow().collect(out),
         }
     }
 
     /// `remove` is false for what goes away with an element around it.
-    fn unmount(self, tree: &Tree, remove: bool) {
+    pub fn unmount(self, tree: &Tree, remove: bool) {
         match self {
             Mounted::Empty => {}
             Mounted::Text(id) => {
@@ -204,6 +215,7 @@ impl Mounted {
             Mounted::Fragment(parts) => parts.into_iter().for_each(|p| p.unmount(tree, remove)),
             Mounted::Dynamic(part) => part.unmount(tree, remove),
             Mounted::Keyed(items) => items.into_iter().for_each(|(_, item)| item.unmount(tree, remove)),
+            Mounted::Near(list) => list.unmount(tree, remove),
             Mounted::View(view) => {
                 view.content().unmount(tree, remove);
                 untracked(|| view.end());
@@ -270,7 +282,7 @@ fn patch_list(old: Vec<Mounted>, new: Vec<Template>, cx: &Cx, host: &Rc<Host>) -
     patched
 }
 
-fn patch_keyed(old: Vec<(Key, Mounted)>, new: Vec<(Key, Template)>, cx: &Cx, host: &Rc<Host>) -> Mounted {
+pub fn patch_keyed(old: Vec<(Key, Mounted)>, new: Vec<(Key, Template)>, cx: &Cx, host: &Rc<Host>) -> Mounted {
     let mut kept: HashMap<Key, Mounted> = old.into_iter().collect();
     let mut seen = std::collections::HashSet::new();
     let mut work = Vec::new();

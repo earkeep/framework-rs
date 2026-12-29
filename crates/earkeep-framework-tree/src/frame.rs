@@ -46,11 +46,8 @@ impl Tree {
         self.open_layers();
         let now = clock::now();
         let seconds = now.as_secs_f64();
-        let scene = {
-            let mut inner = self.0.state.borrow_mut();
-            inner.update(seconds);
-            inner.paint(seconds)
-        };
+        self.lay_out(seconds);
+        let scene = self.0.state.borrow_mut().paint(seconds);
         self.tell_resized();
         self.tell_ended();
         // What is under the pointer may be something else now, without the pointer moving.
@@ -85,8 +82,18 @@ impl Tree {
 
     /// Brings styles and layout up to date without painting, for code that needs [`Tree::bounds`].
     pub fn update(&self) {
-        let now = clock::now().as_secs_f64();
+        self.lay_out(clock::now().as_secs_f64());
+    }
+
+    fn lay_out(&self, now: f64) {
         self.0.state.borrow_mut().update(now);
+        // New rows may be lower than thought, so that there is room for more. The rest comes with the next frame.
+        for _ in 0..6 {
+            if !self.ask_watches() {
+                break;
+            }
+            self.0.state.borrow_mut().update(now);
+        }
     }
 }
 

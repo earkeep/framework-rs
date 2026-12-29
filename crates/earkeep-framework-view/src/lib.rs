@@ -9,13 +9,14 @@
 mod builder;
 mod motion;
 mod mount;
+mod near;
 mod template;
 mod view;
 
 pub use builder::{Bind, El, IntoHandler, IntoPart, Live, PartOf, conv, el, handler, live, styles};
 pub use motion::{Animate, Animated, Motion, Spring, set_reduced_motion};
 pub use mount::{Root, mount};
-pub use template::{Children, IntoTemplate, Key, Template, dynamic, fragment, repeat};
+pub use template::{Children, IntoTemplate, Key, Template, dynamic, fragment, repeat, repeat_near};
 pub use view::{Callback, View, component, scoped};
 
 /// A clone, for `template!`: what it gives away once, it may have to give away again.

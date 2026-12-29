@@ -6,7 +6,7 @@ use std::{
 
 use earkeep_framework_style::Str;
 
-use crate::{El, view::AnyView};
+use crate::{El, near::Near, view::AnyView};
 
 /// What to draw. A description: nothing exists until it is mounted.
 #[derive(Default)]
@@ -20,6 +20,9 @@ pub enum Template {
     Dynamic(Rc<dyn Fn() -> Template>),
     /// Items that keep what they have, wherever they move.
     Keyed(Vec<(Key, Template)>),
+    /// Items of which only some are made.
+    #[doc(hidden)]
+    Near(Near),
     #[doc(hidden)]
     View(Box<dyn AnyView>),
 }
@@ -74,6 +77,41 @@ where
         (key, dynamic(move || item(value.clone())))
     };
     Template::Keyed(items.into_iter().map(row).collect())
+}
+
+/// [`repeat`] for long lists: only the rows near what is seen are made, and those that are scrolled far away end again,
+/// with what they hold. So what is to stay, such as whether a row is open, belongs in the ViewModel.
+///
+/// The rows are one below the other in what this is in, which scrolls or is in something that does. `height` is about
+/// how high a row is, with the gap after it, and counts for each until it was made once. Put `keepsplace` on the box that
+/// scrolls: a row may then be of another height without moving what is read.
+///
+/// ```ignore
+/// <box style={LIST} keepsplace>
+///     {repeat_near(vm.messages(), 64.0, |m| m.id, |m| template! { <MessageRow message={m} /> })}
+/// </box>
+/// ```
+pub fn repeat_near<T, K, R>(
+    items: impl IntoIterator<Item = T>,
+    height: f32,
+    key: impl Fn(&T) -> K,
+    item: impl Fn(T) -> R + 'static,
+) -> Template
+where
+    T: Clone + 'static,
+    K: Hash + Eq + 'static,
+    R: IntoTemplate,
+{
+    let items: Vec<T> = items.into_iter().collect();
+    let keys: Vec<_> = items.iter().map(|value| Key::new(key(value))).collect();
+    let is_new = keys.iter().collect::<std::collections::HashSet<_>>().len() == keys.len();
+    assert!(is_new, "two items of a `repeat_near` have the same key; each needs its own");
+    let item = Rc::new(item);
+    let row = move |i: usize| {
+        let (value, item) = (items[i].clone(), item.clone());
+        dynamic(move || item(value.clone()))
+    };
+    Template::Near(Near { height: height.max(1.0), keys, row: Rc::new(row) })
 }
 
 pub fn dynamic<R: IntoTemplate>(f: impl Fn() -> R + 'static) -> Template {

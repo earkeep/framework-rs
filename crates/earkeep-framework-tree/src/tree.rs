@@ -152,6 +152,8 @@ pub(crate) struct Shared {
     pub host: RefCell<Rc<dyn Host>>,
     requested: Cell<bool>,
     pub next_play: Cell<u64>,
+    /// See [`Tree::watch_places`].
+    watches: RefCell<Vec<std::rc::Weak<dyn Fn() -> bool>>>,
 }
 
 impl Default for Tree {
@@ -160,7 +162,60 @@ impl Default for Tree {
     }
 }
 
+type Look = Rc<dyn Fn() -> bool>;
+
+/// Asked after each layout, until this is dropped.
+#[doc(hidden)]
+pub struct PlaceWatch(#[allow(dead_code)] Look);
+
+/// What is seen of an element, from its own top, as far as it is scrolled.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct ViewInside {
+    pub top: f32,
+    pub bottom: f32,
+    /// Between what is in it.
+    pub gap: f32,
+}
+
 impl Tree {
+    /// `look` is asked after each layout and before painting, and says whether it changed anything.
+    #[doc(hidden)]
+    pub fn watch_places(&self, look: impl Fn() -> bool + 'static) -> PlaceWatch {
+        let look: Look = Rc::new(look);
+        self.0.watches.borrow_mut().push(Rc::downgrade(&look));
+        PlaceWatch(look)
+    }
+    pub(crate) fn ask_watches(&self) -> bool {
+        self.0.watches.borrow_mut().retain(|look| look.strong_count() > 0);
+        let all: Vec<_> = self.0.watches.borrow().iter().filter_map(std::rc::Weak::upgrade).collect();
+        all.into_iter().fold(false, |changed, look| look() | changed)
+    }
+    /// The top and the bottom of an element in what it is in, before scrolling.
+    #[doc(hidden)]
+    pub fn laid_out(&self, id: NodeId) -> Option<(f32, f32)> {
+        self.read(|s| {
+            let node = s.nodes.get(id).filter(|n| n.placed.visible)?;
+            Some((node.layout.location.y, node.layout.location.y + node.layout.size.height))
+        })
+    }
+    #[doc(hidden)]
+    pub fn view_inside(&self, id: NodeId) -> Option<ViewInside> {
+        self.read(|s| {
+            let node = s.nodes.get(id).filter(|n| n.placed.visible)?;
+            let seen = node.placed.transform.inverse()?.bounds(node.inside.rect);
+            let top = seen.y - node.placed.rect.y + node.scroll.y;
+            let gap = match node.taffy.display {
+                taffy::Display::Flex | taffy::Display::Grid => {
+                    let gap = node.taffy.gap.height.into_raw();
+                    if gap.tag() == taffy::CompactLength::LENGTH_TAG { gap.value() } else { 0.0 }
+                }
+                _ => 0.0,
+            };
+            Some(ViewInside { top, bottom: top + seen.h, gap })
+        })
+    }
+
     pub fn new(size: (f32, f32), scale: f32) -> Self {
         let mut nodes = SlotMap::with_key();
         let root = nodes.insert(Node::new(Tag::Box));
@@ -212,6 +267,7 @@ impl Tree {
             host: RefCell::new(Rc::new(NoHost::default())),
             requested: Cell::new(false),
             next_play: Cell::new(1),
+            watches: RefCell::default(),
         }))
     }
 
