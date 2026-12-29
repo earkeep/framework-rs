@@ -181,12 +181,13 @@ public final class EarkeepActivity extends NativeActivity {
             if (isOn) {
                 typing.inputType = inputType;
                 typing.action = action;
+                typing.setFocusableInTouchMode(true);
                 typing.requestFocus();
                 keyboard.restartInput(typing);
                 keyboard.showSoftInput(typing, 0);
             } else {
                 keyboard.hideSoftInputFromWindow(typing.getWindowToken(), 0);
-                typing.clearFocus();
+                typing.setFocusable(false);
             }
         });
     }
@@ -245,7 +246,10 @@ public final class EarkeepActivity extends NativeActivity {
         return !ValueAnimator.areAnimatorsEnabled();
     }
 
-    /** What the keyboard writes to. It shows nothing: the field on the page does. */
+    /**
+     * What the keyboard writes to. It shows nothing: the field on the page does. It takes the focus only while something
+     * is written: Android gives that to any view that would, as when an app starts, and shows the keyboard for this one.
+     */
     private final class Typing extends View {
         int turn;
         /** Of an input on the page. What is none only hears of what is written. */
@@ -255,8 +259,6 @@ public final class EarkeepActivity extends NativeActivity {
 
         Typing() {
             super(EarkeepActivity.this);
-            setFocusable(true);
-            setFocusableInTouchMode(true);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
