@@ -1361,9 +1361,7 @@ impl Open {
                     }
                     #[cfg(target_os = "ios")]
                     {
-                        if let Some(field) = crate::ios::field(&self.window) {
-                            field.forget();
-                        }
+                        self.forget_written();
                         // The person may have closed the keyboard.
                         self.follow_field();
                     }
@@ -1403,7 +1401,10 @@ impl Open {
                     self.touch.select();
                     self.hide_text_menu();
                     #[cfg(target_os = "ios")]
-                    self.follow_field();
+                    {
+                        self.forget_written();
+                        self.follow_field();
+                    }
                 }
                 Act::Lead(at) => {
                     self.hide_text_menu();
@@ -1412,7 +1413,10 @@ impl Open {
                 Act::Drop(at) => {
                     tree.grip_dropped(at);
                     #[cfg(target_os = "ios")]
-                    self.follow_field();
+                    {
+                        self.forget_written();
+                        self.follow_field();
+                    }
                     self.show_text_menu();
                 }
                 Act::Menu(at) => {
@@ -1424,6 +1428,14 @@ impl Open {
         }
     }
 
+    /// The caret of what is no input has gone elsewhere. iOS would else go on with the word that was written before, and
+    /// what it corrects there would be taken away here.
+    #[cfg(target_os = "ios")]
+    fn forget_written(&self) {
+        if let Some(field) = crate::ios::field(&self.window) {
+            field.forget();
+        }
+    }
     /// Has the field of iOS hold what the input with the focus does.
     #[cfg(target_os = "ios")]
     fn follow_field(&mut self) {
@@ -1503,10 +1515,19 @@ impl Open {
                     tree.commit(&new);
                 }
             }
-            Said::Key(key) => press(key),
+            Said::Key(key) => {
+                press(key);
+                // A new line or another field: no word goes on there.
+                if key != "Backspace" {
+                    self.forget_written();
+                }
+            }
             Said::Command(key) => {
                 let modifiers = Modifiers { meta: true, ..Modifiers::NONE };
                 tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), modifiers, ..Default::default() });
+                if key != "c" {
+                    self.forget_written();
+                }
                 if key == "a" {
                     tree.grip_all();
                     self.show_text_menu();
