@@ -5,8 +5,8 @@
 
 use std::{
     sync::{
-        Mutex, OnceLock, PoisonError,
-        atomic::{AtomicI32, Ordering},
+        Arc, Condvar, Mutex, OnceLock, PoisonError,
+        atomic::{AtomicBool, AtomicI32, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -16,7 +16,8 @@ use jni::{
     errors::LogErrorAndDefault,
     jni_sig, jni_str,
     objects::{JClass, JObject, JString},
-    sys::{jfloat, jint},
+    refs::Global,
+    sys::{jboolean, jfloat, jint},
 };
 use winit::platform::android::activity::{MainEvent, PollEvent};
 
@@ -43,7 +44,12 @@ pub enum Said {
     Erase(i32, usize, usize),
     /// The bars or the keyboard cover another part of the window.
     Cover,
-    /// The system ends the app.
+    /// The app is not seen any more, and waits for an [`answer`].
+    Hidden,
+    Shown,
+    /// There is an activity, the first or another.
+    Begin,
+    /// The activity ends, and waits for an [`answer`] if the app does not end with it.
     End,
 }
 
@@ -55,7 +61,14 @@ static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
 static COVERED: Mutex<[i32; 5]> = Mutex::new([0; 5]);
 static SCALE: Mutex<f32> = Mutex::new(1.0);
 static TURN: AtomicI32 = AtomicI32::new(0);
-static HAS_ENDED: OnceLock<()> = OnceLock::new();
+static IS_DARK: Mutex<Option<bool>> = Mutex::new(None);
+/// The activity that Android has now. Before the first has said so, it is the one that the app was started with.
+static ACTIVITY: Mutex<Option<Arc<Global<JObject<'static>>>>> = Mutex::new(None);
+static HAS_BEGUN: AtomicBool = AtomicBool::new(false);
+static IS_GONE: AtomicBool = AtomicBool::new(false);
+static IS_OVER: AtomicBool = AtomicBool::new(false);
+/// Whether the main thread waits for the app.
+static WAITS: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
 
 /// Runs `main` as the app. For [`android_main!`](../../earkeep_framework/macro.android_main.html).
 pub fn start(app: AndroidApp, main: fn()) {
@@ -73,11 +86,13 @@ pub fn start(app: AndroidApp, main: fn()) {
         }
     }
     APP.get_or_init(|| app.clone());
-    main();
-    if HAS_ENDED.get().is_none() {
+    // android-activity would end the activity that it has, which is not Android's. The panic has been written to the log.
+    let _ = std::panic::catch_unwind(main);
+    IS_OVER.store(true, Ordering::Relaxed);
+    if !IS_GONE.load(Ordering::Relaxed) {
         call(|env, activity| env.call_method(activity, jni_str!("finish"), jni_sig!("()V"), &[]).map(drop));
         let (since, mut is_over) = (Instant::now(), false);
-        while !is_over && since.elapsed() < Duration::from_secs(2) {
+        while !is_over && !IS_GONE.load(Ordering::Relaxed) && since.elapsed() < Duration::from_secs(2) {
             app.poll_events(Some(Duration::from_millis(100)), |event| {
                 is_over |= matches!(event, PollEvent::Main(MainEvent::Destroy));
             });
@@ -105,6 +120,26 @@ fn say(said: Said) {
     }
 }
 
+/// Says something, and waits until the app has done what it does about it. Android lets the app go when this returns.
+fn say_and_wait(said: Said, at_most: Duration) {
+    // Otherwise winit hears nothing before what Android says next.
+    if !crate::activity::is_used() || IS_OVER.load(Ordering::Relaxed) {
+        return say(said);
+    }
+    if LISTENER.lock().unwrap_or_else(PoisonError::into_inner).is_none() {
+        return;
+    }
+    *WAITS.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
+    say(said);
+    let waits = WAITS.0.lock().unwrap_or_else(PoisonError::into_inner);
+    drop(WAITS.1.wait_timeout_while(waits, at_most, |waits| *waits));
+}
+/// Lets the main thread go on.
+pub fn answer() {
+    *WAITS.0.lock().unwrap_or_else(PoisonError::into_inner) = false;
+    WAITS.1.notify_all();
+}
+
 /// What the bars cover at the top, right, bottom and left, and the keyboard from the bottom, in physical pixels.
 pub fn covered() -> [i32; 5] {
     *COVERED.lock().unwrap_or_else(PoisonError::into_inner)
@@ -117,6 +152,9 @@ pub fn text_scale() -> f32 {
 
 pub fn is_dark() -> bool {
     use winit::platform::android::activity::ndk::configuration::UiModeNight;
+    if let Some(is_dark) = *IS_DARK.lock().unwrap_or_else(PoisonError::into_inner) {
+        return is_dark;
+    }
     app().config().ui_mode_night() == UiModeNight::Yes
 }
 
@@ -238,20 +276,53 @@ pub fn paste() -> Option<String> {
     .flatten()
 }
 
-/// Asks the activity for something. What goes wrong there is written to the log, and the app goes on.
-pub(crate) fn call<R>(ask: impl FnOnce(&mut Env, &JObject) -> jni::errors::Result<R>) -> Option<R> {
+/// Asks the activity for something, if there is one now. What goes wrong there is written to the log, and the app goes on.
+///
+/// An app that [goes on](crate::App::goes_on) without its activity gets another one later, so it is not to keep this one.
+pub fn call<R>(ask: impl FnOnce(&mut Env, &JObject) -> jni::errors::Result<R>) -> Option<R> {
     let app = app();
     // SAFETY: android-activity gives the machine that this process runs in.
     let machine = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) };
-    let raw = app.activity_as_ptr().cast();
+    let now = ACTIVITY.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    if now.is_none() && HAS_BEGUN.load(Ordering::Relaxed) {
+        return None;
+    }
+    let raw = now.as_ref().map_or_else(|| app.activity_as_ptr().cast(), |now| now.as_raw());
     let done = machine.attach_current_thread(|env| {
         env.with_local_frame(8, |env| {
-            // SAFETY: a global reference to the activity, which `app` keeps. It is only borrowed, and not deleted.
+            // SAFETY: a global reference to the activity, which `now` or `app` keeps. It is only borrowed, and not deleted.
             let activity = unsafe { env.as_cast_raw::<JObject>(&raw)? };
             ask(env, &activity)
         })
     });
     done.inspect_err(|error| eprintln!("Android refused: {error}")).ok()
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_earkeep_framework_EarkeepActivity_begin(mut env: EnvUnowned, _: JClass, activity: JObject) {
+    env.with_env(|env| -> jni::errors::Result<()> {
+        let now = Arc::new(env.new_global_ref(activity)?);
+        *ACTIVITY.lock().unwrap_or_else(PoisonError::into_inner) = Some(now);
+        HAS_BEGUN.store(true, Ordering::Relaxed);
+        IS_GONE.store(false, Ordering::Relaxed);
+        say(Said::Begin);
+        Ok(())
+    })
+    .resolve::<LogErrorAndDefault>();
+}
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_earkeep_framework_EarkeepActivity_show(_: EnvUnowned, _: JClass) {
+    say(Said::Shown);
+}
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_earkeep_framework_EarkeepActivity_hide(_: EnvUnowned, _: JClass) {
+    say_and_wait(Said::Hidden, Duration::from_secs(2));
+}
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_earkeep_framework_EarkeepActivity_dark(_: EnvUnowned, _: JClass, is_dark: jboolean) {
+    *IS_DARK.lock().unwrap_or_else(PoisonError::into_inner) = Some(is_dark);
+    // Looked at whenever something comes.
+    say(Said::Scale);
 }
 
 fn hear(mut env: EnvUnowned, turn: jint, text: JString, said: fn(i32, String) -> Said) {
@@ -346,6 +417,9 @@ extern "system" fn Java_com_earkeep_framework_EarkeepActivity_cover(
 }
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_earkeep_framework_EarkeepActivity_end(_: EnvUnowned, _: JClass) {
-    HAS_ENDED.get_or_init(|| ());
-    say(Said::End);
+    IS_GONE.store(true, Ordering::Relaxed);
+    let last = ACTIVITY.lock().unwrap_or_else(PoisonError::into_inner).take();
+    // An app that ends does so before this returns, and saves what it saves.
+    say_and_wait(Said::End, Duration::from_secs(10));
+    drop(last);
 }

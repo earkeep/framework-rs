@@ -227,6 +227,12 @@ pub fn end() {
     system::end();
 }
 
+/// The pages are gone with what they were in. They are made anew when they are seen, where the app has them start.
+#[cfg(target_os = "android")]
+pub fn forget() {
+    drop(WEBS.take());
+}
+
 /// Gives the keys to a page, or takes them back from `before`.
 pub fn focus(window: &Window, before: Option<u64>, now: Option<u64>) {
     WEBS.with_borrow(|webs| {

@@ -37,13 +37,33 @@ path = "android/my-app.rs"
 crate-type = ["cdylib"]
 ```
 
+## Going on without a window
+
+The app hears of what the system does with it:
+
+```rust,ignore
+App::new(outside)
+    .on_phase(|phase| match phase {
+        Phase::Hidden => save(),
+        Phase::Shown => connect_again(),
+        Phase::Ending => {}
+    })
+    .goes_on(|| is_recording())
+```
+
+- `Phase::Hidden` is the last that Android says for sure: from then on it may end the app without a word. It waits up to two seconds for what is done there.
+- When the person swipes the app away, or Android takes its activity back, `goes_on` is asked. With `true` the page and everything else stay, and are seen again when the person returns. Android ends the process soon anyway, unless the app has a foreground service, which is for the app itself to write in Java.
+- The manifest has to have `<meta-data android:name="android.app.func_name" android:value="Earkeep_onCreate" />` in the activity, as that of `scripts/android` does. Without it the app ends with its activity, and while it is hidden, what is done in the background waits for the next timer.
+- The activity is then not always the same one. Code that asks it for something does so with `earkeep_framework::shell::android::call`, each time.
+- Pages in a `<webview>` start again where the app has them start.
+
 ## What is different there
 
 - `HOME` and the current folder are the app's own folder. Comments left in a gallery stay on the phone.
 - A window `without_titlebar()`, or with a `titlebar_height`, has the whole screen, also under the system's bars and the cutout. `env(safe-area-inset-top)`, `-right`, `-bottom` and `-left` say what they cover. In another window the page is laid out in what they leave free, and only its background goes on under them.
 - The keyboard knows the text of the input, so it corrects words that are already written, and starts a sentence with a capital and nothing else. `inputmode`, `autocapitalize` and `autocorrect` choose the keyboard and what it does by itself.
 - Text is as large as the person has chosen in the system's settings, also while the app runs. That goes for every font size and line height. Give what holds a text a `min-height` and not a `height`.
-- The keyboard makes the page lower, and the page follows it while it slides. With `under_keyboard()` it lies over the page instead, and `env(keyboard-inset-height)` is the room to leave at the end of what scrolls.
+- The keyboard makes the page lower, and the page follows it while it slides. With `under_keyboard()` it lies over the page instead, and `env(keyboard-inset-height)` is the room to leave at the end of what scrolls. `shell::keyboard_height()` is for code, such as what hides a bar with tabs while someone types.
 - A finger scrolls, and goes on after a swipe. A long press is the right button. Two fingers zoom as the wheel with Ctrl does. What hears both `on:pointerdown` and `on:pointermove`, such as a slider, follows the finger instead. The focus moves when the finger lifts, so the keyboard does not come or go under it.
 - Back closes the keyboard, then what lies over the page. Then the page gets the key `BrowserBack`, and what does not take it leaves the app.
 - A `<webview>` only opens `https:` addresses: Android refuses `http:`, unless the manifest allows it. Every app may use the internet, as `scripts/android/AndroidManifest.xml` asks for it.

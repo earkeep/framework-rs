@@ -2,6 +2,8 @@
 
 mod access;
 #[cfg(target_os = "android")]
+mod activity;
+#[cfg(target_os = "android")]
 #[doc(hidden)]
 pub mod android;
 mod app;
@@ -24,6 +26,7 @@ pub mod live;
 mod main_menu;
 #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 mod menus;
+mod phase;
 #[doc(hidden)]
 pub mod pilot;
 #[doc(hidden)]
@@ -45,5 +48,6 @@ pub use desktop::{hide_window, quit, show_window, toggle_window};
 pub use hotkeys::Hotkey;
 pub use main_menu::MainMenu;
 pub use menus::MenuEntry;
+pub use phase::{Phase, keyboard_height};
 pub use tray::Tray;
 pub use windows::Windows;

@@ -57,7 +57,21 @@ public final class EarkeepActivity extends NativeActivity {
 
     private static native void cover(int top, int right, int bottom, int left, int keyboard);
 
+    /** The activity is there, with all that the app asks it for. */
+    private static native void begin(EarkeepActivity activity);
+
+    private static native void show();
+
+    /** Returns when the app has saved what it saves. */
+    private static native void hide();
+
+    private static native void dark(boolean isDark);
+
+    /** Returns when the app has decided to go on without a window, and not before it has ended otherwise. */
     private static native void end();
+
+    /** Android may make the next one before it destroys the last. */
+    private static EarkeepActivity current;
 
     private static final BaseKeyListener ERASER = new BaseKeyListener() {
         @Override
@@ -94,7 +108,9 @@ public final class EarkeepActivity extends NativeActivity {
         addContentView(surface, all);
         typing = new Typing();
         addContentView(typing, new ViewGroup.LayoutParams(1, 1));
-        tellScale();
+        tellSettings();
+        current = this;
+        begin(this);
         View whole = getWindow().getDecorView();
         whole.setOnApplyWindowInsetsListener((view, insets) -> {
             // Where the keyboard will be is said before it goes there.
@@ -141,24 +157,44 @@ public final class EarkeepActivity extends NativeActivity {
         cover(bars.top, bars.right, bars.bottom, bars.left, keyboard);
     }
 
-    /** How large the person wants text. Android makes large text grow less, so this is about what is read. */
-    private void tellScale() {
+    /** How large the person wants text, and whether dark. Android makes large text grow less, so this is about reading. */
+    private void tellSettings() {
         DisplayMetrics screen = getResources().getDisplayMetrics();
         float usual = 14;
         scale(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, usual, screen) / (usual * screen.density));
+        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        dark(night == Configuration.UI_MODE_NIGHT_YES);
     }
 
     @Override
     public void onConfigurationChanged(Configuration now) {
         super.onConfigurationChanged(now);
-        tellScale();
+        tellSettings();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        show();
+    }
+
+    @Override
+    protected void onStop() {
+        if (current == this) {
+            hide();
+        }
+        super.onStop();
     }
 
     @Override
     protected void onDestroy() {
-        // The app ends its views and services before NativeActivity waits for its thread.
-        end();
+        if (current == this) {
+            current = null;
+            end();
+        }
         super.onDestroy();
+        // android-activity keeps the first one as long as the app runs, and need not keep what was in it.
+        pages.removeAllViews();
     }
 
     private String libraryName() {

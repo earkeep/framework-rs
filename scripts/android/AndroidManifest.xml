@@ -19,6 +19,8 @@
             android:windowSoftInputMode="adjustResize|stateHidden"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation|locale|layoutDirection|fontScale|colorMode|touchscreen">
             <meta-data android:name="android.app.lib_name" android:value="@LIBRARY@" />
+            <!-- So that an app can go on without its activity: see `App::goes_on`. -->
+            <meta-data android:name="android.app.func_name" android:value="Earkeep_onCreate" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

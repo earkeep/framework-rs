@@ -33,7 +33,9 @@ use crate::{
     keys, line,
     live::LiveStyles,
     main_menu::MainMenu,
-    menus, pilot, restart,
+    menus,
+    phase::Phase,
+    pilot, restart,
     titlebar::{self, Control, Shown, Titlebar},
     touch::{Act, Touch},
     tray::Tray,
@@ -121,6 +123,8 @@ impl Window {
 }
 
 type Themes = Rc<dyn Fn(bool) -> Theme>;
+type Phases = Box<dyn Fn(Phase)>;
+type GoesOn = Box<dyn Fn() -> bool>;
 
 /// An app and what it gets from outside, `B`: everything its containers need from above.
 pub struct App<B> {
@@ -129,12 +133,22 @@ pub struct App<B> {
     themes: Themes,
     tokens: fn(&str) -> Option<AnyToken>,
     desktop: Wanted,
+    phases: Option<Phases>,
+    goes_on: Option<GoesOn>,
 }
 
 impl<B: Boundary> App<B> {
     pub fn new(boundary: B) -> Self {
         let themes = Rc::new(|dark| if dark { Theme::dark() } else { Theme::light() });
-        Self { boundary, window: Window::titled("App"), themes, tokens: token::find, desktop: Wanted::default() }
+        Self {
+            boundary,
+            window: Window::titled("App"),
+            themes,
+            tokens: token::find,
+            desktop: Wanted::default(),
+            phases: None,
+            goes_on: None,
+        }
     }
     pub fn window(mut self, window: Window) -> Self {
         self.window = window;
@@ -173,6 +187,22 @@ impl<B: Boundary> App<B> {
     /// either. Elsewhere this does nothing.
     pub fn dock(mut self, is_in_dock: impl Fn() -> bool + 'static) -> Self {
         self.desktop.dock = Some(Box::new(is_in_dock));
+        self
+    }
+
+    /// Hears when a phone hides the app, shows it again, and ends it. The system waits a moment for what is done in it, so
+    /// it is the place to save what was typed. On a computer there is only [`Phase::Ending`].
+    pub fn on_phase(mut self, hears: impl Fn(Phase) + 'static) -> Self {
+        self.phases = Some(Box::new(hears));
+        self
+    }
+    /// Whether the app goes on without a window on Android, when the person swipes it away or the system takes its activity
+    /// back: while it records or plays something. The page stays as it is, and is there again when the person returns.
+    ///
+    /// It is asked at that moment. Android ends the process soon anyway, unless a foreground service of the app runs, and
+    /// the manifest has to name `Earkeep_onCreate`: see `docs/android.md`. Elsewhere this does nothing.
+    pub fn goes_on(mut self, goes_on: impl Fn() -> bool + 'static) -> Self {
+        self.goes_on = Some(Box::new(goes_on));
         self
     }
 
@@ -251,7 +281,13 @@ impl<B: Boundary> App<B> {
             asked: None,
             left,
             next: None,
+            phases: self.phases,
+            phase: Phase::Shown,
+            #[cfg(target_os = "android")]
+            goes_on: self.goes_on,
         };
+        #[cfg(not(target_os = "android"))]
+        drop(self.goes_on);
         events.run_app(&mut running).expect("the event loop runs");
         if let Some((program, place)) = running.next.take() {
             restart::exchange(&program, place);
@@ -352,6 +388,10 @@ struct Running {
     left: Option<restart::Place>,
     /// The program that takes over.
     next: Option<(std::path::PathBuf, restart::Place)>,
+    phases: Option<Phases>,
+    phase: Phase,
+    #[cfg(target_os = "android")]
+    goes_on: Option<GoesOn>,
 }
 
 /// What an agent did, to be answered once the page has followed.
@@ -604,6 +644,8 @@ fn page_of(window: &winit::window::Window, titlebar: Titlebar, is_under_keyboard
     let [top, right, bottom, left, keyboard] = crate::ios::covered(window);
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let [top, right, bottom, left, keyboard] = [0.0; 5];
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    crate::phase::set_keyboard_height(keyboard);
     laid_out(all, Covered { top, right, bottom, left, keyboard }, titlebar, is_under_keyboard)
 }
 
@@ -1571,18 +1613,39 @@ impl Running {
     #[cfg(target_os = "android")]
     fn hear(&mut self, events: &ActiveEventLoop, said: crate::android::Said) {
         use crate::android::Said;
-        let Some(open) = self.open.first_mut() else {
-            if said == Said::End {
-                self.close(events);
+        match said {
+            Said::Hidden => {
+                self.enter(Phase::Hidden);
+                return crate::android::answer();
             }
-            return;
-        };
+            Said::Shown => return self.enter(Phase::Shown),
+            Said::End => {
+                if !self.is_over && self.goes_on.as_ref().is_some_and(|goes_on| goes_on()) {
+                    if crate::activity::is_used() {
+                        return crate::android::answer();
+                    }
+                    eprintln!("the app cannot go on: its manifest does not name `Earkeep_onCreate`");
+                }
+                return self.close(events);
+            }
+            // Another activity than before. It knows nothing yet, and what the last one had is gone.
+            Said::Begin => {
+                web::forget();
+                for open in &mut self.open {
+                    (open.typing_in, open.is_light, open.web) = (None, None, None);
+                    open.window.request_redraw();
+                }
+                return;
+            }
+            _ => {}
+        }
+        let Some(open) = self.open.first_mut() else { return };
         let tree = open.tree.clone();
         let press = |key: &str| {
             tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), ..Default::default() });
         };
         // The page may have moved the focus since the last picture.
-        if !matches!(said, Said::Cover | Said::Scale | Said::End) {
+        if !matches!(said, Said::Cover | Said::Scale) {
             open.update_ime();
         }
         match said {
@@ -1613,7 +1676,7 @@ impl Running {
                 (0..after).for_each(|_| press("Delete"));
             }
             Said::Cover => open.uncover(),
-            Said::End => self.close(events),
+            Said::Hidden | Said::Shown | Said::Begin | Said::End => {}
         }
     }
 
@@ -1673,7 +1736,17 @@ impl Running {
         #[cfg(target_os = "ios")]
         std::process::exit(0);
     }
+    /// Tells the app, and does what it starts then.
+    fn enter(&mut self, phase: Phase) {
+        if std::mem::replace(&mut self.phase, phase) != phase
+            && let Some(hears) = &self.phases
+        {
+            hears(phase);
+            work();
+        }
+    }
     fn end(&mut self) {
+        self.enter(Phase::Ending);
         // Views first, then services: each may still use what is below it.
         self.open.drain(..).for_each(Open::end);
         web::end();
@@ -1694,7 +1767,7 @@ impl ApplicationHandler<Wake> for Running {
         for open in self.open.iter_mut().filter(|o| o.surface.is_none()) {
             let size = size_of(&open.window);
             match WindowSurface::new(&mut self.gpu, open.window.clone(), (size.width, size.height)) {
-                Ok(surface) => open.surface = Some(surface),
+                Ok(surface) => (open.surface, open.is_hidden) = (Some(surface), false),
                 Err(error) => {
                     eprintln!("the window cannot be opened again: {error}");
                     return self.close(events);
@@ -1721,6 +1794,7 @@ impl ApplicationHandler<Wake> for Running {
             open.act(acts);
             if cfg!(target_os = "android") {
                 open.surface = None;
+                open.is_hidden = true;
             }
         }
     }
@@ -1767,6 +1841,11 @@ impl ApplicationHandler<Wake> for Running {
 
     #[cfg_attr(not(target_os = "android"), allow(unused_variables))]
     fn window_event(&mut self, events: &ActiveEventLoop, window: WindowId, event: WindowEvent) {
+        // winit says it for each window when iOS hides the app and shows it.
+        #[cfg(target_os = "ios")]
+        if let WindowEvent::Occluded(is_hidden) = event {
+            self.enter(if is_hidden { Phase::Hidden } else { Phase::Shown });
+        }
         let Some(at) = self.index_of(window) else { return };
         if matches!(event, WindowEvent::Focused(true)) {
             self.front = Some(self.open[at].id);
