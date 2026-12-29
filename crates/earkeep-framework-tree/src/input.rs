@@ -29,6 +29,17 @@ pub struct Written {
     pub typing: Typing,
 }
 
+/// What is around the caret of a `text` that the app writes in by itself.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AroundCaret {
+    /// The last words before it, or before what is selected.
+    pub before: String,
+    /// The rest of the word that it is in.
+    pub after: String,
+    /// Whether something is selected, which the next letter replaces.
+    pub is_selected: bool,
+}
+
 impl Tree {
     fn pointer_event(&self, kind: EventKind, target: NodeId, p: Point, button: Button, modifiers: Modifiers) -> Event {
         Event { position: p, button, modifiers, ..Event::new(self, kind, target) }
@@ -748,6 +759,34 @@ impl Tree {
             let (is_masked, is_multiline) = (node.attrs.masked, node.tag == Tag::TextArea);
             let (text, caret, is_composing) = (editor.settled_text(), editor.caret_chars(), editor.is_composing());
             Some(Written { id, text, caret, is_composing, is_masked, is_multiline, typing: node.attrs.typing })
+        })
+    }
+
+    /// What is around the caret of what is no input, for a system that goes by the words before it. `None` without a caret.
+    pub fn around_caret(&self) -> Option<AroundCaret> {
+        /// As many bytes tell where a sentence starts, and a long text is not copied for each letter.
+        const MOST: usize = 200;
+        let focused = self.focused()?;
+        if let Some((inner, _)) = self.embedded(focused, Point::default()) {
+            return inner.around_caret();
+        }
+        let (id, caret, selected) = self.read(|s| {
+            let (id, caret) = s.shown_caret()?;
+            Some((id, caret, s.nodes[id].attrs.selected.clone().filter(|range| !range.is_empty())))
+        })?;
+        let text = self.text_of(id);
+        let (from, to) = selected.as_ref().map_or((caret, caret), |s| (s.start.min(caret), s.end.max(caret)));
+        let (before, after) = (text.get(..from)?, text.get(to..)?);
+        let start = before.len().saturating_sub(MOST);
+        let start = if start == 0 { 0 } else { before.ceil_char_boundary(start) };
+        // Not from the middle of a word.
+        let cut = if start == 0 { 0 } else { before[start..].find(char::is_whitespace).unwrap_or(0) };
+        let is_in_word = before.ends_with(char::is_alphanumeric);
+        let rest = after.find(|c: char| !c.is_alphanumeric()).unwrap_or(after.len());
+        Some(AroundCaret {
+            before: before[start + cut..].to_owned(),
+            after: if is_in_word { after[..rest].to_owned() } else { String::new() },
+            is_selected: selected.is_some(),
         })
     }
 

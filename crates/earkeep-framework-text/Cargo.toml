@@ -19,6 +19,11 @@ swash.workspace = true
 skrifa.workspace = true
 tiny-skia.workspace = true
 
+[target.'cfg(target_vendor = "apple")'.dependencies]
+objc2-core-foundation = { workspace = true, features = ["CFCGTypes", "CFString"] }
+objc2-core-graphics = { workspace = true, features = ["CGBitmapContext", "CGColorSpace", "CGContext", "CGImage"] }
+objc2-core-text = { workspace = true, features = ["CTFont", "CTFontDescriptor", "objc2-core-graphics"] }
+
 [dev-dependencies]
 font-test-data.workspace = true
 

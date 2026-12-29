@@ -1451,7 +1451,7 @@ impl Open {
                     let at = tree.place_of_written(range)?;
                     Some(Rect::new(page.x + at.x, page.y + at.y, at.w, at.h))
                 };
-                crate::ios::follow(&self.window, self.tree.written(), area, places);
+                crate::ios::follow(&self.window, self.tree.written(), self.tree.around_caret(), area, places);
             }
             None => field.leave(),
         }
@@ -1509,8 +1509,9 @@ impl Open {
                 let composed = typed.composed.as_ref().map(|(text, caret)| (text.as_str(), *caret));
                 tree.write(id, &typed.text, typed.caret, composed);
             }
-            Said::Written(gone, new) => {
+            Said::Written(gone, gone_after, new) => {
                 (0..gone).for_each(|_| press("Backspace"));
+                (0..gone_after).for_each(|_| press("Delete"));
                 if !new.is_empty() {
                     tree.commit(&new);
                 }

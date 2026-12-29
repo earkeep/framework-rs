@@ -13,7 +13,7 @@ use std::{
 
 use block2::RcBlock;
 use earkeep_framework_scene::Rect;
-use earkeep_framework_tree::{NodeId, Written};
+use earkeep_framework_tree::{AroundCaret, NodeId, Written};
 use objc2::{
     ClassType, MainThreadMarker, MainThreadOnly, define_class, msg_send,
     rc::Retained,
@@ -88,8 +88,8 @@ pub enum Said {
     Cover,
     /// What became of the text of an input.
     Typed(NodeId, Typed),
-    /// So many characters before the caret go away, and others come, in what is no input.
-    Written(usize, String),
+    /// So many characters before the caret and after it go away, and others come, in what is no input.
+    Written(usize, usize, String),
     /// A key of the keyboard on the screen that the page decides about.
     Key(&'static str),
     /// What was chosen in the menu for a text that is no input, as the key that does it with Command.
@@ -204,11 +204,12 @@ pub fn text_scale() -> f32 {
 pub fn follow(
     window: &Window,
     written: Option<Written>,
+    around: Option<AroundCaret>,
     caret: Rect,
     places: impl Fn((usize, usize)) -> Option<Rect> + 'static,
 ) {
     if let Some(view) = view(window) {
-        field::follow(&view, written, caret, places);
+        field::follow(&view, written, around, caret, places);
     }
 }
 /// What iOS writes in.
@@ -225,10 +226,18 @@ fn view(window: &Window) -> Option<Retained<UIView>> {
 /// Puts the window into the scene that iOS has made for the app, if there is one by now. winit does not know scenes, and
 /// without one a window is not shown. iOS may also take the scene of an app in the background, and make another.
 pub fn show(window: &Window) {
-    let window = view(window).and_then(|view| view.window());
+    let view = view(window);
+    // It is there from the start, since it also hears where the bars are.
+    let _ = view.as_deref().and_then(field::of);
+    let window = view.and_then(|view| view.window());
     let (Some(window), scene) = (window, scene()) else { return };
     if scene.is_some() && window.windowScene() != scene {
         window.setWindowScene(scene.as_deref());
+        // winit has made it without a scene, and what the bars cover would stay as it is upright, however the phone is
+        // turned. It follows the phone if it gets its content once the scene is there.
+        let content = window.rootViewController();
+        window.setRootViewController(None);
+        window.setRootViewController(content.as_deref());
         window.makeKeyAndVisible();
     }
 }

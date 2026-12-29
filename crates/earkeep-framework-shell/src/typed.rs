@@ -56,10 +56,23 @@ impl Typed {
     }
 
     /// For what is no input and only hears of what is written: how many characters before the caret go since `before`,
-    /// and what comes instead.
-    pub fn since(&self, before: &str) -> (usize, String) {
-        let same = before.chars().zip(self.text.chars()).take_while(|(a, b)| a == b).count();
-        (before.chars().count() - same, self.text.chars().skip(same).collect())
+    /// how many after it, and what comes instead. Both texts end in `after`, the rest of the word that the caret is in,
+    /// unless all of that word is now another.
+    pub fn since(&self, before: &str, after: &str) -> (usize, usize, String) {
+        let old = before.strip_suffix(after).unwrap_or(before);
+        let (new, gone_after) = match self.text.strip_suffix(after) {
+            Some(new) => (new, 0),
+            None => (&*self.text, after.chars().count()),
+        };
+        let same = old.chars().zip(new.chars()).take_while(|(a, b)| a == b).count();
+        (old.chars().count() - same, gone_after, new.chars().skip(same).collect())
+    }
+
+    /// Whether this is what the page has around its caret, or the end of that.
+    pub fn is_in_step(&self, before: &str, after: &str) -> bool {
+        let Some(own) = self.text.strip_suffix(after) else { return false };
+        let at = own.chars().count();
+        self.caret == (at, at) && before.ends_with(own) && (before.is_empty() || !own.is_empty())
     }
 }
 
@@ -91,8 +104,29 @@ mod tests {
     #[test]
     fn a_correction_is_a_few_characters_back() {
         let typed = Typed { text: "say the ".into(), ..Typed::default() };
-        assert_eq!(typed.since("say teh"), (2, "he ".into()));
-        assert_eq!(typed.since("say the"), (0, " ".into()));
-        assert_eq!(typed.since("say the  "), (1, String::new()));
+        assert_eq!(typed.since("say teh", ""), (2, 0, "he ".into()));
+        assert_eq!(typed.since("say the", ""), (0, 0, " ".into()));
+        assert_eq!(typed.since("say the  ", ""), (1, 0, String::new()));
+    }
+
+    #[test]
+    fn the_rest_of_a_word_stays_unless_it_is_corrected() {
+        let typed = |text: &str| Typed { text: text.into(), ..Typed::default() };
+        assert_eq!(typed("a phxone").since("a phone", "one"), (0, 0, "x".into()));
+        assert_eq!(typed("a pone").since("a phone", "one"), (1, 0, String::new()));
+        assert_eq!(typed("a photo").since("a phone", "one"), (0, 3, "oto".into()));
+    }
+
+    #[test]
+    fn the_field_is_in_step_with_the_words_before_the_caret() {
+        let typed = |text: &str, at: usize| Typed { text: text.into(), caret: (at, at), composed: None };
+        assert!(typed("the phone", 9).is_in_step("Pair the phone", ""));
+        assert!(typed("a phone", 4).is_in_step("a ph", "one"));
+        assert!(typed("", 0).is_in_step("", ""));
+        // A caret elsewhere, words that are other ones now, and none where the page has some.
+        assert!(!typed("the phone", 3).is_in_step("Pair the phone", ""));
+        assert!(!typed("teh", 3).is_in_step("Pair the phone", ""));
+        assert!(!typed("", 0).is_in_step("Pair the phone", ""));
+        assert!(!typed("a phone", 7).is_in_step("a ph", "one"));
     }
 }

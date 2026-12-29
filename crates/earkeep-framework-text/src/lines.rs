@@ -9,7 +9,7 @@ use parley::{
     Affinity, AlignmentOptions, BoundingBox, Cluster, Cursor, Layout, Selection, StyleProperty, layout::Alignment,
 };
 
-use crate::paragraph::{SpanIndex, runs, with_fonts};
+use crate::paragraph::{SpanIndex, runs, with_fonts, with_pictures};
 
 /// Up to and with the `\n` that ends it. The last one has none, and may be empty.
 struct Line {
@@ -156,7 +156,7 @@ impl Lines {
                 if line.layout.is_none() {
                     let text = &self.text[range.clone()];
                     let mut builder = fonts.layout.ranged_builder(&mut fonts.cx, text, 1.0, true);
-                    self.style.iter().for_each(|property| builder.push_default(property.clone()));
+                    self.style.iter().for_each(|property| builder.push_default(with_pictures(property.clone(), text)));
                     if let Some(composed) = &self.composed {
                         let part = composed.start.max(range.start)..composed.end.min(range.end);
                         if part.start < part.end {

@@ -1330,3 +1330,30 @@ fn a_text_with_a_padding_of_its_own_is_as_high_as_its_lines() {
     assert_eq!(p.at(text)[3], p.at(narrow)[3] + 22.0);
     assert_eq!(p.at(row)[3], p.at(text)[3]);
 }
+
+#[test]
+fn the_words_around_the_caret_are_told_for_a_keyboard() {
+    let p = Page::new();
+    let page = p.el(p.0.root(), Tag::Box, "");
+    p.0.set(page, Attr::Focusable(true));
+    let text = p.el(page, Tag::Text, "");
+    p.text(text, "Pair the phone, žluťoučký");
+    p.0.frame();
+    p.0.focus(Some(page));
+    assert_eq!(p.0.around_caret(), None, "there is no caret");
+    let around = |before: &str, after: &str, is_selected| {
+        Some(AroundCaret { before: before.into(), after: after.into(), is_selected })
+    };
+    p.0.set(text, Attr::Caret(Some(14)));
+    assert_eq!(p.0.around_caret(), around("Pair the phone", "", false));
+    p.0.set(text, Attr::Caret(Some(11)));
+    assert_eq!(p.0.around_caret(), around("Pair the ph", "one", false));
+    p.0.set(text, Attr::Selected(Some(5..11)));
+    assert_eq!(p.0.around_caret(), around("Pair ", "", true));
+    // Of a long text only the end, from the start of a word.
+    let long = p.el(page, Tag::Text, "");
+    p.text(long, &"čtyři ".repeat(400));
+    p.0.set(long, Attr::Caret(Some("čtyři ".len() * 300)));
+    let before = p.0.around_caret().unwrap().before;
+    assert!(before.len() < 220 && before.starts_with(" čtyři"), "{before}");
+}

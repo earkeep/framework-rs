@@ -11,7 +11,7 @@ pub struct Bitmap {
     pub height: u32,
     pub left: i32,
     pub top: i32,
-    /// Four bytes per pixel in colour, as for emoji, or one of coverage.
+    /// Four bytes per pixel in colour, multiplied by the coverage, as for emoji, or one of coverage.
     pub color: bool,
     pub data: Vec<u8>,
 }
@@ -38,18 +38,32 @@ impl Rasterizer {
             return Some(emoji);
         }
         let font_ref = FontRef::from_index(data, font.index as usize)?;
+        #[cfg(target_vendor = "apple")]
+        if self.no_picture(font, font_ref, size, id)
+            && let Some(emoji) = crate::apple::glyph(&font_ref, size, id, offset, skew)
+        {
+            return Some(emoji);
+        }
         let mut scaler = self
             .scale
             .builder_with_id(font_ref, [font.id, font.index as u64])
             .size(size)
             .normalized_coords(coords)
             .build();
-        let image = Render::new(&[Source::ColorOutline(0), Source::ColorBitmap(StrikeWith::BestFit), Source::Outline])
-            .format(Format::Alpha)
-            .offset(Vector::new(offset, 0.0))
-            .embolden(if embolden { size / 24.0 } else { 0.0 })
-            .transform(skew.map(|s| Transform::skew(Angle::from_degrees(s), Angle::ZERO)))
-            .render(&mut scaler, id as u16)?;
+        let mut image =
+            Render::new(&[Source::ColorOutline(0), Source::ColorBitmap(StrikeWith::BestFit), Source::Outline])
+                .format(Format::Alpha)
+                .offset(Vector::new(offset, 0.0))
+                .embolden(if embolden { size / 24.0 } else { 0.0 })
+                .transform(skew.map(|s| Transform::skew(Angle::from_degrees(s), Angle::ZERO)))
+                .render(&mut scaler, id as u16)?;
+        if matches!(image.source, Source::ColorBitmap(_)) {
+            // As it is in the font's PNG. The renderer takes colours multiplied by the coverage.
+            for pixel in image.data.as_chunks_mut::<4>().0 {
+                let coverage = u16::from(pixel[3]);
+                pixel[..3].iter_mut().for_each(|c| *c = ((u16::from(*c) * coverage + 127) / 255) as u8);
+            }
+        }
         Some(Bitmap {
             width: image.placement.width,
             height: image.placement.height,
@@ -58,6 +72,16 @@ impl Rasterizer {
             color: image.content == Content::Color,
             data: image.data,
         })
+    }
+
+    /// Whether a font has pictures, and none for this glyph that can be read here.
+    #[cfg(target_vendor = "apple")]
+    fn no_picture(&mut self, font: &Font, font_ref: FontRef, size: f32, id: u32) -> bool {
+        if font_ref.color_strikes().next().is_none() {
+            return false;
+        }
+        let mut scaler = self.scale.builder_with_id(font_ref, [font.id, font.index as u64]).size(size).build();
+        scaler.scale_color_bitmap(id as u16, StrikeWith::BestFit).is_none()
     }
 
     /// An SVG path, scaled by `scale`, filled or drawn with a round pen of `stroke` units.

@@ -7,7 +7,7 @@
 use std::cell::{Cell, RefCell};
 
 use earkeep_framework_scene::Rect;
-use earkeep_framework_tree::{Capitals, InputMode, NodeId, Typing, Written};
+use earkeep_framework_tree::{AroundCaret, Capitals, InputMode, NodeId, Typing, Written};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
     rc::Retained,
@@ -49,6 +49,8 @@ pub struct State {
     purpose: RefCell<Purpose>,
     /// What the page knows, so that nothing is said twice.
     last: RefCell<Typed>,
+    /// What the page had around its caret when the field took it over, for what is no input.
+    around: RefCell<AroundCaret>,
     /// How much of what was said the page has not heard yet. Until then its text is older than the one here.
     unheard: Cell<usize>,
     /// The page changes the field, and not the person.
@@ -77,6 +79,14 @@ define_class!(
         fn point_inside(&self, _: CGPoint, _: Option<&UIEvent>) -> bool {
             false
         }
+        /// winit only tells of a new size, and after a turn of the phone that comes before the bars are at their new sides.
+        /// This lies over all of the window, so it hears of them.
+        #[unsafe(method(safeAreaInsetsDidChange))]
+        fn bars_changed(&self) {
+            // SAFETY: as the text view has it.
+            let () = unsafe { msg_send![super(self), safeAreaInsetsDidChange] };
+            say(Said::Cover);
+        }
         /// Where iOS shows what it suggests: at the caret of the page.
         #[unsafe(method(caretRectForPosition:))]
         fn caret_rect(&self, _: &UITextPosition) -> CGRect {
@@ -100,7 +110,8 @@ define_class!(
         /// There may be something before the caret that only the page knows.
         #[unsafe(method(deleteBackward))]
         fn delete_backward(&self) {
-            if self.ivars().purpose.borrow().id.is_none() && self.text().length() == 0 {
+            let is_page = self.ivars().purpose.borrow().id.is_none();
+            if is_page && (self.text().length() == 0 || self.ivars().around.borrow().is_selected) {
                 self.say(Said::Key("Backspace"));
             } else {
                 // SAFETY: as the text view has it.
@@ -206,18 +217,19 @@ pub fn of(view: &UIView) -> Option<Retained<Field>> {
 pub fn follow(
     view: &UIView,
     written: Option<Written>,
+    around: Option<AroundCaret>,
     caret: Rect,
     places: impl Fn((usize, usize)) -> Option<Rect> + 'static,
 ) {
     let Some(field) = of(view) else { return };
     let is_masked = written.as_ref().is_some_and(|w| w.is_masked);
     if field.ivars().purpose.borrow().is_masked == is_masked {
-        return field.follow(written, caret, places);
+        return field.follow(written, around, caret, places);
     }
     // iOS goes on taking a field for a part of a login once it was one for a password, and corrects nothing in it.
     field.discard();
     if let Some(new) = make(view) {
-        new.follow(written, caret, places);
+        new.follow(written, around, caret, places);
     }
 }
 
@@ -226,6 +238,7 @@ fn make(view: &UIView) -> Option<Retained<Field>> {
     let state = State {
         purpose: RefCell::default(),
         last: RefCell::default(),
+        around: RefCell::default(),
         unheard: Cell::new(0),
         is_told: Cell::new(false),
         caret: Cell::new(CGRect::ZERO),
@@ -327,14 +340,24 @@ impl Field {
         match id {
             Some(id) => self.say(Said::Typed(id, typed)),
             None => {
-                let (gone, new) = typed.since(&before.text);
-                self.say(Said::Written(gone, new));
+                let (gone, gone_after, new) = typed.since(&before.text, &state.around.borrow().after);
+                if gone_after > 0 {
+                    state.around.borrow_mut().after.clear();
+                }
+                state.around.borrow_mut().is_selected = false;
+                self.say(Said::Written(gone, gone_after, new));
             }
         }
     }
 
     /// Takes over the input that has the focus, where its caret is, and has the keyboard shown.
-    fn follow(&self, written: Option<Written>, caret: Rect, places: impl Fn((usize, usize)) -> Option<Rect> + 'static) {
+    fn follow(
+        &self,
+        written: Option<Written>,
+        around: Option<AroundCaret>,
+        caret: Rect,
+        places: impl Fn((usize, usize)) -> Option<Rect> + 'static,
+    ) {
         let state = self.ivars();
         // Before its window is there and in front, the keyboard would come and write nowhere.
         if !self.window().is_some_and(|window| window.isKeyWindow() && window.windowScene().is_some()) {
@@ -387,8 +410,7 @@ impl Field {
         }
         match written {
             Some(written) => self.take(&written.text, written.caret, written.is_composing, is_other),
-            None if is_other => self.take("", (0, 0), false, true),
-            None => {}
+            None => self.take_around(around, is_other),
         }
         if is_other {
             if self.isFirstResponder() {
@@ -398,6 +420,27 @@ impl Field {
             }
         }
         state.is_told.set(false);
+    }
+
+    /// What is no input has a caret among words of the page. iOS gets those, or it would take each place for the start of a
+    /// sentence, and correct a word that is no longer there.
+    fn take_around(&self, around: Option<AroundCaret>, is_other: bool) {
+        let Some(around) = around else {
+            if is_other {
+                self.ivars().around.take();
+                self.take("", (0, 0), false, true);
+            }
+            return;
+        };
+        let typed = self.typed();
+        let is_same = typed.composed.is_some() || typed.is_in_step(&around.before, &around.after);
+        if is_other || !is_same {
+            let at = around.before.chars().count();
+            self.take(&format!("{}{}", around.before, around.after), (at, at), false, true);
+        }
+        if typed.composed.is_none() {
+            self.ivars().around.replace(around);
+        }
     }
 
     /// Only changes what is different, since iOS forgets what it was about to correct.
@@ -440,6 +483,7 @@ impl Field {
             self.discard();
         }
         self.ivars().last.take();
+        self.ivars().around.take();
         self.ivars().is_told.set(false);
     }
 
@@ -449,6 +493,7 @@ impl Field {
             self.ivars().is_told.set(true);
             self.setText(None);
             self.ivars().last.take();
+            self.ivars().around.take();
             self.ivars().is_told.set(false);
         }
     }

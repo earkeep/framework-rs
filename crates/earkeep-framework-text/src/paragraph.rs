@@ -30,13 +30,38 @@ pub fn register_font(data: impl AsRef<[u8]> + Send + Sync + 'static) -> Vec<Stri
     })
 }
 
-/// Android has its flags in a font of their own. Parley takes them for letters, and looks for those only in the fonts it
-/// is told and in those for the language.
-fn with_flags(families: &str) -> String {
+/// Parley looks for a letter that a font does not have in the ones for its script, and a sign such as ☂ has none. So the
+/// fonts with signs come after those that are asked for. On Android the flags are signs of that kind, in a font of their
+/// own. On Apple's systems a usual font goes before them, which has the letters if none that is asked for is there.
+const SIGNS: &str = if cfg!(target_os = "android") {
+    "Noto Color Emoji Flags"
+} else if cfg!(target_vendor = "apple") {
+    "sans-serif, Apple Symbols, Zapf Dingbats, Apple Color Emoji"
+} else {
+    ""
+};
+fn with_signs(families: &str) -> String {
     match families.trim() {
-        "" if cfg!(target_os = "android") => "Noto Color Emoji Flags".to_owned(),
-        named if cfg!(target_os = "android") => format!("{named}, Noto Color Emoji Flags"),
-        named => named.to_owned(),
+        named if SIGNS.is_empty() => named.to_owned(),
+        "" => SIGNS.to_owned(),
+        named => format!("{named}, {SIGNS}"),
+    }
+}
+
+/// A sign may be followed by a mark that asks for its picture, as in ❤️. A text with such a mark takes all signs from the
+/// emoji first.
+pub(crate) fn with_pictures(
+    property: StyleProperty<'static, SpanIndex>,
+    text: &str,
+) -> StyleProperty<'static, SpanIndex> {
+    match property {
+        StyleProperty::FontFamily(FontFamily::Source(families))
+            if cfg!(target_vendor = "apple") && text.contains('\u{fe0f}') =>
+        {
+            let families = families.replace(SIGNS, "sans-serif, Apple Color Emoji, Apple Symbols, Zapf Dingbats");
+            StyleProperty::FontFamily(FontFamily::Source(Cow::Owned(families)))
+        }
+        property => property,
     }
 }
 
@@ -57,7 +82,7 @@ pub struct TextStyle {
 impl TextStyle {
     pub(crate) fn properties(&self) -> [StyleProperty<'static, SpanIndex>; 9] {
         [
-            StyleProperty::FontFamily(FontFamily::Source(Cow::Owned(with_flags(&self.families)))),
+            StyleProperty::FontFamily(FontFamily::Source(Cow::Owned(with_signs(&self.families)))),
             StyleProperty::FontSize(self.size),
             StyleProperty::FontWeight(FontWeight::new(self.weight)),
             StyleProperty::FontStyle(if self.italic { FontStyle::Italic } else { FontStyle::Normal }),
@@ -108,7 +133,8 @@ impl Paragraph {
         let layout = with_fonts(|fonts| {
             let mut builder = fonts.layout.ranged_builder(&mut fonts.cx, &text, 1.0, false);
             if let Some(first) = spans.first() {
-                first.style.properties().into_iter().for_each(|p| builder.push_default(p));
+                let text = &first.text;
+                first.style.properties().into_iter().for_each(|p| builder.push_default(with_pictures(p, text)));
             }
             builder.push_default(match wrap {
                 None => StyleProperty::TextWrapMode(TextWrapMode::NoWrap),
@@ -121,7 +147,8 @@ impl Paragraph {
                 let range = at..at + span.text.len();
                 at = range.end;
                 if i > 0 && !range.is_empty() {
-                    span.style.properties().into_iter().for_each(|p| builder.push(p, range.clone()));
+                    let properties = span.style.properties().into_iter();
+                    properties.for_each(|p| builder.push(with_pictures(p, &span.text), range.clone()));
                     builder.push(StyleProperty::Brush(i as SpanIndex), range);
                 }
             }

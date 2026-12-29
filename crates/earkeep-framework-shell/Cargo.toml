@@ -67,7 +67,8 @@ objc2-foundation = { workspace = true, features = [
 objc2-ui-kit = { workspace = true, features = [
     "block2", "objc2-core-foundation", "UIAccessibility", "UIApplication", "UIColor", "UIEditMenuInteraction", "UIFontMetrics", "UIEvent",
     "UIGeometry", "UIInteraction", "UIInterface", "UIPasteboard", "UIResponder", "UIScene", "UIScrollView", "UITextInput",
-    "UITextInputTraits", "UITextView", "UITraitCollection", "UIView", "UIWindow", "UIWindowScene",
+    "UITextInputTraits", "UITextView", "UITraitCollection", "UIView", "UIViewController",
+    "UIWindow", "UIWindowScene",
 ] }
 
 [lints]

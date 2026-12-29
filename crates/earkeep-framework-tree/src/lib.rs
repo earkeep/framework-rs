@@ -23,7 +23,7 @@ mod web;
 pub use event::{Button, Event, EventKind, Handler, KeyPress, Modifiers, On};
 pub use frame::{Frame, Next};
 pub use grips::{Grip, GripLook, Gripped};
-pub use input::Written;
+pub use input::{AroundCaret, Written};
 pub use motion::Playing;
 pub use node::{Attr, AttrKind, Draw, NodeId, Origin, Tag};
 pub use node::{Capitals, InputMode, Sort, Typing};

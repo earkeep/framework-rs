@@ -3,6 +3,8 @@
 //!
 //! No type of Parley, swash, skrifa or tiny-skia appears in the public API, so any can be replaced.
 
+#[cfg(target_vendor = "apple")]
+mod apple;
 mod color;
 mod editor;
 mod lines;
