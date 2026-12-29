@@ -104,7 +104,7 @@ impl Tree {
             if let Some(editor) = &mut s.nodes[list[next]].editor {
                 editor.select_all();
             }
-            s.scroll_into_view(list[next]);
+            s.scroll_into_view(list[next], crate::Spot::Nearest);
         });
     }
 

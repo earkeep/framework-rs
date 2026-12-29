@@ -192,8 +192,17 @@ impl Inner {
         }
         let moved = self.moved_since_seen(id);
         let node = &mut self.nodes[id];
+        // Moved by a whole number of pixels, so that text does not shimmer.
+        let whole = |v: f32| (v * scale).round() / scale;
+        let start = |node: &Node| whole(origin.y - node.scroll.y - node.off_pixels) + node.off_pixels;
+        if moved != 0.0 {
+            // From where it is drawn, not from how far it scrolled: that may be a part of a pixel further.
+            let start = if node.scroll == Point::default() { origin.y } else { start(node) } - moved;
+            node.scroll.y = origin.y - start;
+            node.off_pixels = start - whole(start);
+        }
         let limit = node.scroll_limit();
-        node.scroll = Point::new(node.scroll.x.clamp(0.0, limit.x), (node.scroll.y + moved).clamp(0.0, limit.y));
+        node.scroll = Point::new(node.scroll.x.clamp(0.0, limit.x), node.scroll.y.clamp(0.0, limit.y));
         self.look_at_seen(id);
         let node = &mut self.nodes[id];
 
@@ -217,9 +226,7 @@ impl Inner {
         }
         node.inside = inside;
 
-        let from = Point::new(origin.x - node.scroll.x, origin.y - node.scroll.y);
-        // Moved by a whole number of pixels, so that text does not shimmer.
-        let from = Point::new((from.x * scale).round() / scale, (from.y * scale).round() / scale);
+        let from = Point::new(whole(origin.x - node.scroll.x), start(node));
         let from = if node.scroll == Point::default() { origin } else { from };
         let (boxes, hoisted) = (node.boxes.clone(), node.hoisted.clone());
         for child in boxes {
@@ -268,11 +275,22 @@ impl Inner {
         let view = node.scroll.y + top..node.scroll.y + node.layout.size.height - bottom;
         let mut seen = std::mem::take(&mut self.nodes[id].seen);
         seen.clear();
-        self.find_seen(id, 0.0, &view, &mut seen);
+        let mut around = vec![];
+        self.find_seen(id, 0.0, &view, &mut seen, &mut around);
+        // Boxes that are cut off only count when nothing of what is seen is left.
+        seen.append(&mut around);
         self.nodes[id].seen = seen;
     }
 
-    fn find_seen(&self, id: NodeId, top: f32, view: &std::ops::Range<f32>, seen: &mut Vec<(NodeId, f32)>) {
+    /// `around` gets the boxes that are cut off, for what is seen in them.
+    fn find_seen(
+        &self,
+        id: NodeId,
+        top: f32,
+        view: &std::ops::Range<f32>,
+        seen: &mut Vec<(NodeId, f32)>,
+        around: &mut Vec<(NodeId, f32)>,
+    ) {
         for &child in &self.nodes[id].boxes {
             let node = &self.nodes[child];
             let y = top + node.layout.location.y;
@@ -281,11 +299,12 @@ impl Inner {
             if !is_seen || is_hidden || node.gone || node.attrs.keeps_place == Some(false) {
                 continue;
             }
-            // Of what is cut off, what is in it counts first, as in browsers: something may come above that as well.
+            // Of what is cut off, what is in it counts, as in browsers: something may come above that as well.
+            let before = seen.len();
             if y < view.start || y + node.layout.size.height > view.end {
-                self.find_seen(child, y, view, seen);
+                self.find_seen(child, y, view, seen, around);
             }
-            seen.push((child, y));
+            if seen.len() > before { around.push((child, y)) } else { seen.push((child, y)) }
         }
     }
 
@@ -362,7 +381,7 @@ impl Inner {
                 Rect::new(r.x + at.x, r.y + at.y, r.w, r.h)
             });
             // With some of what is around it.
-            return rect.is_some_and(|r| self.show_rect(id, r.grow(r.h / 2.0)));
+            return rect.is_some_and(|r| self.show_rect(id, r.grow(r.h / 2.0), crate::Spot::Nearest));
         }
         let Some(id) = self.focused else { return false };
         let node = &mut self.nodes[id];

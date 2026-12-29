@@ -240,7 +240,7 @@ pub mod prelude {
     pub use earkeep_framework_stories::Story;
     pub use earkeep_framework_style::{Style, Theme, Timing, token};
     pub use earkeep_framework_testing::Ui;
-    pub use earkeep_framework_tree::{Capitals, ElementRef, Event, InputMode, Role, WebPage};
+    pub use earkeep_framework_tree::{Capitals, ElementRef, Event, InputMode, Role, Spot, WebPage};
     pub use earkeep_framework_view::{
         Animated, Callback, Children, IntoTemplate, Motion, Spring, Template, View, repeat, repeat_near,
     };

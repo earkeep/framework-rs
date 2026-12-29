@@ -396,7 +396,11 @@ impl Inner {
         // One line sits in the middle however high the input is.
         let above = if node.tag == Tag::Input { ((content.h - editor.size().1) / 2.0).max(0.0) } else { 0.0 };
         let at = Point::new(content.x - node.scroll.x, content.y + above - node.scroll.y);
-        let seen = content.y - at.y..content.bottom() - at.y;
+        // Only the lines that show: a field as high as its text may be cut off by what it is in. With a line more on
+        // both sides, for letters that reach out of theirs.
+        let shown = brush.transform.inverse().map_or(content, |back| back.bounds(brush.clip.rect));
+        let more = style.size * 2.0;
+        let seen = shown.y.max(content.y) - more - at.y..shown.bottom().min(content.bottom()) + more - at.y;
         if editor.is_blank() && !node.attrs.placeholder.is_empty() {
             let text = node.attrs.placeholder.to_string();
             let paragraph = node.paragraph.get_or_insert_with(|| {

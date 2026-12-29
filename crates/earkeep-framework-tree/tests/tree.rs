@@ -1225,3 +1225,93 @@ fn an_end_where_a_line_is_broken_is_on_the_line_before_and_not_over_what_covers_
     assert_eq!(p.0.gripped(), None);
     assert!((0..300).all(|x| p.0.grip_at(Point::new(x as f32, area.bottom() + 8.0)).is_none()));
 }
+
+#[test]
+fn what_is_read_stays_when_the_rows_before_it_go_with_a_box_cut_off() {
+    let p = Page::new();
+    let list = p.el(p.0.root(), Tag::Box, "height: 100px; overflow-y: auto");
+    p.0.set(list, Attr::KeepsPlace(true));
+    let first = p.el(list, Tag::Box, "");
+    let mut rows: Vec<_> = (0..10).map(|_| p.el(first, Tag::Box, "height: 30px")).collect();
+    let second = p.el(list, Tag::Box, "");
+    let next: Vec<_> = (0..10).map(|_| p.el(second, Tag::Box, "height: 30px")).collect();
+    p.0.frame();
+    p.0.scroll_to(list, Point::new(0.0, 270.0));
+    p.0.frame();
+    assert_eq!(p.at(next[0])[1], 30.0);
+    rows.truncate(7);
+    p.0.set_children(first, rows);
+    p.0.frame();
+    assert_eq!(p.at(next[0])[1], 30.0);
+    // With all that is seen gone, the box that it was in stays.
+    p.0.set_children(second, next[4..].to_vec());
+    p.0.frame();
+    assert_eq!(p.at(second)[1], 30.0);
+}
+
+#[test]
+fn what_is_read_stays_to_the_pixel() {
+    // No row lies on half a pixel, where the last digit of a float would say which way it is rounded.
+    for scale in [1.0, 1.5, 3.0] {
+        let p = Page(Tree::new((400.0, 300.0), scale));
+        let list = p.el(p.0.root(), Tag::Box, "height: 100px; overflow-y: auto");
+        p.0.set(list, Attr::KeepsPlace(true));
+        let mut rows: Vec<_> = (0..20).map(|_| p.el(list, Tag::Box, "height: 21.37px")).collect();
+        p.0.frame();
+        p.0.scroll_to(list, Point::new(0.0, 100.4));
+        p.0.frame();
+        let read = rows[5..9].to_vec();
+        let places = || read.iter().map(|r| p.at(*r)[1]).collect::<Vec<_>>();
+        let was = places();
+        for i in 0..40 {
+            if i % 3 == 2 {
+                rows.remove(0);
+            } else {
+                rows.insert(0, p.el(list, Tag::Box, "height: 17.45px"));
+            }
+            p.0.set_children(list, rows.clone());
+            p.0.frame();
+            let now = places();
+            assert!(was.iter().zip(&now).all(|(a, b)| (a - b).abs() < 0.01), "{was:?} {now:?} at {scale}, {i}");
+        }
+    }
+}
+
+#[test]
+fn scrolls_an_element_to_where_it_is_wanted() {
+    let p = Page::new();
+    let list = p.el(p.0.root(), Tag::Box, "height: 100px; overflow-y: auto");
+    let rows: Vec<_> = (0..10).map(|_| p.el(list, Tag::Box, "height: 30px")).collect();
+    p.0.frame();
+    let show = |row: usize, spot| {
+        p.0.scroll_into_view_at(rows[row], spot);
+        p.0.frame();
+        p.at(rows[row])[1]
+    };
+    assert_eq!(show(5, Spot::Nearest), 70.0);
+    assert_eq!(show(5, Spot::Start), 0.0);
+    assert_eq!(show(5, Spot::Center), 35.0);
+    assert_eq!(show(5, Spot::End), 70.0);
+    // Even when it shows already, but not past the ends.
+    assert_eq!(show(4, Spot::Start), 0.0);
+    assert_eq!(show(9, Spot::Start), 70.0);
+    assert_eq!(show(0, Spot::End), 0.0);
+}
+
+#[test]
+fn a_field_as_high_as_its_text_draws_only_the_lines_that_show() {
+    let p = Page::new();
+    let page = p.el(p.0.root(), Tag::Box, "height: 100px; overflow-y: auto");
+    let field = p.el(page, Tag::TextArea, "width: 300px; font-size: 16px; line-height: 20px");
+    p.0.set(field, Attr::Value("word\n".repeat(500)));
+    let letters = || {
+        let scene = p.0.frame().scene;
+        scene.prims.iter().filter(|prim| matches!(prim.shape, Shape::Glyphs { .. })).count()
+    };
+    letters();
+    assert!(p.at(field)[3] > 9000.0, "as high as its text");
+    for down in [0.0, 5000.0] {
+        p.0.scroll_to(page, Point::new(0.0, down));
+        assert!((5..12).contains(&letters()), "{} at {down}", letters());
+    }
+}

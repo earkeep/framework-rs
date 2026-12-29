@@ -29,7 +29,7 @@ pub use node::{Attr, AttrKind, Draw, NodeId, Origin, Tag};
 pub use node::{Capitals, InputMode, Sort, Typing};
 pub use paint::Painter;
 pub use semantics::{Range, Role, Semantics};
-pub use tree::{Covered, ElementRef, Host, PlaceWatch, TitlebarArea, Tree, ViewInside};
+pub use tree::{Covered, ElementRef, Host, PlaceWatch, Spot, TitlebarArea, Tree, ViewInside};
 pub use web::WebPage;
 #[doc(hidden)]
 pub use web::{Content, Heard, Order};

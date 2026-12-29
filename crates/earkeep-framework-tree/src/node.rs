@@ -370,6 +370,9 @@ pub(crate) struct Node {
     pub scroll: Point,
     /// What is seen in it from the top on, and how far down in the content, if it keeps its place.
     pub seen: Vec<(NodeId, f32)>,
+    /// How far what is in it is off whole pixels once it scrolled, so that what is read stays to the pixel when
+    /// something above it comes whose height is not whole.
+    pub off_pixels: f32,
     pub content: (f32, f32),
     pub placed: Placed,
     /// What clips the children.
@@ -414,6 +417,7 @@ impl Node {
             editor: matches!(tag, Tag::Input | Tag::TextArea).then(|| Editor::new(tag == Tag::TextArea)),
             scroll: Point::default(),
             seen: vec![],
+            off_pixels: 0.0,
             content: (0.0, 0.0),
             placed: Placed::default(),
             inside: Clip::new(Rect::default()),

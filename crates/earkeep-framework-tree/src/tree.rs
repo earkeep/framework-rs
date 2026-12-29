@@ -685,7 +685,11 @@ impl Tree {
 
     /// Scrolls whatever is around the element so that it shows.
     pub fn scroll_into_view(&self, id: NodeId) {
-        self.edit(|s| s.scroll_into_view(id));
+        self.scroll_into_view_at(id, Spot::Nearest);
+    }
+    /// The same, with a choice of where it ends up, as far as there is enough to scroll.
+    pub fn scroll_into_view_at(&self, id: NodeId, spot: Spot) {
+        self.edit(|s| s.scroll_into_view(id, spot));
     }
 
     /// The offset in a `text` nearest to a point of the window.
@@ -942,14 +946,14 @@ impl Inner {
         node.leaves = leaves;
     }
 
-    pub fn scroll_into_view(&mut self, id: NodeId) {
+    pub fn scroll_into_view(&mut self, id: NodeId, spot: Spot) {
         let Some(node) = self.nodes.get(id) else { return };
-        self.show_rect(id, node.placed.rect);
+        self.show_rect(id, node.placed.rect, spot);
     }
 
     /// Scrolls whatever is around the element so that a part of it shows, which is given in the
     /// window, before transforms. Returns whether it scrolled.
-    pub fn show_rect(&mut self, id: NodeId, mut rect: Rect) -> bool {
+    pub fn show_rect(&mut self, id: NodeId, mut rect: Rect, spot: Spot) -> bool {
         let mut scrolled = false;
         // A keyboard that lies over the page hides what is below this.
         let keyboard = self.size.1 - self.covered.keyboard;
@@ -974,15 +978,35 @@ impl Inner {
             let nudge = |start: f32, end: f32, from: f32, to: f32| {
                 if start < from || end - start > to - from { start - from } else { (end - to).max(0.0) }
             };
+            let down = match spot {
+                Spot::Nearest => nudge(rect.y, rect.bottom(), view.y, view.bottom()),
+                Spot::Start => rect.y - view.y,
+                Spot::Center => rect.y + rect.h / 2.0 - view.y - view.h / 2.0,
+                Spot::End => rect.bottom() - view.bottom(),
+            };
             let old = node.scroll;
             node.scroll.x = (old.x + nudge(rect.x, rect.right(), view.x, view.right())).clamp(0.0, limit.x);
-            node.scroll.y = (old.y + nudge(rect.y, rect.bottom(), view.y, view.bottom())).clamp(0.0, limit.y);
+            node.scroll.y = (old.y + down).clamp(0.0, limit.y);
             rect.x += old.x - node.scroll.x;
             rect.y += old.y - node.scroll.y;
             scrolled |= old != node.scroll;
         }
         scrolled
     }
+}
+
+/// Where an element that is scrolled into view ends up, as with `block` of `scrollIntoView` in browsers.
+/// To the sides it always scrolls as little as it can.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Spot {
+    /// Scrolls as little as it can, and not at all when all of it shows.
+    #[default]
+    Nearest,
+    /// At the top.
+    Start,
+    Center,
+    /// At the bottom.
+    End,
 }
 
 /// A handle for code to an element, set by `ref={…}` while it is drawn.
@@ -1019,6 +1043,12 @@ impl ElementRef {
     pub fn scroll_into_view(&self) {
         if let Some((tree, id)) = self.get() {
             tree.scroll_into_view(id);
+        }
+    }
+    /// The same, with a choice of where it ends up.
+    pub fn scroll_into_view_at(&self, spot: Spot) {
+        if let Some((tree, id)) = self.get() {
+            tree.scroll_into_view_at(id, spot);
         }
     }
     /// The size of the window it is in.
