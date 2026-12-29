@@ -980,3 +980,82 @@ fn the_focus_follows_a_finger_when_it_lifts() {
     p.0.pointer_pressed(on_button, Button::Left, Modifiers::NONE);
     assert_eq!(p.0.focused(), Some(button));
 }
+
+#[test]
+fn what_is_in_something_hidden_is_hidden_unless_it_says_otherwise() {
+    let p = Page::new();
+    let a = p.el(p.0.root(), Tag::Box, "visibility: hidden");
+    let first = p.el(a, Tag::Button, "height: 20px");
+    p.text(first, "one");
+    let second = p.el(a, Tag::Button, "height: 20px; visibility: visible");
+    p.text(second, "two");
+    let shown = p.0.frame().scene.to_text();
+    assert!(!shown.contains("one") && shown.contains("two"), "{shown}");
+    assert_eq!(p.0.bounds(second).unwrap().y, 20.0);
+    assert_eq!(p.0.semantics().to_text(), "window\n  button \"two\"\n");
+    assert_eq!(p.0.hit_test(Point::new(5.0, 30.0)), Some(second));
+    assert_ne!(p.0.hit_test(Point::new(5.0, 10.0)), Some(first));
+    p.key("Tab");
+    assert_eq!(p.0.focused(), Some(second));
+
+    p.0.set(a, Attr::Styles(vec![]));
+    assert!(p.0.frame().scene.to_text().contains("one"));
+}
+
+#[test]
+fn a_word_longer_than_its_line_is_broken_where_it_may_be() {
+    let p = Page::new();
+    let high = |css: &str| {
+        let row = p.el(p.0.root(), Tag::Box, "width: 60px; font-size: 14px");
+        let text = p.el(row, Tag::Text, css);
+        p.text(text, "abcdefghijklmnopqrstuvwxyz");
+        p.0.frame();
+        p.0.bounds(text).unwrap().h
+    };
+    let line = high("");
+    assert!(high("overflow-wrap: anywhere") > line * 2.5);
+    assert!(high("overflow-wrap: break-word") > line * 2.5);
+}
+
+#[test]
+fn a_text_is_aligned_from_its_first_frame() {
+    let p = Page::new();
+    let text = p.el(p.0.root(), Tag::Text, "width: 200px; text-align: right");
+    p.text(text, "ab");
+    let first = p.0.frame().scene.to_text();
+    let shapes = p.0.frame().scene.prims;
+    let start = shapes.iter().find_map(|prim| match &prim.shape {
+        Shape::Glyphs(run) => Some(run.glyphs[0].x),
+        _ => None,
+    });
+    assert!(start.unwrap() > 150.0, "{first}");
+}
+
+#[test]
+fn a_theme_with_other_fonts_shapes_the_text_again() {
+    let p = Page::new();
+    let text = p.el(p.0.root(), Tag::Text, "position: absolute; font-family: $sans");
+    p.text(text, "illicit");
+    p.0.frame();
+    let was = p.0.bounds(text).unwrap().w;
+    p.0.set_theme(Theme::light().with_families(token::sans, "monospace"));
+    p.0.frame();
+    assert_ne!(p.0.bounds(text).unwrap().w, was);
+}
+
+#[test]
+fn scrollbars_can_be_left_out_and_coloured() {
+    let p = Page::new();
+    let list = p.el(p.0.root(), Tag::Box, "height: 100px; overflow-y: auto");
+    let inside = p.el(list, Tag::Box, "height: 500px");
+    let auto = p.0.frame().scene.prims.len();
+    let style = |css| p.0.set(list, Attr::Styles(vec![Style::parse(css).unwrap()]));
+    style("height: 100px; overflow-y: auto; scrollbar-width: none");
+    assert_eq!(p.0.frame().scene.prims.len(), auto - 1);
+    p.0.wheel(Point::new(5.0, 5.0), Point::new(0.0, 40.0), Modifiers::NONE);
+    p.0.frame();
+    assert_eq!(p.at(inside)[1], -40.0);
+    style("height: 100px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ff0000 #00ff00");
+    let shown = p.0.frame().scene.to_text();
+    assert!(shown.contains("ff0000") && shown.contains("00ff00"), "{shown}");
+}

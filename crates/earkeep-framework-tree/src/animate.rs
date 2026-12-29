@@ -76,7 +76,8 @@ pub(crate) struct Look {
     pub outline: (f32, f32, Color),
     pub accent: Color,
     pub caret: Color,
-    pub hidden: bool,
+    /// `None` as what it is in.
+    pub hidden: Option<bool>,
     translate: (Mixed, Mixed),
     scale: (f32, f32),
     rotate: f32,
@@ -101,7 +102,7 @@ impl Default for Look {
             translate: ((0.0, 0.0), (0.0, 0.0)),
             scale: (1.0, 1.0),
             rotate: 0.0,
-            hidden: false,
+            hidden: None,
             origin: ((0.0, 0.5), (0.0, 0.5)),
         }
     }
@@ -160,7 +161,10 @@ impl Look {
             outline: (u.px_or_zero(&s.outline_width), u.px_or_zero(&s.outline_offset), paint(&s.outline_color)),
             accent: paint(&s.accent_color),
             caret: line(&s.caret_color),
-            hidden: s.visibility == Visibility::Hidden,
+            hidden: match s.visibility {
+                Visibility::Inherit => None,
+                own => Some(own == Visibility::Hidden),
+            },
             origin: (mixed(&s.transform_origin.x), mixed(&s.transform_origin.y)),
             ..Look::default()
         };
@@ -304,7 +308,8 @@ impl Look {
             Channel::BackdropFilter => self.backdrop = from.backdrop.mix(to.backdrop, part),
             // Seen from the moment it starts to appear until it has gone.
             Channel::Visibility => {
-                self.hidden = if t <= 0.0 { from.hidden } else { to.hidden && (t >= 1.0 || from.hidden) };
+                let is_from = t <= 0.0 || (t < 1.0 && to.hidden == Some(true));
+                self.hidden = if is_from { from.hidden } else { to.hidden };
             }
             _ => {}
         }

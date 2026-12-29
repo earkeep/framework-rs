@@ -140,9 +140,13 @@ keywords! {
     Overflow { Visible = "visible", Hidden = "hidden", Clip = "clip", Auto = "auto", Scroll = "scroll" }
     TextAlign { Start = "start", End = "end", Left = "left", Right = "right", Center = "center", Justify = "justify" }
     WhiteSpace { Normal = "normal", NoWrap = "nowrap", PreWrap = "pre-wrap" }
+    /// Where a word that is longer than its line is broken. With `anywhere` it also does not make a column wider.
+    OverflowWrap { Normal = "normal", BreakWord = "break-word", Anywhere = "anywhere" }
     TextOverflow { Clip = "clip", Ellipsis = "ellipsis" }
     FontStyle { Normal = "normal", Italic = "italic" }
-    Visibility { Visible = "visible", Hidden = "hidden" }
+    /// What is in something hidden is hidden too, unless it is `visible` itself.
+    Visibility { Inherit = "inherit", Visible = "visible", Hidden = "hidden" }
+    ScrollbarWidth { Auto = "auto", Thin = "thin", None = "none" }
     PointerEvents { Auto = "auto", None = "none" }
     /// `drag`: a press moves the window, unless it is on a control inside.
     AppRegion { None = "none", Drag = "drag", NoDrag = "no-drag" }
@@ -199,6 +203,10 @@ data! {
     enum GridLine { Auto, Line(n: i16), Span(n: u16), Area(s: Str) }
 }
 
+data! {
+    /// `scrollbar-color: thumb track`
+    struct ScrollbarColors { thumb: Paint, track: Paint }
+}
 data! {
     struct Shadow { x: Length, y: Length, blur: Length, spread: Length, color: Paint, inset: bool }
 }

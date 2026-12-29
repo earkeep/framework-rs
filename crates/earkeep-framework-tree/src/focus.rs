@@ -27,7 +27,7 @@ impl Inner {
         if node.gone || node.styled && node.taffy.display == taffy::Display::None {
             return;
         }
-        if node.can_focus() {
+        if node.can_focus() && !self.is_hidden(id) {
             out.push(id);
         }
         node.children.iter().for_each(|c| self.collect_focusable(*c, out));

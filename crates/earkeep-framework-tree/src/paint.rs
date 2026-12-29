@@ -1,12 +1,12 @@
 use std::rc::Rc;
 
 use earkeep_framework_scene::{Affine, Clip, Fill, Group, Picture, Point, Prim, Rect, Scene, Shape};
-use earkeep_framework_style::{Color, ColorToken, ObjectFit, Overflow, State, TextAlign, Theme, token};
+use earkeep_framework_style::{Color, ColorToken, ObjectFit, Overflow, OverflowWrap, State, TextAlign, Theme, token};
 use earkeep_framework_text::{Paragraph, Span};
 
 use crate::{
     Next, NodeId, Tag,
-    animate::Look,
+    animate::{Look, color},
     frame::BLINK,
     node::{Embedded, Placed},
     tree::Inner,
@@ -16,7 +16,6 @@ const CHECK: &str = "M5 12.5l4.5 4.5L19 7.5";
 const DASH: &str = "M6 12h12";
 /// From Lucide.
 const GLOBE: &str = "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20M2 12h20";
-pub(crate) const SCROLLBAR: f32 = 10.0;
 
 struct Brush<'a> {
     scene: &'a mut Scene,
@@ -133,12 +132,11 @@ impl Inner {
 
     fn paint_shapes(&mut self, id: NodeId, scene: &mut Scene, now: f64) {
         let node = &self.nodes[id];
-        let Placed { rect, transform, clip, opacity, visible, moving } = node.placed.clone();
+        let Placed { rect, transform, clip, opacity, visible, hidden, moving } = node.placed.clone();
         if !visible || opacity <= 0.0 {
             return;
         }
         let look = node.shown().clone();
-        let hidden = look.hidden;
         let around = look.shadows.iter().map(|(s, _)| s[0].abs().max(s[1].abs()) + s[2] + s[3]).fold(0.0, f32::max);
         let around = around.max(look.outline.0 + look.outline.1).max(0.0);
         let on_screen = !transform.bounds(rect.grow(around)).intersect(clip.rect).is_empty();
@@ -164,9 +162,21 @@ impl Inner {
             for vertical in [false, true] {
                 if let Some(thumb) = self.scrollbar(id, vertical) {
                     let held = self.pointer.scrollbar.is_some_and(|(n, v, _)| n == id && v == vertical);
-                    let color = self.theme.color(&token::text_3).fade(if held { 0.9 } else { 0.5 });
-                    let thumb = thumb.grow(-2.0);
-                    brush.rect(thumb, color, thumb.w.min(thumb.h) / 2.0);
+                    let own = self.nodes[id].sheet.scrollbar_color.as_ref();
+                    let own = own.map(|c| [&c.thumb, &c.track].map(|paint| color(paint, &self.theme)));
+                    let faint = self.theme.color(&token::text_3).fade(if held { 0.9 } else { 0.5 });
+                    let fill = own.map_or(faint, |[thumb, _]| thumb);
+                    if let Some([_, track]) = own {
+                        let inner = self.inner_rect(id);
+                        let track_rect = if vertical {
+                            Rect::new(thumb.x, inner.y, thumb.w, inner.h)
+                        } else {
+                            Rect::new(inner.x, thumb.y, inner.w, thumb.h)
+                        };
+                        brush.rect(track_rect, track, 0.0);
+                    }
+                    let thumb = thumb.grow(-thumb.w.min(thumb.h) / 5.0);
+                    brush.rect(thumb, fill, thumb.w.min(thumb.h) / 2.0);
                 }
             }
             brush.clip = clip;
@@ -194,15 +204,16 @@ impl Inner {
         let (limit, inner) = (node.scroll_limit(), self.inner_rect(id));
         let (limit, scroll, room) =
             if vertical { (limit.y, node.scroll.y, inner.h) } else { (limit.x, node.scroll.x, inner.w) };
-        if !wants || limit < 1.0 || room < 24.0 {
+        let thick = node.scrollbar();
+        if !wants || thick == 0.0 || limit < 1.0 || room < 24.0 {
             return None;
         }
         let length = (room * room / (room + limit)).max(24.0);
         let at = scroll / limit * (room - length);
         Some(if vertical {
-            Rect::new(inner.right() - SCROLLBAR, inner.y + at, SCROLLBAR, length)
+            Rect::new(inner.right() - thick, inner.y + at, thick, length)
         } else {
-            Rect::new(inner.x + at, inner.bottom() - SCROLLBAR, length, SCROLLBAR)
+            Rect::new(inner.x + at, inner.bottom() - thick, length, thick)
         })
     }
 
@@ -388,7 +399,11 @@ impl Inner {
         if editor.is_blank() && !node.attrs.placeholder.is_empty() {
             let text = node.attrs.placeholder.to_string();
             let paragraph = node.paragraph.get_or_insert_with(|| {
-                Paragraph::new(vec![Span { text, style }], node.tag == Tag::TextArea, TextAlign::Start)
+                Paragraph::new(
+                    vec![Span { text, style }],
+                    (node.tag == Tag::TextArea).then_some(OverflowWrap::BreakWord),
+                    TextAlign::Start,
+                )
             });
             paragraph.fit(Some(content.w));
             brush.text(paragraph.runs(|_| placeholder), at);

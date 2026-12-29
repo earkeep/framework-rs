@@ -1,7 +1,7 @@
 use std::{borrow::Cow, cell::RefCell, ops::Range, sync::Arc};
 
 use earkeep_framework_scene::{Font, Glyph, GlyphRun, Rect};
-use earkeep_framework_style::{Color, Str, TextAlign};
+use earkeep_framework_style::{Color, OverflowWrap, Str, TextAlign};
 use parley::{
     Affinity, Alignment, AlignmentOptions, Cursor, FontContext, FontFamily, FontStyle, FontVariations, FontWeight,
     Layout, LayoutContext, LineHeight, PositionedLayoutItem, Selection, StyleProperty, TextWrapMode,
@@ -102,16 +102,20 @@ fn up(v: f32) -> f32 {
 }
 
 impl Paragraph {
-    pub fn new(spans: Vec<Span>, wrap: bool, align: TextAlign) -> Self {
+    /// `wrap` says how lines are broken, and `None` that they are not.
+    pub fn new(spans: Vec<Span>, wrap: Option<OverflowWrap>, align: TextAlign) -> Self {
         let text: String = spans.iter().map(|s| s.text.as_str()).collect();
         let layout = with_fonts(|fonts| {
             let mut builder = fonts.layout.ranged_builder(&mut fonts.cx, &text, 1.0, false);
             if let Some(first) = spans.first() {
                 first.style.properties().into_iter().for_each(|p| builder.push_default(p));
             }
-            if !wrap {
-                builder.push_default(StyleProperty::TextWrapMode(TextWrapMode::NoWrap));
-            }
+            builder.push_default(match wrap {
+                None => StyleProperty::TextWrapMode(TextWrapMode::NoWrap),
+                Some(OverflowWrap::Normal) => StyleProperty::OverflowWrap(parley::OverflowWrap::Normal),
+                Some(OverflowWrap::BreakWord) => StyleProperty::OverflowWrap(parley::OverflowWrap::BreakWord),
+                Some(OverflowWrap::Anywhere) => StyleProperty::OverflowWrap(parley::OverflowWrap::Anywhere),
+            });
             let mut at = 0;
             for (i, span) in spans.iter().enumerate() {
                 let range = at..at + span.text.len();
@@ -131,7 +135,7 @@ impl Paragraph {
             TextAlign::Center => Alignment::Center,
             TextAlign::Justify => Alignment::Justify,
         };
-        Self { spans, text, layout, wrap, align, broken_at: None, content_widths: None, short: None }
+        Self { spans, text, layout, wrap: wrap.is_some(), align, broken_at: None, content_widths: None, short: None }
     }
 
     pub fn text(&self) -> &str {
@@ -150,8 +154,9 @@ impl Paragraph {
     /// Breaks lines to fit `width` and returns the size.
     pub fn fit(&mut self, width: Option<f32>) -> (f32, f32) {
         if self.broken_at != Some(width) {
-            self.layout.break_all_lines(width.filter(|_| self.wrap));
+            // Breaking places the lines too, so it has to know.
             self.layout.set_alignment(self.align, AlignmentOptions::default());
+            self.layout.break_all_lines(width.filter(|_| self.wrap));
             self.broken_at = Some(width);
         }
         (up(self.layout.width()), self.layout.height())
@@ -188,7 +193,7 @@ impl Paragraph {
                     last.text.truncate(last.text.trim_end().len());
                     last.text.push('…');
                 }
-                let mut short = Paragraph::new(spans, false, TextAlign::Start);
+                let mut short = Paragraph::new(spans, None, TextAlign::Start);
                 short.fit(None);
                 short
             };

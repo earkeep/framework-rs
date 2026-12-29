@@ -208,11 +208,11 @@ impl Tree {
 impl Inner {
     fn describe(&self, id: NodeId, out: &mut Vec<Semantics>) {
         let node = &self.nodes[id];
-        if node.gone
-            || !node.placed.visible
-            || node.attrs.decorative
-            || node.sheet.visibility == earkeep_framework_style::Visibility::Hidden
-        {
+        if node.gone || !node.placed.visible || node.attrs.decorative {
+            return;
+        }
+        if self.is_hidden(id) {
+            node.boxes.iter().for_each(|child| self.describe(*child, out));
             return;
         }
         let role = node.attrs.role.or(match node.tag {

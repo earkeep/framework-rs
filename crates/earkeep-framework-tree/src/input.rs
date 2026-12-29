@@ -9,7 +9,7 @@ use earkeep_framework_text::{Editor, Move};
 
 use crate::{
     Button, Event, EventKind, Handler, KeyPress, Modifiers, NodeId, Tag, Tree, Typing, event::dispatch,
-    paint::SCROLLBAR, tree::Inner,
+    node::SCROLLBAR, tree::Inner,
 };
 
 const MULTI_CLICK: Duration = Duration::from_millis(400);
@@ -813,13 +813,13 @@ impl Inner {
         for id in self.path(hit) {
             let Some(inverse) = self.nodes[id].placed.transform.inverse() else { continue };
             let local = inverse.apply(p);
-            let inner = self.inner_rect(id);
+            // One that is thin to see is not harder to take hold of.
+            let (inner, thick) = (self.inner_rect(id), SCROLLBAR);
             for vertical in [true, false] {
                 let Some(thumb) = self.scrollbar(id, vertical) else { continue };
                 let (at, start, end) =
                     if vertical { (local.y, thumb.y, thumb.bottom()) } else { (local.x, thumb.x, thumb.right()) };
-                let across =
-                    if vertical { local.x > inner.right() - SCROLLBAR } else { local.y > inner.bottom() - SCROLLBAR };
+                let across = if vertical { local.x > inner.right() - thick } else { local.y > inner.bottom() - thick };
                 if across && at >= start && at < end && inner.contains(local) {
                     return Some((id, vertical, at - start));
                 }

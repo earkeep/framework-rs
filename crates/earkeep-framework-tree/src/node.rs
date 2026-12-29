@@ -1,7 +1,7 @@
 use std::{ops::Range, rc::Rc};
 
 use earkeep_framework_scene::{Affine, Clip, Group, Picture, Point, Prim, Rect};
-use earkeep_framework_style::{Color, Sheet, State, Str, Style};
+use earkeep_framework_style::{Color, ScrollbarWidth, Sheet, State, Str, Style};
 use earkeep_framework_text::{Editor, Paragraph};
 
 use crate::{
@@ -285,6 +285,9 @@ impl States {
     }
 }
 
+/// How much of a box a scrollbar covers.
+pub(crate) const SCROLLBAR: f32 = 10.0;
+
 /// Where layout put an element.
 #[derive(Clone, Debug)]
 pub(crate) struct Placed {
@@ -295,6 +298,8 @@ pub(crate) struct Placed {
     pub clip: Clip,
     pub opacity: f32,
     pub visible: bool,
+    /// By `visibility`, its own or that of what it is in. It takes its room, and what is in it may be seen.
+    pub hidden: bool,
     /// It or what it is in has `will-change: transform`.
     pub moving: bool,
 }
@@ -306,6 +311,7 @@ impl Default for Placed {
             clip: Clip::new(Rect::default()),
             opacity: 1.0,
             visible: false,
+            hidden: false,
             moving: false,
         }
     }
@@ -430,6 +436,15 @@ impl Node {
 
     pub fn can_focus(&self) -> bool {
         self.attrs.focusable.unwrap_or(self.is_control()) && !self.attrs.disabled
+    }
+
+    /// How thick its scrollbars are: 0 for none.
+    pub fn scrollbar(&self) -> f32 {
+        match self.sheet.scrollbar_width {
+            ScrollbarWidth::Auto => SCROLLBAR,
+            ScrollbarWidth::Thin => 6.0,
+            ScrollbarWidth::None => 0.0,
+        }
     }
 
     pub fn borders(&self) -> [f32; 4] {

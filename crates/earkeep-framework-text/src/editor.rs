@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use earkeep_framework_scene::{GlyphRun, Rect};
 use earkeep_framework_style::Color;
-use parley::{StyleProperty, TextWrapMode};
+use parley::{OverflowWrap, StyleProperty, TextWrapMode};
 
 use crate::{
     lines::{Lines, difference},
@@ -175,9 +175,11 @@ impl Editor {
             return false;
         }
         let mut properties = style.properties().to_vec();
-        if !self.multiline {
-            properties.push(StyleProperty::TextWrapMode(TextWrapMode::NoWrap));
-        }
+        properties.push(if self.multiline {
+            StyleProperty::OverflowWrap(OverflowWrap::BreakWord)
+        } else {
+            StyleProperty::TextWrapMode(TextWrapMode::NoWrap)
+        });
         self.inner.set_style(properties, style.size);
         self.style = Some(style.clone());
         true

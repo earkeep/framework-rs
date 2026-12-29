@@ -5,7 +5,7 @@ use std::{cell::RefCell, collections::HashSet, rc::Rc};
 use earkeep_framework_style::{
     AlignContent, AlignItems, Animation, AutoFlow, Breadth, ContainerType, Decl, Display, Env, Family, FlexDirection,
     FlexWrap, GridLine, Items, Keyframe, Length, LineHeight, Overflow, Position, Repeat, Sheet, State, Str, Style,
-    Surroundings, TextDecoration, Theme, Track, TrackItem, WhiteSpace, live,
+    Surroundings, TextDecoration, Theme, Track, TrackItem, Visibility, WhiteSpace, live,
 };
 use earkeep_framework_text::TextStyle;
 use taffy::prelude::{FromLength, FromPercent, TaffyAuto, TaffyMaxContent, TaffyMinContent, TaffyZero};
@@ -492,8 +492,8 @@ impl Inner {
 
         let old_text = (!first).then(|| self.text_style(id));
         let old = &self.nodes[id].sheet;
-        let text_rules = (old.white_space, old.text_align, old.text_overflow)
-            != (sheet.white_space, sheet.text_align, sheet.text_overflow);
+        let rules = |s: &Sheet| (s.white_space, s.overflow_wrap, s.text_align, s.text_overflow);
+        let text_rules = rules(old) != rules(&sheet);
         let styled = Styled {
             pose,
             starting,
@@ -510,7 +510,7 @@ impl Inner {
         node.sheet = sheet;
         let (relayout, _) = self.go_to(id, styled, now);
 
-        let reshape = old_text.is_none_or(|old| old != self.text_style(id)) || text_rules;
+        let reshape = old_text.is_none_or(|old| old != self.text_style(id)) || text_rules || self.fonts_changed;
         if reshape {
             self.reshape(id);
             let spans: Vec<_> = self.nodes[id].children.clone();
@@ -543,12 +543,19 @@ impl Inner {
             order.into_iter().for_each(|(_, id)| self.restyle(id, now));
         }
         self.theme_changed = false;
+        self.fonts_changed = false;
     }
 
     /// Elements whose `@container` conditions now have another answer.
     pub fn check_containers(&mut self) {
         let ids: Vec<_> = self.nodes.iter().filter(|(_, n)| n.asks_surroundings).map(|(id, _)| id).collect();
         self.restyle.extend(ids);
+    }
+
+    /// Whether `visibility` hides it, or will once a transition has ended.
+    pub fn is_hidden(&self, id: NodeId) -> bool {
+        let own = self.path(id).into_iter().map(|id| self.nodes[id].sheet.visibility);
+        own.into_iter().find(|v| *v != Visibility::Inherit) == Some(Visibility::Hidden)
     }
 
     pub fn wraps(&self, id: NodeId) -> bool {

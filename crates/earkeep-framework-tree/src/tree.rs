@@ -119,6 +119,8 @@ pub(crate) struct Inner {
     pub ended: Vec<(NodeId, EventKind, Str)>,
     /// The next restyle shows another theme, all of it at once and not each part in its own time.
     pub theme_changed: bool,
+    /// And that one has other fonts, so that all text is shaped again.
+    pub fonts_changed: bool,
     pub reflow: bool,
     pub repaint: bool,
     pub pointer: Pointer,
@@ -184,6 +186,7 @@ impl Tree {
                 unmeasured: vec![],
                 ended: vec![],
                 theme_changed: false,
+                fonts_changed: false,
                 reflow: true,
                 repaint: true,
                 pointer: Pointer {
@@ -300,6 +303,7 @@ impl Tree {
     pub fn set_theme(&self, theme: Theme) {
         if self.read(|s| s.theme != theme) {
             self.edit(|s| {
+                s.fonts_changed |= s.theme.families != theme.families;
                 s.theme = theme;
                 s.theme_changed = true;
                 s.restyle_all = true;

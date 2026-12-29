@@ -171,6 +171,8 @@ properties! {
 
     OverflowX overflow_x "overflow-x": Overflow = Overflow::Visible;
     OverflowY overflow_y "overflow-y": Overflow = Overflow::Visible;
+    ScrollbarWidth scrollbar_width "scrollbar-width": ScrollbarWidth = ScrollbarWidth::Auto;
+    ScrollbarColor scrollbar_color "scrollbar-color": Option<ScrollbarColors> = None;
     ContainerType container_type "container-type": ContainerType = ContainerType::Normal;
 
     Color color "color": Paint = Paint::Token(token::ink);
@@ -183,6 +185,7 @@ properties! {
     TextAlign text_align "text-align": TextAlign = TextAlign::Start;
     TextDecoration text_decoration "text-decoration": TextDecoration = TextDecoration::None;
     WhiteSpace white_space "white-space": WhiteSpace = WhiteSpace::Normal;
+    OverflowWrap overflow_wrap "overflow-wrap": OverflowWrap = OverflowWrap::Normal;
     TextOverflow text_overflow "text-overflow": TextOverflow = TextOverflow::Clip;
 
     Background background "background": Background = Background::None;
@@ -198,7 +201,7 @@ properties! {
     WillChange will_change "will-change": WillChange = WillChange::Auto;
     Transition transition "transition": Items<Transition> = Items::Fixed(&[]);
     Animation animation "animation": Items<Animation> = Items::Fixed(&[]);
-    Visibility visibility "visibility": Visibility = Visibility::Visible;
+    Visibility visibility "visibility": Visibility = Visibility::Inherit;
     ObjectFit object_fit "object-fit": ObjectFit = ObjectFit::Fill;
     AccentColor accent_color "accent-color": Paint = Paint::Token(token::accent);
     CaretColor caret_color "caret-color": Option<Paint> = None;

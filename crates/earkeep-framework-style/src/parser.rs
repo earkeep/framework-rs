@@ -550,6 +550,14 @@ impl Parse for Option<f32> {
     }
 }
 /// A colour that defaults to the text's: `currentColor`
+impl Parse for Option<ScrollbarColors> {
+    fn parse(t: &mut Tokens) -> Result<Self> {
+        if t.eat_word("auto") {
+            return Ok(None);
+        }
+        Ok(Some(ScrollbarColors { thumb: Paint::parse(t)?, track: Paint::parse(t)? }))
+    }
+}
 impl Parse for Option<Paint> {
     fn parse(t: &mut Tokens) -> Result<Self> {
         if t.eat_word("currentColor") || t.eat_word("currentcolor") { Ok(None) } else { Paint::parse(t).map(Some) }

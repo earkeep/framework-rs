@@ -1,7 +1,7 @@
 //! Taffy on this tree.
 
 use earkeep_framework_scene::Rect;
-use earkeep_framework_style::{TextOverflow, WhiteSpace};
+use earkeep_framework_style::{OverflowWrap, TextOverflow, WhiteSpace};
 use earkeep_framework_text::{Paragraph, Span};
 use slotmap::{Key, KeyData};
 use taffy::{
@@ -183,7 +183,9 @@ impl Inner {
             Tag::Text | Tag::Chars | Tag::Span => {
                 let mut paragraph = self.take_paragraph(node);
                 let (min, max) = paragraph.content_widths();
+                let breaks = self.nodes[self.paragraph_owner(node)].sheet.overflow_wrap != OverflowWrap::Normal;
                 let width = known.width.unwrap_or(match space.width {
+                    AvailableSpace::Definite(w) if breaks => max.min(w),
                     AvailableSpace::MinContent => min,
                     AvailableSpace::MaxContent => max,
                     AvailableSpace::Definite(w) => max.min(w.max(min)),
@@ -253,7 +255,7 @@ impl Inner {
         }
         let sheet = &self.nodes[owner].sheet;
         let (align, space) = (sheet.text_align, sheet.white_space);
-        let wrap = space != WhiteSpace::NoWrap;
+        let wrap = (space != WhiteSpace::NoWrap).then_some(sheet.overflow_wrap);
         if !matches!(space, WhiteSpace::PreWrap) {
             collapse(&mut parts);
         }

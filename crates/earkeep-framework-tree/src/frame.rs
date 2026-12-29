@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use earkeep_framework_lifecycle::clock;
 use earkeep_framework_scene::{Affine, Clip, Point, Rect, Scene};
-use earkeep_framework_style::{ContainerType, Overflow, PointerEvents, Visibility, WillChange};
+use earkeep_framework_style::{ContainerType, Overflow, PointerEvents, WillChange};
 
 use crate::{
     Event, EventKind, NodeId, Tag, Tree,
@@ -128,8 +128,9 @@ impl Inner {
         let top = Placed { clip: Clip::new(window), visible: true, ..Placed::default() };
         self.place(self.root, Point::default(), Clip::new(window), &top);
         for layer in self.layers.clone() {
-            let shown = self.nodes[layer].parent.is_none_or(|p| self.nodes[p].placed.visible);
-            self.place(layer, Point::default(), Clip::new(window), &Placed { visible: shown, ..top.clone() });
+            let around = self.nodes[layer].parent.map(|p| &self.nodes[p].placed);
+            let (visible, hidden) = around.map_or((true, false), |p| (p.visible, p.hidden));
+            self.place(layer, Point::default(), Clip::new(window), &Placed { visible, hidden, ..top.clone() });
         }
     }
 
@@ -150,6 +151,7 @@ impl Inner {
             clip,
             opacity: parent.opacity * look.opacity,
             visible: shown,
+            hidden: look.hidden.unwrap_or(parent.hidden),
             moving: parent.moving || node.sheet.will_change == WillChange::Transform,
         };
         if let Some(own) = look.transform(rect) {
@@ -332,7 +334,7 @@ impl Inner {
         // An open layer without content under the pointer lets it through, unless it is modal
         // or wants to know.
         let through = node.tag == Tag::Layer && !node.attrs.modal && node.handlers.is_empty();
-        let off = node.sheet.pointer_events == PointerEvents::None || node.sheet.visibility == Visibility::Hidden;
+        let off = node.sheet.pointer_events == PointerEvents::None || self.is_hidden(id);
         if through || off || !node.placed.clip.rect.contains(p) {
             return None;
         }
