@@ -1,6 +1,8 @@
 //! What the text field of a phone holds, in the units of the page: iOS and Android count in UTF-16, and the page in
 //! characters.
 
+use unicode_segmentation::UnicodeSegmentation;
+
 /// A stretch of UTF-16, as `NSRange`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stretch {
@@ -64,8 +66,10 @@ impl Typed {
             Some(new) => (new, 0),
             None => (&*self.text, after.chars().count()),
         };
-        let same = old.chars().zip(new.chars()).take_while(|(a, b)| a == b).count();
-        (old.chars().count() - same, gone_after, new.chars().skip(same).collect())
+        // Not a part of an emoji or an accent: the page takes away letters as people see them.
+        let pairs = old.graphemes(true).zip(new.graphemes(true));
+        let same = pairs.take_while(|(a, b)| a == b).map(|(a, _)| a.len()).sum::<usize>();
+        (old[same..].chars().count(), gone_after, new[same..].to_owned())
     }
 
     /// Whether this is what the page has around its caret, or the end of that.
@@ -107,6 +111,15 @@ mod tests {
         assert_eq!(typed.since("say teh", ""), (2, 0, "he ".into()));
         assert_eq!(typed.since("say the", ""), (0, 0, " ".into()));
         assert_eq!(typed.since("say the  ", ""), (1, 0, String::new()));
+    }
+
+    #[test]
+    fn an_emoji_changes_as_a_whole() {
+        let typed = |text: &str| Typed { text: text.into(), ..Typed::default() };
+        assert_eq!(typed("c").since("c👍🏽", ""), (2, 0, String::new()));
+        assert_eq!(typed("c👍🏾").since("c👍🏽", ""), (2, 0, "👍🏾".into()));
+        assert_eq!(typed("ce").since("ce\u{301}", ""), (2, 0, "e".into()));
+        assert_eq!(typed("c🇨🇿").since("c", ""), (0, 0, "🇨🇿".into()));
     }
 
     #[test]

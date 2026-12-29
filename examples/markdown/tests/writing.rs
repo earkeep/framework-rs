@@ -943,3 +943,20 @@ mod a_new_file {
         assert_eq!(d.last(), format!("{FRONT}first\n\nsecond\n\nthird"));
     }
 }
+
+#[test]
+fn a_keyboard_on_the_screen_takes_an_emoji_and_nothing_more() {
+    let d = edit("First line.\n\nSecond ab\n");
+    d.caret_after("Second ab");
+    // It says these one right after the other, before the page is drawn.
+    let tree = d.ui.tree();
+    tree.commit("C");
+    tree.commit("😃");
+    tree.take_around(2, 0, char::len_utf16, || d.ui.settle());
+    assert_eq!(d.now(), "First line.\n\nSecond abC\n");
+    tree.commit("👨‍👩‍👧");
+    tree.take_around(8, 0, char::len_utf16, || d.ui.settle());
+    assert_eq!(d.now(), "First line.\n\nSecond abC\n");
+    tree.take_around(3, 0, char::len_utf16, || d.ui.settle());
+    assert_eq!(d.now(), "First line.\n\nSecond \n");
+}

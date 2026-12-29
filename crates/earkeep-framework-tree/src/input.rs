@@ -1,6 +1,7 @@
 //! What a host tells the tree, and what elements do by themselves.
 
 use std::{rc::Rc, time::Duration};
+use unicode_segmentation::UnicodeSegmentation;
 
 use earkeep_framework_lifecycle::clock;
 use earkeep_framework_scene::{Affine, Point, Rect};
@@ -27,6 +28,23 @@ pub struct Written {
     pub is_multiline: bool,
     /// What it asks of the keyboard on the screen.
     pub typing: Typing,
+}
+
+/// How many letters as people see them `wanted` reaches into, how much further the last one goes, and that one.
+fn letters_in<'a>(
+    letters: impl Iterator<Item = &'a str>,
+    wanted: usize,
+    len: &impl Fn(char) -> usize,
+) -> (usize, usize, &'a str) {
+    let (mut taken, mut times, mut last) = (0, 0, "");
+    for letter in letters {
+        if taken >= wanted {
+            break;
+        }
+        (taken, times, last) = (taken + letter.chars().map(len).sum::<usize>(), times + 1, letter);
+    }
+    // What is left goes on in the paragraph before or after, which is not known here.
+    if taken < wanted { (times + wanted - taken, 0, "") } else { (times, taken - wanted, last) }
 }
 
 /// What is around the caret of a `text` that the app writes in by itself.
@@ -788,6 +806,49 @@ impl Tree {
             after: if is_in_word { after[..rest].to_owned() } else { String::new() },
             is_selected: selected.is_some(),
         })
+    }
+
+    /// A keyboard takes so much before the caret and after it out of what is no input. It counts in units of its own, which
+    /// `len` gives for a character. Backspace takes a whole emoji of many units, so it is pressed once for each letter as
+    /// people see them. `settle` has the page show what became of it.
+    pub fn take_around(&self, before: usize, after: usize, len: impl Fn(char) -> usize, settle: impl Fn()) {
+        if let Some((inner, _)) = self.focused().and_then(|id| self.embedded(id, Point::default())) {
+            return inner.take_around(before, after, len, settle);
+        }
+        let press = |key: &str, times: usize| {
+            for _ in 0..times {
+                self.key_pressed(KeyPress { key: key.into(), ..KeyPress::default() });
+            }
+        };
+        settle();
+        let shown = || {
+            let (id, caret) = self.read(|s| s.shown_caret())?;
+            Some((id, caret, self.text_of(id)))
+        };
+        let Some((id, caret, text)) = shown().filter(|(_, caret, text)| text.is_char_boundary(*caret)) else {
+            press("Backspace", before);
+            return press("Delete", after);
+        };
+        // That goes as a whole, and a keyboard that knew of it would not count.
+        if self.read(|s| s.nodes[id].attrs.selected.as_ref().is_some_and(|range| !range.is_empty())) {
+            return press(if before > 0 { "Backspace" } else { "Delete" }, 1);
+        }
+        let (times, too_much, last) = letters_in(text[..caret].graphemes(true).rev(), before, &len);
+        press("Backspace", times);
+        // Only an accent was to go, and the letter below it stays. A part of an emoji is none.
+        let mut left = 0;
+        let kept: String =
+            last.chars().take_while(|c| (left + len(*c) <= too_much).then(|| left += len(*c)).is_some()).collect();
+        if kept.starts_with(char::is_alphabetic) {
+            settle();
+            // Some pages take the accent alone, as inputs do.
+            let whole =
+                text[..caret].len() - text[..caret].graphemes(true).rev().take(times).map(str::len).sum::<usize>();
+            if shown().is_some_and(|(now, at, _)| now == id && at == whole) {
+                self.commit(&kept);
+            }
+        }
+        press("Delete", letters_in(text[caret..].graphemes(true), after, &len).0);
     }
 
     /// Where some of the text of the input with the focus is, counted in characters, in its first line.

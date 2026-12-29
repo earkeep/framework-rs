@@ -57,7 +57,7 @@ public final class EarkeepActivity extends NativeActivity {
 
     private static native void scale(float text);
 
-    private static native void erase(int turn, int before, int after);
+    private static native void erase(int turn, int before, int after, boolean inUtf16);
 
     private static native void cover(int top, int right, int bottom, int left, int keyboard);
 
@@ -599,13 +599,13 @@ public final class EarkeepActivity extends NativeActivity {
 
         @Override
         public boolean deleteSurroundingText(int before, int after) {
-            erase(turn, before, after);
+            erase(turn, before, after, true);
             return true;
         }
 
         @Override
         public boolean deleteSurroundingTextInCodePoints(int before, int after) {
-            erase(turn, before, after);
+            erase(turn, before, after, false);
             return true;
         }
 

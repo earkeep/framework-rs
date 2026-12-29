@@ -4,6 +4,7 @@ use earkeep_framework_lifecycle::clock;
 use earkeep_framework_scene::{Fill, Point, Rect, Shape};
 use earkeep_framework_style::{Color, Style, Theme, token};
 use earkeep_framework_tree::*;
+use unicode_segmentation::UnicodeSegmentation;
 
 struct Page(Tree);
 impl Page {
@@ -1356,4 +1357,85 @@ fn the_words_around_the_caret_are_told_for_a_keyboard() {
     p.0.set(long, Attr::Caret(Some("čtyři ".len() * 300)));
     let before = p.0.around_caret().unwrap().before;
     assert!(before.len() < 220 && before.starts_with(" čtyři"), "{before}");
+}
+
+/// A page that writes in a `text` by itself. Its Backspace takes a whole letter, or only the last character of it.
+fn writing(is_whole: bool, before: &str, after: &str) -> (Page, Rc<RefCell<(String, String)>>, impl Fn()) {
+    let p = Page::new();
+    let page = p.el(p.0.root(), Tag::Box, "");
+    let text = p.el(page, Tag::Text, "");
+    let string = p.text(text, "");
+    p.0.set(page, Attr::Focusable(true));
+    let held = Rc::new(RefCell::new((before.to_owned(), after.to_owned())));
+    let (a, b) = (held.clone(), held.clone());
+    let commit = move |e: &Event| a.borrow_mut().0.push_str(&e.value());
+    let press = move |e: &Event| {
+        let (before, after) = &mut *b.borrow_mut();
+        match &*e.key.key {
+            "Backspace" if is_whole => {
+                let at = before.grapheme_indices(true).next_back().map_or(0, |(at, _)| at);
+                before.truncate(at);
+            }
+            "Backspace" => drop(before.pop()),
+            "Delete" => *after = after.graphemes(true).skip(1).collect(),
+            _ => {}
+        }
+    };
+    let handler = |kind, call| Handler { on: On::new(kind), call };
+    p.0.set_handlers(
+        page,
+        vec![handler(EventKind::Commit, Rc::new(commit)), handler(EventKind::KeyDown, Rc::new(press))],
+    );
+    let (tree, shown) = (p.0.clone(), held.clone());
+    let settle = move || {
+        let (before, after) = &*shown.borrow();
+        tree.set_chars(string, &format!("{before}{after}"));
+        tree.set(text, Attr::Caret(Some(before.len())));
+    };
+    settle();
+    p.0.frame();
+    p.0.focus(Some(page));
+    (p, held, settle)
+}
+
+#[test]
+fn a_keyboard_takes_whole_letters_out_of_a_page() {
+    // What it counts in UTF-16, or in characters.
+    let taken = |text: &str, utf16: usize, chars: usize| {
+        let took = |n: usize, len: fn(char) -> usize| {
+            let (p, held, settle) = writing(true, text, "");
+            p.0.take_around(n, 0, len, settle);
+            held.take().0
+        };
+        let left = took(utf16, char::len_utf16);
+        assert_eq!(left, took(chars, |_| 1), "{text}");
+        left
+    };
+    assert_eq!(taken("abC😃", 2, 1), "abC");
+    assert_eq!(taken("ab.😀", 2, 1), "ab.");
+    assert_eq!(taken("c👍🏽", 4, 2), "c");
+    assert_eq!(taken("c🇨🇿", 4, 2), "c");
+    assert_eq!(taken("c🇨🇿🇨🇿", 4, 2), "c🇨🇿");
+    assert_eq!(taken("c❤️", 2, 2), "c");
+    assert_eq!(taken("c👨‍👩‍👧", 8, 5), "c");
+    assert_eq!(taken("a word", 3, 3), "a w");
+    assert_eq!(taken("a👍🏽b", 5, 3), "a");
+    // A keyboard that does not know what is there takes a part of it.
+    assert_eq!(taken("c👍🏽", 1, 1), "c");
+    // Of a letter with an accent only that goes.
+    assert_eq!(taken("ce\u{301}", 1, 1), "ce");
+    assert_eq!(taken("ce\u{301}", 2, 2), "c");
+}
+
+#[test]
+fn a_keyboard_takes_letters_that_were_just_written_and_after_the_caret() {
+    let (p, held, settle) = writing(true, "", "👍🏽🇨🇿z");
+    // The page has not shown them yet.
+    p.0.commit("c");
+    p.0.commit("😃");
+    p.0.take_around(2, 4, char::len_utf16, settle);
+    assert_eq!(*held.borrow(), ("c".into(), "🇨🇿z".into()));
+    let (p, held, settle) = writing(false, "ce\u{301}", "");
+    p.0.take_around(1, 0, char::len_utf16, settle);
+    assert_eq!(held.borrow().0, "ce", "this page took the accent alone");
 }

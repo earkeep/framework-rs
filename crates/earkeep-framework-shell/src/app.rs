@@ -1510,8 +1510,9 @@ impl Open {
                 tree.write(id, &typed.text, typed.caret, composed);
             }
             Said::Written(gone, gone_after, new) => {
-                (0..gone).for_each(|_| press("Backspace"));
-                (0..gone_after).for_each(|_| press("Delete"));
+                if gone + gone_after > 0 {
+                    tree.take_around(gone, gone_after, |_| 1, work);
+                }
                 if !new.is_empty() {
                     tree.commit(&new);
                 }
@@ -1694,7 +1695,7 @@ impl Running {
 
     #[cfg(target_os = "android")]
     fn hear(&mut self, events: &ActiveEventLoop, said: crate::android::Said) {
-        use crate::android::Said;
+        use crate::android::{Said, Unit};
         match said {
             Said::Hidden => {
                 self.enter(Phase::Hidden);
@@ -1762,10 +1763,8 @@ impl Running {
                 open.compose(&text, Some((end, end)));
                 open.unmark();
             }
-            Said::Erase(_, before, after) => {
-                (0..before).for_each(|_| press("Backspace"));
-                (0..after).for_each(|_| press("Delete"));
-            }
+            Said::Erase(_, before, after, Unit::Utf16) => tree.take_around(before, after, char::len_utf16, work),
+            Said::Erase(_, before, after, Unit::Char) => tree.take_around(before, after, |_| 1, work),
             Said::Cover => open.uncover(),
             Said::Hidden | Said::Shown | Said::Begin | Said::End => {}
         }

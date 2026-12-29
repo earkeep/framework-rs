@@ -27,6 +27,13 @@ use crate::typed::{Stretch, Typed, utf16_at};
 
 pub use winit::platform::android::activity::AndroidApp;
 
+/// What the keyboard counts text in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Unit {
+    Utf16,
+    Char,
+}
+
 /// What Java says, on a thread of its own. What is from the keyboard has the [turn](typing_turn) it was written in.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Said {
@@ -42,8 +49,8 @@ pub enum Said {
     Menu(&'static str),
     /// The person wants text in another size.
     Scale,
-    /// So many characters before and after the caret go away.
-    Erase(i32, usize, usize),
+    /// So much before and after the caret goes away.
+    Erase(i32, usize, usize, Unit),
     /// The bars or the keyboard cover another part of the window.
     Cover,
     /// The app is not seen any more, and waits for an [`answer`].
@@ -416,10 +423,12 @@ extern "system" fn Java_com_earkeep_framework_EarkeepActivity_erase(
     turn: jint,
     before: jint,
     after: jint,
+    in_utf16: jboolean,
 ) {
     // More than a field holds is all of it.
     let count = |n: jint| n.clamp(0, 10_000) as usize;
-    say(Said::Erase(turn, count(before), count(after)));
+    let unit = if in_utf16 { Unit::Utf16 } else { Unit::Char };
+    say(Said::Erase(turn, count(before), count(after), unit));
 }
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_earkeep_framework_EarkeepActivity_cover(

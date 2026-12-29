@@ -25,6 +25,7 @@ accesskit.workspace = true
 accesskit_winit.workspace = true
 global-hotkey.workspace = true
 slotmap.workspace = true
+unicode-segmentation.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

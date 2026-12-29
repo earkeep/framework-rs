@@ -965,6 +965,7 @@ dependencies = [
  "serde_json",
  "slotmap",
  "tray-icon",
+ "unicode-segmentation",
  "webview2-com",
  "windows",
  "winit",
@@ -1026,6 +1027,7 @@ dependencies = [
  "earkeep-framework-text",
  "slotmap",
  "taffy",
+ "unicode-segmentation",
 ]
 
 [[package]]
