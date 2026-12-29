@@ -64,8 +64,10 @@ struct Going {
 /// What the views share: the scan on show and where in it one is.
 pub struct DiskModel {
     disk: Rc<dyn Disk>,
-    pub places: Vec<Place>,
-    pub place: Value<usize>,
+    /// What there is to choose from.
+    pub places: Value<Vec<Place>>,
+    /// What is scanned. Nothing until the person has chosen it.
+    pub place: Value<Option<Place>>,
     pub volume: Value<Option<Volume>>,
     pub state: Value<State>,
     /// The folder on show.
@@ -84,26 +86,26 @@ pub struct DiskModel {
 #[service]
 impl DiskModel {
     pub fn new(disk: Rc<dyn Disk>) -> Self {
-        let places = disk.places();
-        let scan = RefCell::new(Arc::new(Scan::new(&places[0])));
         Self {
+            places: Value::new(disk.places()),
             disk,
-            places,
             place: Value::default(),
             volume: Value::default(),
-            state: Value::default(),
+            state: Value::new(State::Stopped),
             here: Value::new(ROOT),
             pointed: Value::default(),
             selected: Value::default(),
             outcome: Value::default(),
             going: RefCell::default(),
-            scan,
+            scan: RefCell::new(Arc::new(Scan::nothing())),
             started: Default::default(),
             seen: Value::default(),
         }
     }
     fn start(self: Rc<Self>, life: Life) {
-        self.rescan();
+        if let Some(place) = self.disk.named() {
+            self.choose(place);
+        }
         let this = self.clone();
         life.every(FOLLOW_EVERY, move || {
             this.follow();
@@ -113,27 +115,48 @@ impl DiskModel {
     }
 }
 impl DiskModel {
-    pub fn choose(&self, place: usize) {
-        if place != self.place.get() && !self.is_removing() {
-            self.place.set(place);
+    pub fn choose(&self, place: Place) {
+        if !self.is_removing() {
+            self.place.set(Some(place));
             self.rescan();
         }
+    }
+    /// Back to the choice of what to scan.
+    pub fn leave(&self) {
+        if self.is_removing() {
+            return;
+        }
+        self.stop();
+        self.places.set(self.disk.places());
+        self.place.set(None);
+        self.clear();
+        self.scan.replace(Arc::new(Scan::nothing()));
+        self.seen.update(|n| *n += 1);
+    }
+    /// Drives come and go while one chooses.
+    pub fn look_for_places(&self) {
+        if self.place.get().is_none() {
+            self.places.set(self.disk.places());
+        }
+    }
+    fn clear(&self) {
+        self.here.set(ROOT);
+        self.pointed.set(None);
+        self.selected.set(vec![]);
+        self.outcome.set(None);
     }
     pub fn rescan(&self) {
         // The numbers of what is being removed are those of this scan.
         if self.is_removing() {
             return;
         }
-        let place = &self.places[self.place.get()];
+        let Some(place) = self.place.get() else { return };
         self.scan.borrow().stop();
-        self.here.set(ROOT);
-        self.pointed.set(None);
-        self.selected.set(vec![]);
-        self.outcome.set(None);
+        self.clear();
         self.volume.set(self.disk.volume(&place.path));
         self.started.set(clock::now());
         self.state.set(State::Scanning);
-        self.scan.replace(self.disk.scan(place));
+        self.scan.replace(self.disk.scan(&place));
         self.seen.update(|n| *n += 1);
         self.follow();
     }
@@ -251,7 +274,7 @@ impl DiskModel {
         self.pointed.set(None);
         self.here.set(here);
         self.selected.set(still);
-        self.volume.set(self.disk.volume(&self.places[self.place.get()].path));
+        self.volume.set(self.place.get().and_then(|place| self.disk.volume(&place.path)));
         self.outcome.set(Some(outcome));
         self.state.set(going.before);
         self.seen.update(|n| *n += 1);

@@ -5,7 +5,7 @@ use std::{
 };
 
 use earkeep_framework::prelude::*;
-use earkeep_framework_native::{Button, Progress, Segmented, Tone};
+use earkeep_framework_native::{Button, Progress, Tone};
 
 use crate::{
     disk::Volume,
@@ -27,10 +27,10 @@ pub struct Counted {
 
 #[view_model]
 pub trait TopViewModel {
-    /// The names of the places, and which one is on show.
-    fn places(&self) -> Vec<String>;
-    fn place(&self) -> usize;
-    fn choose(&self, place: usize);
+    /// Whether there is something to show, or one has yet to choose what to scan.
+    fn has_place(&self) -> bool;
+    /// Back to that choice.
+    fn leave(&self);
     fn volume(&self) -> Option<Volume>;
     fn state(&self) -> State;
     fn counted(&self) -> Counted;
@@ -52,14 +52,12 @@ impl TopVm {
     }
 }
 impl TopViewModel for TopVm {
-    fn places(&self) -> Vec<String> {
-        self.model.places.iter().map(|p| p.label.clone()).collect()
+    #[computed]
+    fn has_place(&self) -> bool {
+        self.model.place.get().is_some()
     }
-    fn place(&self) -> usize {
-        self.model.place.get()
-    }
-    fn choose(&self, place: usize) {
-        self.model.choose(place);
+    fn leave(&self) {
+        self.model.leave();
     }
     fn volume(&self) -> Option<Volume> {
         self.model.volume.get()
@@ -78,7 +76,7 @@ impl TopViewModel for TopVm {
     fn way(&self) -> Vec<Step> {
         let scan = self.model.scan();
         let tree = scan.tree();
-        way(&self.model.places[self.model.place.get()].path, &tree, self.model.here.get())
+        self.model.place.get().map(|place| way(&place.path, &tree, self.model.here.get())).unwrap_or_default()
     }
     fn open(&self, id: Id) {
         self.model.open(id);
@@ -113,7 +111,7 @@ pub fn way(place: &Path, tree: &Tree, here: Id) -> Vec<Step> {
 }
 
 /// From here on there is little room left, and the bar is red.
-const ALMOST_FULL: f32 = 0.9;
+pub const ALMOST_FULL: f32 = 0.9;
 
 /// The disk as a whole, where one is, and how the scan goes.
 #[derive(Default)]
@@ -132,10 +130,9 @@ impl View for Top {
             <box style={TOP} role="group" label="Disk">
                 {vm.volume().map(|v| template! { {volume(v)} })}
                 <box style={LINE}>
-                    <Segmented
-                        label="Place" style={PLACES} options={vm.places()} bind={Value::new(vm.place())}
-                        disabled={matches!(vm.state(), State::Removing { .. })} on:change={|i| vm.choose(i)}
-                    />
+                    <Button
+                        style={ACTION} disabled={matches!(vm.state(), State::Removing { .. })} on:click={vm.leave}
+                    >"Choose another…"</Button>
                     <text style={STATUS} role="status">{status(vm.state(), &vm.counted())}</text>
                     {if vm.state() == State::Scanning {
                         template! { <Button style={ACTION} on:click={vm.stop}>"Stop"</Button> }
@@ -299,7 +296,6 @@ const USED: Style = css! {
 };
 
 const LINE: Style = css! { display: flex; align-items: center; gap: 12px; min-width: 0; };
-const PLACES: Style = css! { flex-shrink: 0; };
 const STATUS: Style = css! {
     flex: 1; min-width: 0; font-family: $sans; font-size: $text-size; color: $text-2; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis;
@@ -327,7 +323,7 @@ stories! { title: "Components/All", rows: { "The disk and the way": [scanning, a
 const GB: u64 = 1_000_000_000;
 
 fn story(stub: TopStub) -> Story<Top> {
-    Story::of(TopStub { places: vec!["Home".into(), "Whole disk".into()].into(), ..stub }).size(820.0, 160.0)
+    Story::of(TopStub { has_place: true.into(), ..stub }).size(820.0, 160.0)
 }
 /// In the home folder.
 fn within(names: &[&str]) -> Vec<Step> {

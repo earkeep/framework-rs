@@ -10,19 +10,39 @@ use std::{
     thread,
 };
 
-use earkeep_framework::prelude::*;
+use earkeep_framework::{lifecycle::background, prelude::*};
 
 use crate::{
+    places,
     removal::{How, Removal, remove},
     shared::{Seen, taken},
     tree::{Found, Id, ROOT, Taken, Tree},
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlaceKind {
+    Home,
+    Drive,
+    Folder,
+}
+
 /// A place where a scan can start.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Place {
+    pub kind: PlaceKind,
     pub label: String,
     pub path: PathBuf,
+    /// Of a drive, if the system tells.
+    pub volume: Option<Volume>,
+}
+impl Place {
+    pub fn new(kind: PlaceKind, label: impl Into<String>, path: impl Into<PathBuf>) -> Self {
+        Self { kind, label: label.into(), path: path.into(), volume: None }
+    }
+    pub fn folder(path: PathBuf) -> Self {
+        let label = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+        Self::new(PlaceKind::Folder, label, path)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -41,7 +61,12 @@ impl Volume {
 
 /// The disk of the computer.
 pub trait Disk {
+    /// The home folder and each drive that is there now. Asked again and again, so it must not wait for a drive.
     fn places(&self) -> Vec<Place>;
+    /// What the person named when they started the app. It needs no other question.
+    fn named(&self) -> Option<Place>;
+    /// Asks the person for a folder.
+    fn pick(&self) -> Task<Option<Place>>;
     fn volume(&self, path: &Path) -> Option<Volume>;
     /// Starts to look, and returns at once.
     fn scan(&self, place: &Place) -> Arc<Scan>;
@@ -64,6 +89,10 @@ impl Scan {
     pub fn new(place: &Place) -> Self {
         let tree = Mutex::new(Tree::new(&place.label));
         Self { root: place.path.clone(), tree, is_stopped: false.into(), is_done: false.into() }
+    }
+    /// Before anything was chosen.
+    pub fn nothing() -> Self {
+        Self::new(&Place::new(PlaceKind::Folder, "", ""))
     }
     /// Locked, so keep it for a moment only.
     pub fn tree(&self) -> MutexGuard<'_, Tree> {
@@ -232,27 +261,24 @@ pub(crate) mod facts {
 
 /// The real one.
 pub struct ThisComputer {
-    places: Vec<Place>,
+    named: Option<Place>,
 }
 impl ThisComputer {
-    /// The home folder and the whole disk, or `first` before them.
-    pub fn new(first: Option<PathBuf>) -> Self {
-        // A Mac keeps the system on a volume of its own that cannot be changed. All else is here.
-        let whole = Path::new("/System/Volumes/Data");
-        let whole = if whole.is_dir() { whole } else { Path::new(if cfg!(windows) { "C:\\" } else { "/" }) };
-        let place = |label: String, path: PathBuf| Place { label, path };
-        let first = first.map(|path| {
-            let path = path.canonicalize().unwrap_or(path);
-            place(path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned(), path)
-        });
-        let home = std::env::home_dir().map(|path| place("Home".into(), path));
-        let whole = place("Whole disk".into(), whole.to_owned());
-        Self { places: first.into_iter().chain(home).chain([whole]).collect() }
+    /// With a folder, that one is scanned at once.
+    pub fn new(folder: Option<PathBuf>) -> Self {
+        Self { named: folder.map(places::at) }
     }
 }
 impl Disk for ThisComputer {
     fn places(&self) -> Vec<Place> {
-        self.places.clone()
+        let home = std::env::home_dir().map(|path| Place::new(PlaceKind::Home, "Home", path));
+        home.into_iter().chain(places::drives()).collect()
+    }
+    fn named(&self) -> Option<Place> {
+        self.named.clone()
+    }
+    fn pick(&self) -> Task<Option<Place>> {
+        Box::pin(background(|| places::ask_for_folder().map(places::at)))
     }
     fn volume(&self, path: &Path) -> Option<Volume> {
         facts::volume(path)
@@ -300,6 +326,11 @@ pub struct FakeDisk {
     pub removed: RefCell<Vec<(PathBuf, How)>>,
     /// This one cannot be removed.
     pub locked: RefCell<Option<PathBuf>>,
+    /// Beside the home folder.
+    pub drives: RefCell<Vec<Place>>,
+    pub named: RefCell<Option<Place>>,
+    /// What the person chooses when asked for a folder.
+    pub picks: RefCell<Option<PathBuf>>,
 }
 impl Default for FakeDisk {
     fn default() -> Self {
@@ -317,6 +348,9 @@ impl FakeDisk {
             scans: RefCell::default(),
             removed: RefCell::default(),
             locked: RefCell::default(),
+            drives: RefCell::new(made_up_places().split_off(1)),
+            named: RefCell::default(),
+            picks: RefCell::default(),
         }
     }
 }
@@ -324,8 +358,17 @@ const GB: u64 = 1_000_000_000;
 
 impl Disk for FakeDisk {
     fn places(&self) -> Vec<Place> {
-        let place = |label: &str, path: &str| Place { label: label.into(), path: path.into() };
-        vec![place("Home", "/home/sam"), place("Whole disk", "/")]
+        let mut places = made_up_places();
+        places.truncate(1);
+        places.extend(self.drives.borrow().iter().cloned());
+        places
+    }
+    fn named(&self) -> Option<Place> {
+        self.named.borrow().clone()
+    }
+    fn pick(&self) -> Task<Option<Place>> {
+        let picked = self.picks.borrow().clone().map(Place::folder);
+        Box::pin(async { picked })
     }
     fn volume(&self, _: &Path) -> Option<Volume> {
         Some(self.volume.get())
@@ -357,6 +400,19 @@ impl Disk for FakeDisk {
         }
         removal
     }
+}
+
+/// The home folder, and two drives of which one is almost full.
+pub fn made_up_places() -> Vec<Place> {
+    let drive = |label: &str, path: &str, total, available| Place {
+        volume: Some(Volume { total: total * GB, available: available * GB }),
+        ..Place::new(PlaceKind::Drive, label, path)
+    };
+    vec![
+        Place::new(PlaceKind::Home, "Home", "/home/sam"),
+        drive("Main disk", "/", 500, 180),
+        drive("Backup", "/media/backup", 2000, 90),
+    ]
 }
 
 /// In tenths of a gigabyte. A third of what was built or installed is shared with copies.

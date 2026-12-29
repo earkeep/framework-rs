@@ -4,11 +4,12 @@ use earkeep_framework::prelude::*;
 
 use crate::{
     basket::{Basket, BasketStub, BasketViewModel, BasketVm, lines},
-    disk::{Disk, FakeDisk, Volume, made_up},
+    disk::{Disk, FakeDisk, Volume, made_up, made_up_places},
     list::{PartList, PartsStub, PartsViewModel, PartsVm},
     map::Map,
     model::{DiskModel, Outcome, State, partly},
     removal::How,
+    start::{Start, StartStub, StartViewModel, StartVm},
     top::{Counted, Top, TopStub, TopViewModel, TopVm, way},
     tree::{Found, Id, ROOT, Taken, Tree},
 };
@@ -17,7 +18,8 @@ container! {
     pub DiskAppContainer {
         needs: [dyn Disk],
         provides: [
-            DiskModel, TopVm => dyn TopViewModel, PartsVm => dyn PartsViewModel, BasketVm => dyn BasketViewModel,
+            DiskModel, StartVm => dyn StartViewModel, TopVm => dyn TopViewModel, PartsVm => dyn PartsViewModel,
+            BasketVm => dyn BasketViewModel,
         ],
     }
 }
@@ -49,19 +51,25 @@ impl View for DiskApp {
 #[derive(Default)]
 pub struct Page;
 
-#[view(needs(dyn PartsViewModel, dyn BasketViewModel))]
+#[view(needs(dyn StartViewModel, dyn PartsViewModel, dyn BasketViewModel))]
 impl View for Page {
     type Vm = dyn TopViewModel;
 
     fn render(self: Rc<Self>, vm: Rc<Self::Vm>) -> Template {
         template! {
             <box style={SHELL} on:keydown$window={|e| if &*e.key.key == "Backspace" { vm.up() }}>
-                <Top />
-                <box style={BODY}>
-                    <PartList />
-                    <Map />
-                </box>
-                <Basket />
+                {if vm.has_place() {
+                    template! {
+                        <Top />
+                        <box style={BODY}>
+                            <PartList />
+                            <Map />
+                        </box>
+                        <Basket />
+                    }
+                } else {
+                    template! { <Start /> }
+                }}
             </box>
         }
     }
@@ -78,6 +86,7 @@ const BODY: Style = css! {
 stories! {
     title: "Screens/Disk",
     rows: {
+        "Choosing what to scan": [nothing_chosen],
         "Looking around": [whole_app, in_a_folder, in_an_empty_folder, almost_full],
         "Scanning": [scan_has_just_started, scanning],
         "Removing": [some_selected, in_a_selected_folder, asks_before_it_removes, removing, removed_but_for_one],
@@ -117,7 +126,7 @@ impl Screen {
     fn story(self) -> Story<Page> {
         let Self { tree, here, top, selected, unfolded, basket } = self;
         let last = tree.path(tree.last()).to_string_lossy().into_owned();
-        top.places.set(vec!["Home".into(), "Whole disk".into()]);
+        top.has_place.set(true);
         if top.volume.get().is_none() {
             top.volume.set(Some(Volume { total: 500 * GB, available: 180 * GB }));
         }
@@ -168,6 +177,13 @@ fn find(tree: &Tree, path: &[&str]) -> Id {
 #[story]
 pub fn whole_app() -> Story<DiskApp> {
     Story::real::<TestOutside>().size(980.0, 640.0).without_titlebar()
+}
+#[story]
+fn nothing_chosen() -> Story<Page> {
+    Story::of(TopStub::default())
+        .nested::<Start, _>(|_| StartStub { places: made_up_places().into(), ..Default::default() })
+        .size(980.0, 640.0)
+        .without_titlebar()
 }
 #[story]
 fn scan_has_just_started() -> Story<Page> {

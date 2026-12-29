@@ -4,7 +4,7 @@ use std::{fs, path::Path, rc::Rc, time::Instant};
 
 use disks::{
     app::{DiskApp, TestOutside},
-    disk::{Disk, FakeDisk, Place, Scan, ThisComputer, Volume},
+    disk::{Disk, FakeDisk, Place, PlaceKind, Scan, ThisComputer, Volume},
     removal::{How, Removal},
     theme::token,
     tree::{LARGE, ROOT, Taken},
@@ -14,12 +14,20 @@ use earkeep_framework::{
     testing::{check_all_stories, mount},
 };
 
-fn open() -> (Ui, Rc<FakeDisk>) {
+/// With nothing chosen yet.
+fn start() -> (Ui, Rc<FakeDisk>) {
     let ui = mount::<DiskApp, TestOutside>(());
     ui.set_theme(token::light());
     ui.resize(980.0, 640.0);
     ui.advance(Duration::from_millis(600));
     let disk = ui.get::<FakeDisk>();
+    (ui, disk)
+}
+/// The home folder, scanned.
+fn open() -> (Ui, Rc<FakeDisk>) {
+    let (ui, disk) = start();
+    click(&ui, "Scan Home");
+    ui.advance(Duration::from_millis(600));
     (ui, disk)
 }
 fn rows(ui: &Ui) -> Vec<String> {
@@ -51,6 +59,45 @@ fn the_gallery_has_one_canvas_for_the_screen_and_one_for_all_components() {
 #[test]
 fn every_story_is_sound() {
     check_all_stories(token::light(), token::dark());
+}
+
+#[test]
+fn scans_nothing_until_one_has_chosen() {
+    let (ui, disk) = start();
+    shot(&ui, "disks-start.png");
+    ui.advance(Duration::from_secs(5));
+    assert!(disk.scans.borrow().is_empty() && ui.has_text("What do you want to scan?"));
+    assert_eq!(rows(&ui), ["Home", "Main disk", "Backup"]);
+    // One is taken out, and another one plugged in.
+    disk.drives.borrow_mut().truncate(1);
+    disk.drives.borrow_mut().push(Place::new(PlaceKind::Drive, "Camera", "/media/camera"));
+    ui.advance(Duration::from_secs(3));
+    assert_eq!(rows(&ui), ["Home", "Main disk", "Camera"]);
+    ui.set_theme(token::dark());
+    ui.resize(440.0, 480.0);
+    ui.advance(Duration::from_millis(600));
+    shot(&ui, "disks-start-narrow.png");
+    click(&ui, "Scan Camera");
+    assert_eq!(disk.scans.borrow().len(), 1);
+    click(&ui, "Show Movies in its folder");
+    assert_eq!(*disk.revealed.borrow(), [Path::new("/media/camera/Movies")]);
+    // What was selected there means nothing elsewhere.
+    ui.by_role(Role::Checkbox, "Select Movies").click();
+    click(&ui, "Choose another");
+    assert_eq!(rows(&ui), ["Home", "Main disk", "Camera"]);
+    click(&ui, "Scan Home");
+    assert!(!says(&ui, "selected") && rows(&ui)[0] == "Library");
+}
+
+#[test]
+fn scans_a_folder_that_one_picks() {
+    let (ui, disk) = start();
+    click(&ui, "Choose a folder");
+    assert!(disk.scans.borrow().is_empty() && ui.has_text("What do you want to scan?"), "cancelled");
+    *disk.picks.borrow_mut() = Some("/home/sam/Projects".into());
+    click(&ui, "Choose a folder");
+    assert_eq!(disk.scans.borrow().len(), 1);
+    assert_eq!(disk.scans.borrow()[0].path(ROOT), Path::new("/home/sam/Projects"));
 }
 
 #[test]
@@ -133,7 +180,8 @@ fn the_map_shows_and_opens_what_is_under_the_pointer() {
 fn a_scan_is_shown_while_it_goes_on() {
     let (ui, disk) = open();
     disk.is_slow.set(true);
-    ui.by_role(Role::Radio, "Whole disk").click();
+    click(&ui, "Choose another");
+    click(&ui, "Scan Main disk");
     let scan = disk.scans.borrow().last().unwrap().clone();
     assert!(says(&ui, "Scanning:") && rows(&ui)[0] == "Library");
     let id = scan.tree().fill(ROOT, disks::tree::Found { folders: vec!["New".into()], ..Default::default() })[0];
@@ -148,8 +196,12 @@ fn a_scan_is_shown_while_it_goes_on() {
     next.finish();
     ui.advance(Duration::from_millis(300));
     assert!(!says(&ui, "Scanning:") && !says(&ui, "Stopped:"));
-    ui.by_role(Role::Radio, "Home").click();
+    click(&ui, "Scan again");
     assert!(next.is_stopped(), "one at a time");
+    let next = disk.scans.borrow().last().unwrap().clone();
+    click(&ui, "Choose another");
+    assert!(next.is_stopped() && ui.has_text("What do you want to scan?"));
+    click(&ui, "Scan Home");
     let last = disk.scans.borrow().last().unwrap().clone();
     ui.close();
     assert!(last.is_stopped(), "nothing goes on after the window closed");
@@ -288,7 +340,7 @@ fn reads_a_real_folder() {
     fs::hard_link(folder.join("a/b/c/large"), folder.join("a/again")).unwrap();
     std::os::unix::fs::symlink(&folder, folder.join("a/round")).unwrap();
     let computer = ThisComputer::new(Some(folder.clone()));
-    let scan = computer.scan(&computer.places()[0]);
+    let scan = computer.scan(&computer.named().unwrap());
     finished(&scan);
     // Locked once: a second lock in the same statement would wait for the first one.
     let counts = |scan: &Scan| {
@@ -296,7 +348,7 @@ fn reads_a_real_folder() {
         (tree.size(ROOT), tree.files(ROOT), tree.closed)
     };
     let (size, files, closed) = counts(&scan);
-    let missing = Place { label: "?".into(), path: folder.join("nowhere") };
+    let missing = Place::folder(folder.join("nowhere"));
     let nothing = computer.scan(&missing);
     finished(&nothing);
     let volume = computer.volume(&folder).unwrap();
@@ -321,7 +373,7 @@ impl Folder {
     #[cfg(target_os = "macos")]
     fn scan(&self) -> Taken {
         let computer = ThisComputer::new(Some(self.0.clone()));
-        let scan = computer.scan(&computer.places()[0]);
+        let scan = computer.scan(&computer.named().unwrap());
         finished(&scan);
         scan.tree().taken(ROOT)
     }
