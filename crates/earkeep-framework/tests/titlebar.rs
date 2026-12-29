@@ -130,6 +130,7 @@ fn what_is_scrolled_to_is_above_the_keyboard() {
     let ui = Ui::new(Store::root("test", |_| ()), component::<Form>(()), None, (400.0, 600.0));
     let last = || ui.by_role(Role::TextBox, "Last").semantics().bounds;
     ui.set_covered(Covered { keyboard: 300.0, ..Default::default() });
+    assert_eq!(earkeep_framework::shell::keyboard_height(), 300.0, "as an app asks for it");
     assert!(last().bottom() > 300.0);
     ui.by_role(Role::Button, "Go").click();
     assert!(last().bottom() <= 300.0 && last().y > 0.0, "{:?}", last());

@@ -46,6 +46,19 @@ impl History {
         self.future.clear();
     }
 
+    /// How many steps there are to undo.
+    pub fn depth(&self) -> usize {
+        self.past.len()
+    }
+    /// Makes one step of all that came after there were this many.
+    pub fn join(&mut self, depth: usize) {
+        self.past.truncate(depth + 1);
+    }
+    /// What comes next is a step of its own.
+    pub fn end_step(&mut self) {
+        self.last = None;
+    }
+
     pub fn undo(&mut self) -> Option<Step> {
         let step = self.past.pop()?;
         self.future.push(std::mem::replace(&mut self.present, step.clone()));

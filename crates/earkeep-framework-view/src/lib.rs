@@ -7,6 +7,7 @@
 //! `template!` writes the calls to the builder in [`el`]; without macros you can write them yourself.
 
 mod builder;
+mod keyboard;
 mod motion;
 mod mount;
 mod near;
@@ -14,6 +15,9 @@ mod template;
 mod view;
 
 pub use builder::{Bind, El, IntoHandler, IntoPart, Live, PartOf, conv, el, handler, live, styles};
+pub use keyboard::keyboard_height;
+#[doc(hidden)]
+pub use keyboard::set_keyboard_height;
 pub use motion::{Animate, Animated, Motion, Spring, set_reduced_motion};
 pub use mount::{Root, mount};
 pub use template::{Children, IntoTemplate, Key, Template, dynamic, fragment, repeat, repeat_near};

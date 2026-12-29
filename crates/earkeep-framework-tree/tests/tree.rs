@@ -1315,3 +1315,18 @@ fn a_field_as_high_as_its_text_draws_only_the_lines_that_show() {
         assert!((5..12).contains(&letters()), "{} at {down}", letters());
     }
 }
+
+#[test]
+fn a_text_with_a_padding_of_its_own_is_as_high_as_its_lines() {
+    let p = Page::new();
+    let words = "several words that need more than a line";
+    let row = p.el(p.0.root(), Tag::Box, "width: 100px; display: flex");
+    let text = p.el(row, Tag::Text, "padding: 10px; border: 1px solid #000000; line-height: 20px");
+    p.text(text, words);
+    let narrow = p.el(p.0.root(), Tag::Text, "width: 78px; line-height: 20px");
+    p.text(narrow, words);
+    p.0.frame();
+    assert!(p.at(narrow)[3] >= 60.0, "it takes several lines");
+    assert_eq!(p.at(text)[3], p.at(narrow)[3] + 22.0);
+    assert_eq!(p.at(row)[3], p.at(text)[3]);
+}

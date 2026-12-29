@@ -5,7 +5,7 @@ use earkeep_framework_style::{OverflowWrap, TextOverflow, WhiteSpace};
 use earkeep_framework_text::{Paragraph, Span};
 use slotmap::{Key, KeyData};
 use taffy::{
-    AvailableSpace, Baselines, CacheTree, LayoutInput, LayoutOutput, LayoutPartialTree, RunMode, Size,
+    AvailableSpace, Baselines, CacheTree, LayoutInput, LayoutOutput, LayoutPartialTree, ResolveOrZero, RunMode, Size,
     TraversePartialTree, compute_block_layout, compute_cached_layout, compute_flexbox_layout, compute_grid_layout,
     compute_hidden_layout, compute_leaf_layout, compute_oof_layout, compute_root_layout,
 };
@@ -153,11 +153,19 @@ impl Inner {
     fn leaf(&mut self, node: NodeId, inputs: LayoutInput) -> LayoutOutput {
         let style = self.nodes[node].taffy.clone();
         let mut baseline = None;
+        // What is known is the size of the whole box, and what is measured goes inside of its insets.
+        let around = |sides: taffy::Rect<taffy::LengthPercentage>| {
+            sides.resolve_or_zero(inputs.parent_size.width, |_, _| 0.0).sum_axes()
+        };
+        let insets = around(style.padding) + around(style.border);
+        let inside = |size: Option<f32>, inset: f32| size.map(|size| (size - inset).max(0.0));
         let mut output = compute_leaf_layout(
             inputs,
             &style,
             |_, _| 0.0,
             |known, space| {
+                let known =
+                    Size { width: inside(known.width, insets.width), height: inside(known.height, insets.height) };
                 let (size, line) = self.measure(node, known, space);
                 baseline = line;
                 size

@@ -85,3 +85,72 @@ fn cut_takes_the_words_out() {
     d.press("cmd+x");
     assert_eq!(d.del(), ["First"], "which is a suggestion while suggesting");
 }
+
+#[test]
+fn what_is_deleted_or_pasted_over_several_blocks_is_one_step() {
+    for settle in [false, true] {
+        let d = edit(FROM);
+        d.caret_after("After");
+        d.press("cmd+a");
+        d.press("Backspace");
+        if settle {
+            d.settle();
+        }
+        assert_eq!(d.now(), "# \n");
+        d.press("cmd+z");
+        assert_eq!(d.now(), FROM);
+        d.press("cmd+shift+z");
+        assert_eq!(d.now(), "# \n");
+        d.press("cmd+z");
+        d.select_across("Steps", 2, "Ship", 2);
+        d.paste("X\n\nY");
+        d.press("cmd+z");
+        assert_eq!(d.now(), FROM);
+    }
+}
+#[test]
+fn blocks_take_the_place_of_several() {
+    let d = edit(FROM);
+    d.select_across("Steps", 2, "Ship", 2);
+    d.paste("X\n\nY");
+    d.settle();
+    assert_eq!(d.now(), "# From\n\n## St\n\nX\n\nY\n\nip\n\n> Quoted `code`\n\nAfter\n");
+    // All of it, with a heading at the start that goes as well.
+    for text in ["X\n\nY", "# X\n\n- Y"] {
+        let d = edit(FROM);
+        d.caret_after("After");
+        d.press("cmd+a");
+        d.paste(text);
+        d.settle();
+        assert_eq!(d.now(), format!("{text}\n"));
+    }
+}
+#[test]
+fn lines_pasted_into_code_stay_lines() {
+    let d = edit("A\n\n```\ncode here\n```\n\nB\n");
+    d.caret_after("code");
+    d.paste(" one\n\n    two\n  three");
+    d.settle();
+    assert_eq!(d.now(), "A\n\n```\ncode one\n\n    two\n  three here\n```\n\nB\n");
+}
+#[test]
+fn what_is_pasted_after_all_was_deleted_starts_the_file() {
+    for before in ["One.\n", "One.\n\nTwo.\n", "- a\n- b\n"] {
+        for settle in [false, true] {
+            for (text, wanted) in [("Teams", "TeamsTeams\n"), ("A\n\nB", "A\n\nB\n\nA\n\nB\n")] {
+                let d = edit(before);
+                d.focus();
+                d.press("cmd+a");
+                d.press("cmd+a");
+                d.press("Backspace");
+                if settle {
+                    d.settle();
+                }
+                d.paste(text);
+                d.paste(text);
+                d.settle();
+                assert_eq!(d.now(), wanted, "{before:?}, {settle}");
+            }
+        }
+    }
+}

@@ -648,7 +648,7 @@ fn page_of(window: &winit::window::Window, titlebar: Titlebar, is_under_keyboard
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let [top, right, bottom, left, keyboard] = [0.0; 5];
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    crate::phase::set_keyboard_height(keyboard);
+    earkeep_framework_view::set_keyboard_height(keyboard);
     laid_out(all, Covered { top, right, bottom, left, keyboard }, titlebar, is_under_keyboard)
 }
 

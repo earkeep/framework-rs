@@ -103,7 +103,7 @@ impl Editor {
         }
         self.put(text);
     }
-    fn put(&mut self, text: &str) {
+    pub(super) fn put(&mut self, text: &str) {
         let Some((from, to)) = self.range() else { return };
         let began = self.caret_index();
         let reach = self.reach(from, to);
@@ -185,7 +185,7 @@ impl Editor {
         }
         self.erase_reach(&reach, forward);
     }
-    fn erase_selection(&mut self, forward: bool) {
+    pub(super) fn erase_selection(&mut self, forward: bool) {
         let Some((from, to)) = self.range() else { return };
         let reach = self.reach(from, to);
         if !reach.is_empty() {
@@ -225,7 +225,11 @@ impl Editor {
                 _ if given_back || self.has_struck() => Closing::Keep,
                 _ => Closing::JoinIfEmpty,
             };
-            self.reformat(Marks::Join(tail), |doc, select| format::close_across(doc, select, closing));
+            let depth = self.history.depth();
+            if self.reformat(Marks::Join(tail), |doc, select| format::close_across(doc, select, closing)) {
+                // To the reader it is one: the blocks were only empty in between.
+                self.history.join(depth.saturating_sub(1));
+            }
         }
         self.update_slash();
     }
@@ -502,7 +506,7 @@ impl Editor {
     // Deleting over the edge of a block.
 
     /// The block the caret is in: a leaf, or a bare item or quote.
-    fn home(&self) -> Id {
+    pub(super) fn home(&self) -> Id {
         let Some(at) = self.selection.map(|s| s.focus) else { return ROOT };
         self.doc.block_of(to_text(&self.doc, at).map_or(at.node, |at| at.node))
     }

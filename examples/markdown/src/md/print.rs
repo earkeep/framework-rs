@@ -266,6 +266,10 @@ pub fn collect_edits(doc: &Doc) -> Vec<Edit> {
     // Past the blank lines at the start, which front matter is replaced with before parsing.
     let blank = source.len() - source.trim_start_matches([' ', '\t', '\n']).len();
     let mut at = source[..blank].rfind('\n').map_or(0, |i| i + 1);
+    if blank == source.len() && (&**source == "\n" || source.ends_with("\n\n")) {
+        // Nothing but blank lines is left. What is written goes before the last one, which then ends it.
+        at -= 1;
+    }
     let mut pending = String::new();
     // What is before a place and stays: nothing, after paragraphs at the start that were emptied.
     let mut is_top = true;

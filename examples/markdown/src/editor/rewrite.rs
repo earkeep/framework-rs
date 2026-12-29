@@ -199,6 +199,11 @@ impl Editor {
         if self.selection.is_none() && !new_notes {
             self.selection = before.and_then(|at| at_index(&self.doc, at, false)).map(Selection::at);
         }
+        if self.selection.is_none() && self.doc.children(ROOT).is_empty() {
+            // Nothing is left to have the caret, and what is typed next needs a place.
+            let line = opened::paragraph_at(&mut self.doc, 0);
+            self.caret_into(line);
+        }
         self.record(Made::Break, None);
         self.update_slash();
         true
@@ -359,21 +364,46 @@ impl Editor {
             return;
         }
         let text = text.replace("\r\n", "\n").replace('\r', "\n");
+        let is_code = |id| matches!(self.doc.kind(self.doc.block_of(id)), Kind::CodeBlock { .. });
+        if text.contains('\n') && self.range().is_some_and(|(from, to)| is_code(from.node) && is_code(to.node)) {
+            // Lines stay lines there, with what they begin with.
+            return self.put(&text);
+        }
         let markdown = text.trim();
         if markdown.contains('\n') && !is_inline_paste(markdown) {
             let fresh = match self.mode {
                 Mode::Suggest => as_suggestion(markdown),
                 _ => Some((markdown.to_owned(), vec![])),
             };
-            if let Some((markdown, fresh)) = fresh
-                && self.reformat(Marks::Selection, |doc, select| paste_markdown(doc, select, &markdown, &fresh))
-            {
-                return;
+            if let Some((markdown, fresh)) = fresh {
+                let paste = |doc: &Doc, select| paste_markdown(doc, select, &markdown, &fresh);
+                if self.reformat(Marks::Selection, paste) || self.paste_over(paste) {
+                    return;
+                }
             }
         }
         let line: Vec<&str> = text.split('\n').map(|l| l.trim_matches([' ', '\t'])).filter(|l| !l.is_empty()).collect();
         let line = if text.contains('\n') { line.join(" ") } else { text };
         self.insert(&line);
+    }
+    /// In place of what is selected in several blocks, which goes first. To undo it is one step.
+    fn paste_over(&mut self, paste: impl Fn(&Doc, Span) -> Option<Rewrite>) -> bool {
+        let Some((from, to)) = self.range().filter(|(from, to)| from != to) else { return false };
+        let is_code = |id| matches!(self.doc.kind(self.doc.block_of(id)), Kind::CodeBlock { .. });
+        if is_code(from.node) || is_code(to.node) {
+            return false;
+        }
+        self.history.end_step();
+        let depth = self.history.depth();
+        self.erase_selection(false);
+        // The blocks bring their own headings.
+        let home = self.home();
+        if matches!(self.doc.kind(home), Kind::Heading { .. }) && is_blank(&self.doc, home) {
+            self.reformat(Marks::Selection, |doc, select| set_block(doc, select, Block::Paragraph));
+        }
+        let is_done = self.reformat(Marks::Selection, paste);
+        self.history.join(depth);
+        is_done
     }
     /// Whether the whole document shows nothing.
     pub fn is_empty(&self) -> bool {

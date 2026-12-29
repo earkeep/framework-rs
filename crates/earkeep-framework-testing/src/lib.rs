@@ -132,6 +132,7 @@ impl Ui {
     }
     /// As on a phone, whose bars and keyboard lie over the page.
     pub fn set_covered(&self, covered: Covered) {
+        earkeep_framework_view::set_keyboard_height(covered.keyboard);
         self.tree.set_covered(covered);
         self.settle();
     }

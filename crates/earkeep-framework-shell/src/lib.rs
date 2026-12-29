@@ -45,9 +45,10 @@ mod windows;
 
 pub use app::{App, Window};
 pub use desktop::{hide_window, quit, show_window, toggle_window};
+pub use earkeep_framework_view::keyboard_height;
 pub use hotkeys::Hotkey;
 pub use main_menu::MainMenu;
 pub use menus::MenuEntry;
-pub use phase::{Phase, keyboard_height};
+pub use phase::Phase;
 pub use tray::Tray;
 pub use windows::Windows;
