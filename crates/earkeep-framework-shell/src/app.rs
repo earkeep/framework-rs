@@ -369,6 +369,15 @@ struct Open {
     next: Next,
     cursor: Cursor,
     editing: bool,
+    /// What has the focus, and the input in it, when the keyboard was last told.
+    #[cfg(not(target_os = "ios"))]
+    typing_in: Option<(Option<NodeId>, Option<NodeId>)>,
+    /// The input method is composing a word, as far as it knows.
+    #[cfg(not(target_os = "ios"))]
+    composes: bool,
+    /// What was composed is gone, unless the finished text comes next.
+    #[cfg(not(target_os = "ios"))]
+    unmarks: bool,
     titlebar: Titlebar,
     is_under_keyboard: bool,
     shown: reactive::Value<Shown>,
@@ -455,9 +464,10 @@ fn browse(url: &str) {
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let mut command = Command::new("xdg-open");
     match command.arg(url).spawn() {
+        // What an address has in it may be private, and others can read the log.
         // It has to be waited for, or it stays as a zombie.
         Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
-        Err(error) => eprintln!("{url} cannot be opened: {error}"),
+        Err(error) => eprintln!("an address cannot be opened: {error}"),
     }
 }
 
@@ -732,6 +742,12 @@ impl Running {
             next: Next::Idle,
             cursor: Cursor::Default,
             editing: false,
+            #[cfg(not(target_os = "ios"))]
+            typing_in: None,
+            #[cfg(not(target_os = "ios"))]
+            composes: false,
+            #[cfg(not(target_os = "ios"))]
+            unmarks: false,
             titlebar,
             is_under_keyboard: wanted.is_under_keyboard,
             shown,
@@ -1003,16 +1019,46 @@ impl Open {
     #[cfg(not(target_os = "ios"))]
     fn update_ime(&mut self) {
         let area = self.tree.caret_area();
-        if area.is_some() != self.editing {
+        let typing_in = area.is_some().then(|| (self.tree.focused(), self.tree.written().map(|w| w.id)));
+        // A word that it still composes for another input, or that the page has settled, would be written again.
+        if typing_in != self.typing_in || self.composes && !self.tree.is_composing() {
+            self.typing_in = typing_in;
             self.editing = area.is_some();
+            self.composes = false;
             #[cfg(target_os = "android")]
             self.show_keyboard();
             #[cfg(not(target_os = "android"))]
-            self.window.set_ime_allowed(self.editing);
+            {
+                self.window.set_ime_allowed(false);
+                self.window.set_ime_allowed(self.editing);
+            }
         }
         if let Some(area) = area {
             let at = LogicalPosition::new(area.x as f64, area.y as f64);
             self.window.set_ime_cursor_area(at, LogicalSize::new(area.w.max(1.0) as f64, area.h as f64));
+        }
+    }
+
+    /// Text that an input method is composing. The empty one often comes right before the finished text, and the page
+    /// is not to see the input without the word in between.
+    #[cfg(not(target_os = "ios"))]
+    fn compose(&mut self, text: &str, caret: Option<(usize, usize)>) {
+        self.composes = !text.is_empty() && self.tree.written().is_some();
+        self.unmarks = text.is_empty();
+        if !text.is_empty() {
+            self.tree.compose(text, caret);
+        }
+    }
+    #[cfg(not(target_os = "ios"))]
+    fn commit(&mut self, text: &str) {
+        (self.composes, self.unmarks) = (false, false);
+        self.tree.commit(text);
+    }
+    /// Something else than the finished text has come.
+    #[cfg(not(target_os = "ios"))]
+    fn unmark(&mut self) {
+        if std::mem::take(&mut self.unmarks) {
+            self.tree.compose("", None);
         }
     }
 
@@ -1058,7 +1104,8 @@ impl Open {
                     #[cfg(target_os = "android")]
                     if self.editing && tree.caret_area().is_some() {
                         // The person may have closed the keyboard, and the field has kept the focus.
-                        self.show_keyboard();
+                        self.typing_in = None;
+                        self.update_ime();
                     }
                     #[cfg(target_os = "ios")]
                     {
@@ -1147,10 +1194,8 @@ impl Open {
             }
             Said::Cover => return self.uncover(),
             Said::Typed(id, typed) => {
-                tree.write(id, &typed.text, typed.caret);
-                if let Some((text, caret)) = typed.composed.filter(|_| tree.written().is_some_and(|w| w.id == id)) {
-                    tree.compose(&text, Some((caret, caret)));
-                }
+                let composed = typed.composed.as_ref().map(|(text, caret)| (text.as_str(), *caret));
+                tree.write(id, &typed.text, typed.caret, composed);
             }
             Said::Written(gone, new) => {
                 (0..gone).for_each(|_| press("Backspace"));
@@ -1167,6 +1212,8 @@ impl Open {
 
     #[cfg(target_os = "android")]
     fn show_keyboard(&self) {
+        // The keyboard starts anew, and what it says of the word before is not heard.
+        self.tree.settle();
         let (mut is_secret, mut is_multiline) = (false, false);
         self.tree.semantics().walk(&mut |s| {
             if s.focused {
@@ -1306,16 +1353,24 @@ impl Running {
             }
             return;
         };
+        let tree = open.tree.clone();
         let press = |key: &str| {
-            open.tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), ..Default::default() });
+            tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), ..Default::default() });
         };
+        // The page may have moved the focus since the last picture.
+        if matches!(said, Said::Commit(..) | Said::Compose(..) | Said::Erase(..)) {
+            open.update_ime();
+        }
         match said {
-            Said::Commit(text) => open.tree.commit(&text),
-            Said::Compose(text) => {
+            Said::Commit(turn, _) | Said::Compose(turn, _) | Said::Erase(turn, ..)
+                if turn != crate::android::typing_turn() => {}
+            Said::Commit(_, text) => open.commit(&text),
+            Said::Compose(_, text) => {
                 let end = text.len();
-                open.tree.compose(&text, Some((end, end)));
+                open.compose(&text, Some((end, end)));
+                open.unmark();
             }
-            Said::Erase(before, after) => {
+            Said::Erase(_, before, after) => {
                 (0..before).for_each(|_| press("Backspace"));
                 (0..after).for_each(|_| press("Delete"));
             }
@@ -1430,6 +1485,10 @@ impl ApplicationHandler<Wake> for Running {
         }
         let (open, Some(gpu)) = (&mut self.open[at], &self.gpu) else { return };
         open.access.process_event(&open.window, &event);
+        #[cfg(not(target_os = "ios"))]
+        if !matches!(event, WindowEvent::Ime(Ime::Commit(_))) {
+            open.unmark();
+        }
         let (tree, modifiers) = (open.tree.clone(), open.modifiers);
         if open.recording.is_some()
             && matches!(
@@ -1496,7 +1555,13 @@ impl ApplicationHandler<Wake> for Running {
                     ElementState::Released => tree.key_released(press),
                 }
             }
+            #[cfg(not(target_os = "ios"))]
+            WindowEvent::Ime(Ime::Preedit(text, caret)) => open.compose(&text, caret),
+            #[cfg(not(target_os = "ios"))]
+            WindowEvent::Ime(Ime::Commit(text)) => open.commit(&text),
+            #[cfg(target_os = "ios")]
             WindowEvent::Ime(Ime::Preedit(text, caret)) => tree.compose(&text, caret),
+            #[cfg(target_os = "ios")]
             WindowEvent::Ime(Ime::Commit(text)) => tree.commit(&text),
             WindowEvent::CursorMoved { position, .. } => {
                 let at = position.to_logical::<f32>(open.window.scale_factor());
@@ -1552,6 +1617,8 @@ impl ApplicationHandler<Wake> for Running {
     }
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
+        #[cfg(not(target_os = "ios"))]
+        self.open.iter_mut().for_each(Open::unmark);
         work();
         self.follow();
         if !self.obey(events) {

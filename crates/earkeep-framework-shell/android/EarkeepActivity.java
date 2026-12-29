@@ -2,7 +2,6 @@ package com.earkeep.framework;
 
 import android.animation.ValueAnimator;
 import android.app.NativeActivity;
-import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -28,11 +27,11 @@ import android.view.inputmethod.InputMethodManager;
  * the clipboard and the browser. `src/android.rs` is the other side. Drawing and touches do not come through here.
  */
 public final class EarkeepActivity extends NativeActivity {
-    private static native void commit(String text);
+    private static native void commit(int turn, String text);
 
-    private static native void compose(String text);
+    private static native void compose(int turn, String text);
 
-    private static native void erase(int before, int after);
+    private static native void erase(int turn, int before, int after);
 
     private static native void cover(int top, int right, int bottom, int left, int keyboard);
 
@@ -74,9 +73,10 @@ public final class EarkeepActivity extends NativeActivity {
 
     // Called from Rust, on the thread of the app.
 
-    void type(boolean isOn, boolean isSecret, boolean isMultiline) {
+    void type(int turn, boolean isOn, boolean isSecret, boolean isMultiline) {
         runOnUiThread(() -> {
             InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+            typing.turn = turn;
             if (isOn) {
                 typing.isSecret = isSecret;
                 typing.isMultiline = isMultiline;
@@ -106,8 +106,9 @@ public final class EarkeepActivity extends NativeActivity {
     void open(String url) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-        } catch (ActivityNotFoundException e) {
-            Log.w("earkeep", "Nothing here opens " + url);
+        } catch (RuntimeException e) {
+            // What the address has in it may be private, and so may be what the exception says.
+            Log.w("earkeep", "An address cannot be opened: " + e.getClass().getSimpleName());
         }
     }
 
@@ -122,6 +123,7 @@ public final class EarkeepActivity extends NativeActivity {
 
     /** What the keyboard writes to. It shows nothing: the field on the page does. */
     private final class Typing extends View {
+        int turn;
         boolean isSecret;
         boolean isMultiline;
 
@@ -150,16 +152,19 @@ public final class EarkeepActivity extends NativeActivity {
             }
             info.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI
                 | (isMultiline ? EditorInfo.IME_ACTION_NONE : EditorInfo.IME_ACTION_DONE);
-            return new Connection(this);
+            return new Connection(this, turn);
         }
     }
 
     private static final class Connection extends BaseInputConnection {
         /** What the keyboard may still change. */
         private String composed = "";
+        /** What it says late, after the keyboard writes elsewhere, is not for the input there. */
+        private final int turn;
 
-        Connection(View view) {
+        Connection(View view, int turn) {
             super(view, false);
+            this.turn = turn;
         }
 
         @Override
@@ -167,24 +172,24 @@ public final class EarkeepActivity extends NativeActivity {
             composed = "";
             // A line break is the key, which also sends a form.
             if (text.toString().equals("\n")) {
-                compose("");
+                compose(turn, "");
                 return enter();
             }
-            commit(text.toString());
+            commit(turn, text.toString());
             return true;
         }
 
         @Override
         public boolean setComposingText(CharSequence text, int caret) {
             composed = text.toString();
-            compose(composed);
+            compose(turn, composed);
             return true;
         }
 
         @Override
         public boolean finishComposingText() {
             if (!composed.isEmpty()) {
-                commit(composed);
+                commit(turn, composed);
                 composed = "";
             }
             return true;
@@ -198,13 +203,13 @@ public final class EarkeepActivity extends NativeActivity {
 
         @Override
         public boolean deleteSurroundingText(int before, int after) {
-            erase(before, after);
+            erase(turn, before, after);
             return true;
         }
 
         @Override
         public boolean deleteSurroundingTextInCodePoints(int before, int after) {
-            erase(before, after);
+            erase(turn, before, after);
             return true;
         }
 

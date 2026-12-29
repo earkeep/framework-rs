@@ -309,8 +309,8 @@ impl Field {
             state.purpose.replace(purpose);
         }
         match written {
-            Some(written) => self.take(&written.text, written.caret, is_other),
-            None if is_other => self.take("", (0, 0), true),
+            Some(written) => self.take(&written.text, written.caret, written.is_composing, is_other),
+            None if is_other => self.take("", (0, 0), false, true),
             None => {}
         }
         if is_other {
@@ -324,10 +324,12 @@ impl Field {
     }
 
     /// Only changes what is different, since iOS forgets what it was about to correct.
-    fn take(&self, text: &str, (anchor, focus): (usize, usize), is_other: bool) {
+    fn take(&self, text: &str, (anchor, focus): (usize, usize), is_composing: bool, is_other: bool) {
         let caret = (anchor.min(focus), anchor.max(focus));
         let last = self.ivars().last.borrow().clone();
-        if !is_other && last.text == text && (last.composed.is_some() || last.caret == caret) {
+        // The page may have ended what is being composed here.
+        let is_same = last.text == text && last.composed.is_some() == is_composing;
+        if !is_other && is_same && (is_composing || last.caret == caret) {
             return;
         }
         if is_other || last.text != text || last.composed.is_some() {

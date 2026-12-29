@@ -26,6 +26,8 @@ The first version.
 - A page `without_titlebar()` goes under the bars of Android too: `env(safe-area-inset-top)`, `-right`, `-bottom` and `-left` leave them room. With `Window::under_keyboard()` the keyboard lies over the page, and `env(keyboard-inset-height)` is what it covers.
 - iOS: `ios_main!` starts the same app there, and `scripts/ios.sh` makes the app without an Xcode project and starts it in the simulator. Touch, the keyboard on the screen, safe areas, dark mode, rotation, the clipboard and screen readers work. iOS corrects and composes words in the inputs, and has its menu there with Cut, Copy and Paste. An `icon.svg` beside the `Cargo.toml` is the app's icon.
 - A finger moves the focus when it lifts, as in browsers. It did when it came down, so the keyboard went away, the page moved, and a tap on a button was lost.
+- A word that is still being composed is in the value of its input, and `on:input` tells of it, as in browsers. A button that waits for a text stayed disabled until the word was finished, and a tap elsewhere lost the word. Where the focus moves, the word stays in the input it was written in, and nothing that the keyboard says late goes to the next one.
+- An address that cannot be opened is no longer written to the log, since what it has in it may be private.
 - `Event::open` shows a page of the web in the person's browser.
 - The gallery shows stories of whole windows with the buttons of macOS or of Windows: `Story::without_titlebar()` and `Story::titlebar_height()` say which stories those are.
 - Lists of the Apple and Material kits that are longer than their place can be scrolled. They were cut off.

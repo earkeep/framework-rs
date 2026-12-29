@@ -21,6 +21,8 @@ pub struct Written {
     pub text: String,
     /// The anchor and the focus, in characters.
     pub caret: (usize, usize),
+    /// Whether an input method is composing something, which `text` is without.
+    pub is_composing: bool,
     pub is_masked: bool,
     pub is_multiline: bool,
 }
@@ -202,6 +204,7 @@ impl Tree {
     }
 
     fn place_caret(&self, id: NodeId, p: Point, clicks: u32, extends: bool) {
+        self.settle();
         if !self.exists(id) {
             return;
         }
@@ -656,12 +659,29 @@ impl Tree {
             if let Some((inner, _)) = self.embedded(id, Point::default()) {
                 return inner.compose(text, caret);
             }
-            self.edit(|s| {
-                if let Some(editor) = &mut s.nodes[id].editor {
-                    editor.compose(text, caret);
-                }
-                s.show_caret = true;
-            });
+            if self.read(|s| !s.nodes[id].attrs.read_only) {
+                self.edit_text(id, |editor| editor.compose(text, caret));
+            }
+        }
+    }
+
+    /// Whether a text is being composed in the input with the focus.
+    pub fn is_composing(&self) -> bool {
+        let Some(id) = self.focused() else { return false };
+        if let Some((inner, _)) = self.embedded(id, Point::default()) {
+            return inner.is_composing();
+        }
+        self.read(|s| s.nodes[id].editor.as_ref().is_some_and(|e| e.is_composing()))
+    }
+
+    /// Text that is being composed stays as it is. The input method is to be told, or it would write it again.
+    pub fn settle(&self) {
+        let Some(id) = self.focused() else { return };
+        if let Some((inner, _)) = self.embedded(id, Point::default()) {
+            return inner.settle();
+        }
+        if self.is_composing() {
+            self.edit_text(id, Editor::settle);
         }
     }
 
@@ -675,7 +695,8 @@ impl Tree {
             let node = &s.nodes[id];
             let editor = node.editor.as_ref().filter(|_| !node.attrs.read_only)?;
             let (is_masked, is_multiline) = (node.attrs.masked, node.tag == Tag::TextArea);
-            Some(Written { id, text: editor.text(), caret: editor.caret_chars(), is_masked, is_multiline })
+            let (text, caret, is_composing) = (editor.settled_text(), editor.caret_chars(), editor.is_composing());
+            Some(Written { id, text, caret, is_composing, is_masked, is_multiline })
         })
     }
 
@@ -698,13 +719,14 @@ impl Tree {
     }
 
     /// Takes over what the system made of [`written`](Self::written), unless another input has the focus by now.
-    pub fn write(&self, id: NodeId, text: &str, caret: (usize, usize)) {
+    /// `composed` is what is being composed at the caret, with the caret in it, in bytes.
+    pub fn write(&self, id: NodeId, text: &str, caret: (usize, usize), composed: Option<(&str, usize)>) {
         let Some(focused) = self.focused() else { return };
         if let Some((inner, _)) = self.embedded(focused, Point::default()) {
-            return inner.write(id, text, caret);
+            return inner.write(id, text, caret, composed);
         }
         if focused == id && self.written().is_some() {
-            self.edit_text(id, |editor| editor.take_over(text, caret));
+            self.edit_text(id, |editor| editor.take_over(text, caret, composed));
         }
     }
 
@@ -731,10 +753,7 @@ impl Tree {
         if let Some(id) = self.focused().filter(|id| self.read(|s| s.nodes[*id].editor.is_none())) {
             dispatch(self, &Event { value: Some(text.into()), ..Event::new(self, EventKind::Commit, id) });
         } else if let Some(id) = self.focused().filter(|id| self.read(|s| !s.nodes[*id].attrs.read_only)) {
-            self.edit_text(id, |editor| {
-                editor.compose("", None);
-                editor.insert(text);
-            });
+            self.edit_text(id, |editor| editor.commit(text));
         }
     }
 }

@@ -180,10 +180,10 @@ fn typing_and_undo() {
     p.key_with("v", Modifiers::CMD);
     p.key_with("v", Modifiers::CMD);
     assert_eq!(p.0.value_of(input).unwrap(), "hi!hi!");
-    // Composing shows at once, and counts only when finished.
+    // What is composed counts at once, as in browsers, and is not told again when it is finished.
     seen.take();
     p.0.compose("か", None);
-    assert_eq!(p.0.value_of(input).unwrap(), "hi!hi!");
+    assert_eq!(p.0.value_of(input).unwrap(), "hi!hi!か");
     p.0.commit("か");
     assert_eq!(seen.take(), ["hi!hi!か"]);
     p.0.set(input, Attr::Value("new".into()));
@@ -503,22 +503,22 @@ fn a_field_of_the_system_writes_into_an_input() {
     p.0.focus(Some(input));
     let (log, say) = log();
     p.on(input, EventKind::Input, move |e| say(&e.value()));
-    p.0.write(input, "teh", (3, 3));
+    p.0.write(input, "teh", (3, 3), None);
     // It corrects a word that is already there, and the caret is not at the end of it.
-    p.0.write(input, "the 😀", (4, 5));
+    p.0.write(input, "the 😀", (4, 5), None);
     let written = p.0.written().unwrap();
     assert_eq!((written.id, &*written.text, written.caret), (input, "the 😀", (4, 5)));
     p.0.frame();
     let [first, both] = [(0, 1), (0, 3)].map(|range| p.0.place_of_written(range).unwrap());
     assert!(first.x == both.x && 0.0 < first.w && first.w < both.w, "{first:?} {both:?}");
     // What moves only the caret says nothing.
-    p.0.write(input, "the 😀", (0, 0));
+    p.0.write(input, "the 😀", (0, 0), None);
     assert_eq!(*log.borrow(), ["teh", "the 😀"]);
     p.key_with("z", Modifiers::CMD);
     assert_eq!(p.0.written().unwrap().text, "teh");
     // It came too late.
     p.0.focus(Some(other));
-    p.0.write(input, "late", (4, 4));
+    p.0.write(input, "late", (4, 4), None);
     assert_eq!(p.0.written().unwrap().text, "");
 }
 
@@ -677,6 +677,93 @@ fn corners_that_clip_are_as_large_as_the_rest() {
 }
 
 #[test]
+fn a_word_that_is_being_composed_is_in_the_value() {
+    let p = Page::new();
+    let page = p.el(p.0.root(), Tag::Box, "display: flex; flex-direction: column");
+    let [input, other] = [(); 2].map(|()| p.el(page, Tag::Input, "width: 200px; height: 40px"));
+    let (seen, say) = log();
+    let handlers = [EventKind::Input, EventKind::Change].map(|kind| {
+        let say = say.clone();
+        Handler { on: On::new(kind), call: Rc::new(move |e: &Event| say(&format!("{kind:?} {}", e.value()))) }
+    });
+    p.0.set_handlers(input, handlers.into());
+    p.0.frame();
+
+    // A page that waits for a text would else not see the first word until it is finished.
+    p.0.focus(Some(input));
+    p.0.compose("Mil", Some((3, 3)));
+    p.0.compose("Milk", Some((4, 4)));
+    assert_eq!(
+        (p.0.value_of(input).as_deref(), seen.take()),
+        (Some("Milk"), vec!["Input Mil".into(), "Input Milk".into()])
+    );
+
+    // A page that writes back what it was told does not end it.
+    p.0.set(input, Attr::Value("Milk".into()));
+    p.0.commit("Milk");
+    assert_eq!((p.0.value_of(input).as_deref(), seen.take()), (Some("Milk"), vec![]));
+
+    // Where the focus goes elsewhere, the word stays where it was written.
+    p.0.commit(" ");
+    p.0.compose("tea", Some((3, 3)));
+    seen.take();
+    p.0.focus(Some(other));
+    assert_eq!((p.0.value_of(input).as_deref(), p.0.value_of(other).as_deref()), (Some("Milk tea"), Some("")));
+    assert_eq!(seen.take(), ["Change Milk tea"]);
+    p.0.compose("b", Some((1, 1)));
+    p.0.compose("", None);
+    assert!(!p.0.is_composing());
+    assert_eq!((p.0.value_of(input).as_deref(), p.0.value_of(other).as_deref()), (Some("Milk tea"), Some("")));
+}
+
+#[test]
+fn composing_can_be_undone_and_ends_where_the_caret_goes() {
+    let p = Page::new();
+    let [input, secret] = [(); 2].map(|()| p.el(p.0.root(), Tag::Input, "width: 200px; height: 40px"));
+    p.0.set(secret, Attr::Masked(true));
+    let (seen, say) = log();
+    p.on(input, EventKind::Input, move |e| say(&e.value()));
+    p.0.frame();
+    let key = |key: &str, meta| {
+        p.0.key_pressed(KeyPress {
+            key: key.into(),
+            modifiers: Modifiers { meta, ctrl: meta, ..Modifiers::NONE },
+            ..Default::default()
+        })
+    };
+
+    // What the word was written over comes back with one step.
+    p.0.set(input, Attr::Value("old".into()));
+    p.0.focus(Some(input));
+    key("a", true);
+    p.0.compose("ne", Some((2, 2)));
+    p.0.compose("new", Some((3, 3)));
+    p.0.commit("new");
+    key("z", true);
+    assert_eq!(seen.take(), ["ne", "new", "old"]);
+
+    // The field of iOS says all at once, and the page hears once of each change.
+    p.0.write(input, "a ", (2, 2), Some(("に", 3)));
+    p.0.write(input, "a ", (2, 2), Some(("にほ", 6)));
+    let written = p.0.written().unwrap();
+    assert_eq!((written.text.as_str(), written.is_composing), ("a ", true));
+    p.0.write(input, "a 日本", (4, 4), None);
+    assert_eq!(seen.take(), ["a に", "a にほ", "a 日本"]);
+
+    // A key of the page ends it, and works on the whole text.
+    p.0.compose("x", Some((1, 1)));
+    key("Backspace", false);
+    assert_eq!((p.0.is_composing(), seen.take()), (false, vec!["a 日本x".into(), "a 日本".into()]));
+
+    // Nothing is seen of it in a masked input, but it is not lost either.
+    p.0.focus(Some(secret));
+    p.0.compose("pass", Some((4, 4)));
+    assert_eq!((p.0.value_of(secret).as_deref(), p.0.is_composing()), (Some(""), true));
+    p.0.focus(None);
+    assert_eq!(p.0.value_of(secret).as_deref(), Some("pass"));
+}
+
+#[test]
 fn the_focus_follows_a_finger_when_it_lifts() {
     let p = Page::new();
     let page = p.el(p.0.root(), Tag::Box, "display: flex; flex-direction: column; align-items: flex-start");
@@ -699,7 +786,7 @@ fn the_focus_follows_a_finger_when_it_lifts() {
     assert_eq!(p.0.focused(), None, "the keyboard would come while the finger is down");
     lift(on_input);
     assert_eq!(p.0.focused(), Some(input));
-    p.0.write(input, "teh", (3, 3));
+    p.0.write(input, "teh", (3, 3), None);
 
     // The page stays as it is under the finger. What was written is still there to be saved before the click.
     p.0.finger_pressed(on_button);

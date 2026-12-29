@@ -36,6 +36,8 @@ pub struct Editor {
     typing: bool,
     /// The text of a masked input, of which `inner` has only a dot for each character.
     secret: Option<String>,
+    /// What is being composed in a masked input, which shows nothing of it.
+    unseen: String,
 }
 
 const DOT: &str = "\u{2022}";
@@ -50,21 +52,50 @@ const UNDO_LIMIT: usize = 200;
 impl Editor {
     pub fn new(multiline: bool) -> Self {
         let inner = PlainEditor::new(14.0);
-        Self { inner, style: None, multiline, undo: vec![], redo: vec![], typing: false, secret: None }
+        Self {
+            inner,
+            style: None,
+            multiline,
+            undo: vec![],
+            redo: vec![],
+            typing: false,
+            secret: None,
+            unseen: String::new(),
+        }
     }
 
     fn drive<R>(&mut self, f: impl FnOnce(&mut PlainEditorDriver<'_, SpanIndex>) -> R) -> R {
         with_fonts(|fonts| f(&mut self.inner.driver(&mut fonts.cx, &mut fonts.layout)))
     }
 
-    /// Without what is being composed. Also of a masked editor, which only shows dots.
+    /// With what is being composed, as in browsers. Also of a masked editor, which only shows dots.
     pub fn text(&self) -> String {
+        self.secret.clone().unwrap_or_else(|| self.shown_text())
+    }
+
+    /// Without what is being composed.
+    pub fn settled_text(&self) -> String {
         self.secret.clone().unwrap_or_else(|| self.inner.text().to_string())
     }
 
     /// The text as it is on screen, which is also all that a screen reader may hear.
     pub fn shown_text(&self) -> String {
-        self.inner.text().to_string()
+        self.inner.raw_text().to_owned()
+    }
+
+    pub fn is_composing(&self) -> bool {
+        self.inner.is_composing() || !self.unseen.is_empty()
+    }
+
+    /// What is being composed stays as it is, and the input method can no longer change it.
+    pub fn settle(&mut self) {
+        if self.inner.is_composing() {
+            self.drive(|d| d.finish_compose());
+        }
+        let unseen = std::mem::take(&mut self.unseen);
+        if !unseen.is_empty() {
+            self.insert(&unseen);
+        }
     }
 
     /// Whether nothing is seen, not even something that is being composed.
@@ -77,7 +108,7 @@ impl Editor {
         if on == self.secret.is_some() {
             return;
         }
-        self.drive(|d| d.clear_compose());
+        self.settle();
         let caret = self.caret_chars();
         let text = self.text();
         self.secret = on.then(String::new);
@@ -117,6 +148,7 @@ impl Editor {
             return;
         }
         let text = self.clean(text);
+        self.unseen.clear();
         self.put(&text);
         self.drive(|d| d.move_to_text_end());
         self.undo.clear();
@@ -174,8 +206,13 @@ impl Editor {
     }
 
     pub fn insert(&mut self, text: &str) {
+        self.settle();
         let text = self.clean(text);
         self.remember(text.chars().count() == 1 && !text.trim().is_empty());
+        self.replace_selection(text);
+    }
+
+    fn replace_selection(&mut self, text: String) {
         let (anchor, focus) = self.caret_chars();
         let shown = match &mut self.secret {
             Some(secret) => {
@@ -189,24 +226,33 @@ impl Editor {
     }
 
     /// Takes over what became of the text elsewhere, such as in a field of the system that corrects words, with the anchor
-    /// and focus there. It can be undone as if it was typed here.
-    pub fn take_over(&mut self, text: &str, caret: (usize, usize)) {
-        self.drive(|d| d.clear_compose());
+    /// and focus there. It can be undone as if it was typed here. `composed` is what is still being composed at the caret,
+    /// with the caret in it.
+    pub fn take_over(&mut self, text: &str, caret: (usize, usize), composed: Option<(&str, usize)>) {
+        let was_composing = self.stop_composing();
         let (now, text) = (self.text(), self.clean(text));
         if now != text {
             let (old, new): (Vec<char>, Vec<char>) = (now.chars().collect(), text.chars().collect());
             let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
             let end = old[start..].iter().rev().zip(new[start..].iter().rev()).take_while(|(a, b)| a == b).count();
             self.select_chars((start, old.len() - end));
-            self.insert(&new[start..new.len() - end].iter().collect::<String>());
+            let new: String = new[start..new.len() - end].iter().collect();
+            if was_composing { self.replace_selection(new) } else { self.insert(&new) }
         } else if caret != self.caret_chars() {
             self.typing = false;
         }
         self.select_chars(caret);
+        if let Some((composed, at)) = composed {
+            if !was_composing {
+                self.remember(false);
+            }
+            self.show_composed(composed, Some((at, at)));
+        }
     }
 
     /// Deletes the selection, or up to where `to` would go.
     pub fn delete(&mut self, to: Move) {
+        self.settle();
         self.remember(false);
         let selected = self.inner.selected_text().is_some();
         let to = self.without_words(to, Move::LineStart, Move::LineEnd);
@@ -241,17 +287,20 @@ impl Editor {
     }
 
     pub fn move_caret(&mut self, to: Move, select: bool) {
+        self.settle();
         self.typing = false;
         let to = self.without_words(to, Move::TextStart, Move::TextEnd);
         self.drive(|d| caret(d, to, select));
     }
 
     pub fn select_all(&mut self) {
+        self.settle();
         self.drive(|d| d.select_all());
     }
 
     /// A press at a point: one click sets the caret, two take the word, three the line.
     pub fn press(&mut self, x: f32, y: f32, clicks: u32, extend: bool) {
+        self.settle();
         self.typing = false;
         let clicks = if self.secret.is_some() && clicks > 1 { 3 } else { clicks };
         self.drive(|d| match clicks {
@@ -271,15 +320,49 @@ impl Editor {
         self.inner.selected_text().filter(|_| self.secret.is_none()).map(str::to_owned)
     }
 
-    /// Shows text that an input method is still composing, unless it is masked.
+    /// Takes over text that an input method is still composing. A masked editor shows nothing of it.
     pub fn compose(&mut self, text: &str, caret: Option<(usize, usize)>) {
-        if self.secret.is_some() {
+        if text.is_empty() {
+            self.stop_composing();
             return;
         }
-        self.drive(|d| if text.is_empty() { d.clear_compose() } else { d.set_compose(text, caret) });
+        if !self.is_composing() {
+            // The whole word is one undo step, and a selection that it replaces comes back with it.
+            self.remember(false);
+        }
+        self.show_composed(text, caret);
+    }
+
+    fn show_composed(&mut self, text: &str, caret: Option<(usize, usize)>) {
+        if self.secret.is_some() {
+            self.unseen = text.into();
+        } else if !text.is_empty() {
+            self.drive(|d| d.set_compose(text, caret));
+        }
+    }
+
+    /// What is being composed goes away. Returns whether there was anything.
+    fn stop_composing(&mut self) -> bool {
+        let was_composing = self.is_composing();
+        self.unseen.clear();
+        if self.inner.is_composing() {
+            self.drive(|d| d.clear_compose());
+        }
+        was_composing
+    }
+
+    /// Text that an input method has finished, instead of what it was composing.
+    pub fn commit(&mut self, text: &str) {
+        if self.stop_composing() {
+            let text = self.clean(text);
+            self.replace_selection(text);
+        } else {
+            self.insert(text);
+        }
     }
 
     pub fn undo(&mut self) -> bool {
+        self.settle();
         let now = self.step();
         self.typing = false;
         while let Some(step) = self.undo.pop() {
@@ -293,6 +376,7 @@ impl Editor {
     }
 
     pub fn redo(&mut self) -> bool {
+        self.settle();
         let Some(step) = self.redo.pop() else { return false };
         self.undo.push(self.step());
         self.restore(&step);

@@ -215,7 +215,8 @@ pub fn paste() -> Option<String> {
 pub fn open(url: &str) {
     let address = NSURL::URLWithString(&NSString::from_str(url));
     let (Some(address), Some(main)) = (address, MainThreadMarker::new()) else {
-        return eprintln!("{url} cannot be opened");
+        // What it has in it may be private, and others can read the log.
+        return eprintln!("an address cannot be opened");
     };
     // SAFETY: there are no options whose types could be wrong.
     unsafe {

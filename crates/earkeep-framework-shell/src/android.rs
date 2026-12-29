@@ -4,7 +4,10 @@
 //! clipboard and the colour of the bars' icons are only to be had in Java.
 
 use std::{
-    sync::{Mutex, OnceLock, PoisonError},
+    sync::{
+        Mutex, OnceLock, PoisonError,
+        atomic::{AtomicI32, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -19,15 +22,15 @@ use winit::platform::android::activity::{MainEvent, PollEvent};
 
 pub use winit::platform::android::activity::AndroidApp;
 
-/// What Java says, on a thread of its own.
+/// What Java says, on a thread of its own. What is from the keyboard has the [turn](typing_turn) it was written in.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Said {
     /// Text from the keyboard.
-    Commit(String),
+    Commit(i32, String),
     /// Text that the keyboard may still change.
-    Compose(String),
+    Compose(i32, String),
     /// So many characters before and after the caret go away.
-    Erase(usize, usize),
+    Erase(i32, usize, usize),
     /// The bars or the keyboard cover another part of the window.
     Cover,
     /// The system ends the app.
@@ -40,6 +43,7 @@ static APP: OnceLock<AndroidApp> = OnceLock::new();
 static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
 /// In physical pixels: top, right, bottom and left by the bars, and the keyboard.
 static COVERED: Mutex<[i32; 5]> = Mutex::new([0; 5]);
+static TURN: AtomicI32 = AtomicI32::new(0);
 static HAS_ENDED: OnceLock<()> = OnceLock::new();
 
 /// Runs `main` as the app. For [`android_main!`](../../earkeep_framework/macro.android_main.html).
@@ -100,10 +104,16 @@ pub fn is_dark() -> bool {
     app().config().ui_mode_night() == UiModeNight::Yes
 }
 
-/// Shows the keyboard, or hides it.
+/// Shows the keyboard, or hides it. Another turn starts.
 pub fn type_text(is_on: bool, is_secret: bool, is_multiline: bool) {
-    let arguments = [is_on, is_secret, is_multiline].map(JValue::Bool);
-    call(|env, activity| env.call_method(activity, jni_str!("type"), jni_sig!("(ZZZ)V"), &arguments).map(drop));
+    let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
+    let [is_on, is_secret, is_multiline] = [is_on, is_secret, is_multiline].map(JValue::Bool);
+    let arguments = [JValue::Int(turn), is_on, is_secret, is_multiline];
+    call(|env, activity| env.call_method(activity, jni_str!("type"), jni_sig!("(IZZZ)V"), &arguments).map(drop));
+}
+/// Counts the inputs that the keyboard has written in. What it says late, in an older turn, was for another one.
+pub fn typing_turn() -> i32 {
+    TURN.load(Ordering::Relaxed)
 }
 /// Dark icons in the system's bars, for a light page.
 pub fn set_light(is_light: bool) {
@@ -156,32 +166,43 @@ fn call<R>(ask: impl FnOnce(&mut Env, &JObject) -> jni::errors::Result<R>) -> Op
     done.inspect_err(|error| eprintln!("Android refused: {error}")).ok()
 }
 
-fn hear(mut env: EnvUnowned, text: JString, said: fn(String) -> Said) {
+fn hear(mut env: EnvUnowned, turn: jint, text: JString, said: fn(i32, String) -> Said) {
     env.with_env(|env| -> jni::errors::Result<()> {
-        say(said(text.try_to_string(env)?));
+        say(said(turn, text.try_to_string(env)?));
         Ok(())
     })
     .resolve::<LogErrorAndDefault>();
 }
 
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_earkeep_framework_EarkeepActivity_commit(env: EnvUnowned, _: JClass, text: JString) {
-    hear(env, text, Said::Commit);
+extern "system" fn Java_com_earkeep_framework_EarkeepActivity_commit(
+    env: EnvUnowned,
+    _: JClass,
+    turn: jint,
+    text: JString,
+) {
+    hear(env, turn, text, Said::Commit);
 }
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_earkeep_framework_EarkeepActivity_compose(env: EnvUnowned, _: JClass, text: JString) {
-    hear(env, text, Said::Compose);
+extern "system" fn Java_com_earkeep_framework_EarkeepActivity_compose(
+    env: EnvUnowned,
+    _: JClass,
+    turn: jint,
+    text: JString,
+) {
+    hear(env, turn, text, Said::Compose);
 }
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_earkeep_framework_EarkeepActivity_erase(
     _: EnvUnowned,
     _: JClass,
+    turn: jint,
     before: jint,
     after: jint,
 ) {
     // More than a field holds is all of it.
     let count = |n: jint| n.clamp(0, 10_000) as usize;
-    say(Said::Erase(count(before), count(after)));
+    say(Said::Erase(turn, count(before), count(after)));
 }
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_earkeep_framework_EarkeepActivity_cover(

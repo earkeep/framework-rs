@@ -47,6 +47,11 @@ impl Tree {
     /// Moves focus to an element, or away from all of them.
     pub fn focus(&self, id: Option<NodeId>) {
         let id = id.filter(|id| self.read(|s| s.nodes.get(*id).is_some_and(|n| n.can_focus())));
+        if self.focused() == id {
+            return;
+        }
+        // A word that is still being composed was written here, and not where the focus goes.
+        self.settle();
         let old = self.focused();
         if old == id {
             return;
