@@ -142,6 +142,21 @@ impl Editor {
         });
     }
 
+    /// Selects these characters, and all of an emoji that starts or ends among them: the caret cannot be in one. Says
+    /// what is selected.
+    fn select_whole(&mut self, start: usize, end: usize) -> (usize, usize) {
+        let length = self.inner.raw_text().chars().count();
+        let mut to = end;
+        loop {
+            self.select_chars((start, to));
+            let (from, reached) = self.caret_chars();
+            if reached >= end || to >= length {
+                return (from, reached);
+            }
+            to += 1;
+        }
+    }
+
     /// Replaces the text from outside, which also forgets the undo steps.
     pub fn set_text(&mut self, text: &str) {
         if self.text() == text {
@@ -235,8 +250,8 @@ impl Editor {
             let (old, new): (Vec<char>, Vec<char>) = (now.chars().collect(), text.chars().collect());
             let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
             let end = old[start..].iter().rev().zip(new[start..].iter().rev()).take_while(|(a, b)| a == b).count();
-            self.select_chars((start, old.len() - end));
-            let new: String = new[start..new.len() - end].iter().collect();
+            let (start, last) = self.select_whole(start, old.len() - end);
+            let new: String = new[start..new.len() - (old.len() - last)].iter().collect();
             if was_composing { self.replace_selection(new) } else { self.insert(&new) }
         } else if caret != self.caret_chars() {
             self.typing = false;
@@ -254,7 +269,7 @@ impl Editor {
     pub fn delete(&mut self, to: Move) {
         self.settle();
         self.remember(false);
-        let selected = self.inner.selected_text().is_some();
+        let selected = self.inner.selected_text().is_some() || (matches!(to, Move::Left) && self.select_sign());
         let to = self.without_words(to, Move::LineStart, Move::LineEnd);
         let before = self.secret.is_some().then(|| self.inner.raw_text().chars().count());
         self.drive(|d| match to {
@@ -275,6 +290,18 @@ impl Editor {
             let secret = self.secret.as_mut().expect("masked");
             secret.replace_range(byte_at(secret, at)..byte_at(secret, at + gone), "");
         }
+    }
+
+    /// Selects the flag or the key before the caret, if one is there. The layout takes them for letters, and would delete
+    /// half of one.
+    fn select_sign(&mut self) -> bool {
+        let caret = self.caret_chars().1;
+        let last = caret.checked_sub(1).and_then(|at| self.inner.raw_text().chars().nth(at));
+        let is_sign = matches!(last, Some('\u{1f1e6}'..='\u{1f1ff}' | '\u{20e3}'));
+        if is_sign {
+            self.select_whole(caret - 1, caret);
+        }
+        is_sign
     }
 
     /// Where the words of a masked text end is not to be seen.

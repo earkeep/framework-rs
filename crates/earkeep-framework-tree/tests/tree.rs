@@ -523,6 +523,44 @@ fn a_field_of_the_system_writes_into_an_input() {
 }
 
 #[test]
+fn an_emoji_changes_as_a_whole() {
+    let p = Page::new();
+    let input = p.el(p.0.root(), Tag::Input, "");
+    p.0.focus(Some(input));
+    let text = || p.0.written().unwrap().text.to_string();
+    // The field of the system writes one that starts or ends the same as the one before it.
+    let same = [
+        "a👍b",
+        "a👍🏽b",
+        "a👍🏿b",
+        "a👨‍👩‍👧b",
+        "a👨‍👩‍👧‍👦b",
+        "a👩‍👩‍👦b",
+        "a👩b",
+        "a🇨🇿b",
+        "a🇨🇦b",
+        "a🇨🇿🇨🇦b",
+        "a🇨🇦b",
+        "ab",
+        "ae\u{301}b",
+        "aeb",
+    ];
+    for now in same {
+        p.0.write(input, now, (1, 1), None);
+        assert_eq!(text(), now);
+    }
+    // One press takes all of it, whatever it is made of.
+    for emoji in ["😀", "👍🏽", "👨‍👩‍👧‍👦", "🇨🇿", "❤️", "1️⃣", "🏴󠁧󠁢󠁳󠁣󠁴󠁿"]
+    {
+        let written = format!("a{emoji}");
+        let end = written.chars().count();
+        p.0.write(input, &written, (end, end), None);
+        p.key("Backspace");
+        assert_eq!(text(), "a", "{emoji}");
+    }
+}
+
+#[test]
 fn an_element_hears_of_its_new_size() {
     let p = Page::new();
     let a = p.el(p.0.root(), Tag::Box, "height: 20px");

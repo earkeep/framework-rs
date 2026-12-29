@@ -13,8 +13,10 @@ import android.graphics.PixelFormat;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.Selection;
 import android.text.SpannableStringBuilder;
+import android.text.method.BaseKeyListener;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.TypedValue;
@@ -56,6 +58,13 @@ public final class EarkeepActivity extends NativeActivity {
     private static native void cover(int top, int right, int bottom, int left, int keyboard);
 
     private static native void end();
+
+    private static final BaseKeyListener ERASER = new BaseKeyListener() {
+        @Override
+        public int getInputType() {
+            return InputType.TYPE_CLASS_TEXT;
+        }
+    };
 
     private Typing typing;
     /** Read on the thread of the app. */
@@ -412,7 +421,7 @@ public final class EarkeepActivity extends NativeActivity {
                 return !isDown || enter();
             }
             if (code == KeyEvent.KEYCODE_DEL) {
-                return !isDown || erase();
+                return !isDown || erase(event);
             }
             if (letter > 0 && !Character.isISOControl(letter)) {
                 return !isDown || commitText(new String(Character.toChars(letter)), 1);
@@ -420,16 +429,11 @@ public final class EarkeepActivity extends NativeActivity {
             return super.sendKeyEvent(event);
         }
 
-        private boolean erase() {
+        /** What one press takes is for Android to say: all of an emoji, but only the accent of a letter. */
+        private boolean erase(KeyEvent event) {
             beginBatchEdit();
             super.finishComposingText();
-            int start = Math.min(Selection.getSelectionStart(held.text), Selection.getSelectionEnd(held.text));
-            int end = Math.max(Selection.getSelectionStart(held.text), Selection.getSelectionEnd(held.text));
-            if (start != end) {
-                held.text.delete(start, end);
-            } else if (start > 0) {
-                held.text.delete(Character.offsetByCodePoints(held.text, start, -1), start);
-            }
+            ERASER.onKeyDown(EarkeepActivity.this.typing, held.text, KeyEvent.KEYCODE_DEL, event);
             endBatchEdit();
             return true;
         }

@@ -34,6 +34,9 @@ impl Rasterizer {
         skew: Option<f32>,
     ) -> Option<Bitmap> {
         let data = (*font.data).as_ref();
+        if let Some(emoji) = crate::color::glyph(data, font.index, size, coords, id, offset, skew) {
+            return Some(emoji);
+        }
         let font_ref = FontRef::from_index(data, font.index as usize)?;
         let mut scaler = self
             .scale

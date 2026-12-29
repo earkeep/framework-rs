@@ -1005,8 +1005,11 @@ version = "0.1.0"
 dependencies = [
  "earkeep-framework-scene",
  "earkeep-framework-style",
+ "font-test-data",
  "parley",
+ "skrifa",
  "swash",
+ "tiny-skia 0.12.0",
 ]
 
 [[package]]
@@ -1221,6 +1224,15 @@ name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
+
+[[package]]
+name = "font-test-data"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5506e662553754eb20bc3c31674d11e8999cf6216d12340c8ca7bf4fdde61689"
+dependencies = [
+ "font-types",
+]
 
 [[package]]
 name = "font-types"

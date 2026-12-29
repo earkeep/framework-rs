@@ -30,6 +30,16 @@ pub fn register_font(data: impl AsRef<[u8]> + Send + Sync + 'static) -> Vec<Stri
     })
 }
 
+/// Android has its flags in a font of their own. Parley takes them for letters, and looks for those only in the fonts it
+/// is told and in those for the language.
+fn with_flags(families: &str) -> String {
+    match families.trim() {
+        "" if cfg!(target_os = "android") => "Noto Color Emoji Flags".to_owned(),
+        named if cfg!(target_os = "android") => format!("{named}, Noto Color Emoji Flags"),
+        named => named.to_owned(),
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextStyle {
     /// As CSS writes it.
@@ -47,7 +57,7 @@ pub struct TextStyle {
 impl TextStyle {
     pub(crate) fn properties(&self) -> [StyleProperty<'static, SpanIndex>; 9] {
         [
-            StyleProperty::FontFamily(FontFamily::Source(Cow::Owned(self.families.to_string()))),
+            StyleProperty::FontFamily(FontFamily::Source(Cow::Owned(with_flags(&self.families)))),
             StyleProperty::FontSize(self.size),
             StyleProperty::FontWeight(FontWeight::new(self.weight)),
             StyleProperty::FontStyle(if self.italic { FontStyle::Italic } else { FontStyle::Normal }),

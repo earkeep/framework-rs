@@ -40,6 +40,9 @@ earkeep-framework-native = { path = "crates/earkeep-framework-native", version =
 taffy = "0.17"
 parley = "0.14"
 swash = "0.2"
+skrifa = "0.50"
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+font-test-data = "0.10"
 wgpu = "31"
 winit = "0.30.13"
 jni = "0.22"

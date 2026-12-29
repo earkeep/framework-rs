@@ -1,8 +1,9 @@
 //! Text: [`Paragraph`] shapes and breaks lines, [`Editor`] is what `input` and `textarea` edit
 //! with, and [`Rasterizer`] turns glyphs and icon paths into bitmaps for a renderer's atlas.
 //!
-//! No type of Parley or swash appears in the public API, so either can be replaced.
+//! No type of Parley, swash, skrifa or tiny-skia appears in the public API, so any can be replaced.
 
+mod color;
 mod editor;
 mod paragraph;
 mod raster;
