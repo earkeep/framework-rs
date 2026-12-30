@@ -7,7 +7,6 @@ use earkeep_framework::{
     container::Store,
     prelude::*,
     scene::{Point, Rect},
-    shell::titlebar::System,
     stories::WholeWindow,
     tree::{Button, Tree},
     view::{Root, dynamic},
@@ -19,7 +18,7 @@ use crate::{
     page::ANCHOR,
     stage::{EDGE, StageViewModel},
     theme::token,
-    vm::{GalleryViewModel, StoryRef},
+    vm::{GalleryViewModel, Platform, StoryRef},
 };
 
 #[derive(Props)]
@@ -37,8 +36,8 @@ pub struct StoryFrame {
     shown: RefCell<Option<Root>>,
     /// What it says of itself, if it is a whole window.
     window: Cell<Option<WholeWindow>>,
-    /// The system whose buttons lie over it.
-    system: Value<Option<System>>,
+    /// The system whose controls lie over it.
+    platform: Value<Option<Platform>>,
     failed: Value<Option<String>>,
     surface: ElementRef,
     scale: Cell<f32>,
@@ -68,9 +67,9 @@ impl StoryFrame {
             let story = (story.0.make)();
             let store = Store::root("story", |_| ());
             self.window.set(story.window);
-            let (system, height) = (self.system.clone(), story.window.and_then(|w| w.titlebar_height));
-            let buttons = dynamic(move || system.get().map_or(Template::Empty, |system| system.buttons(height)));
-            Root::new(&self.tree, &store, Template::Fragment(vec![story.template, buttons]))
+            let (platform, window) = (self.platform.clone(), story.window.unwrap_or_default());
+            let controls = dynamic(move || platform.get().map_or(Template::Empty, |p| p.controls(window)));
+            Root::new(&self.tree, &store, Template::Fragment(vec![story.template, controls]))
         }));
         match made {
             Ok(root) => *self.shown.borrow_mut() = Some(root),
@@ -147,7 +146,7 @@ impl StoryFrame {
                         file: Some(story.0.file.to_owned()),
                         point: Spot { x: at.x, y: at.y },
                         target,
-                        shown_as: this.system.get().map(|_| vm.platform().get().name().to_owned()).into_iter().collect(),
+                        shown_as: this.platform.get().map(|p| p.name().to_owned()).into_iter().collect(),
                         ..Comment::default()
                     });
                 }}
@@ -174,15 +173,15 @@ impl View for StoryFrame {
         life.effect(move || tree.set_theme(theme.theme()));
         let (this, on) = (self.clone(), vm.clone());
         life.effect(move || {
-            let (platform, is_phone) = (on.platform().get(), on.narrow().get());
-            let window = this.window.get().filter(|_| !is_phone);
-            let area = window.map(|w| platform.system().area(w.titlebar_height));
-            this.tree.set_titlebar(area.unwrap_or_default());
-            this.system.set(window.map(|_| platform.system()));
+            let shown = this.window.get().zip(on.platform());
+            let (area, covered) = shown.map(|(window, platform)| platform.takes(window)).unwrap_or_default();
+            this.tree.set_titlebar(area);
+            this.tree.set_covered(covered);
+            this.platform.set(shown.map(|(_, platform)| platform));
         });
         let (this, all, seen) = (self.clone(), life.clone(), vm.clone());
         life.effect(move || {
-            drop((seen.comments(), seen.card(), seen.narrow().get()));
+            drop((seen.comments(), seen.card(), seen.target()));
             if !seen.commenting() {
                 this.under.set(None);
             }

@@ -14,7 +14,7 @@ use crate::{
     search::parts,
     stage::{Choice, MARGIN, ROW_LABEL, SET_PADDING, StageViewModel},
     theme::token,
-    vm::{CanvasRow, GalleryViewModel, Look, Platform, StoryRef},
+    vm::{CanvasRow, GalleryViewModel, Look, Platform, StoryRef, Target},
 };
 
 const SHORTCUTS: [(&[&str], &str); 17] = [
@@ -231,12 +231,12 @@ impl Gallery {
             <box style={BAR_AT}><box style={BAR} ref={this.bar} role="group" label="Gallery" on:resize={|_| this.look_at(&*stage)}>
                 <button style={LOGO} label="All canvases" on:click={|_| vm.go(None)}><icon src={icons::mark()} style={MARK} /></button>
                 <box style={KEPT}><Select
-                    label="Canvas" choices={canvases.clone()} value={vm.title()} width={180.0_f32}
+                    label="Canvas" choices={canvases.clone()} value={vm.title()} width={178.0_f32}
                     on:pick={|title: String| vm.go(Some(title.clone()).filter(|t| !t.is_empty()))}
                 /></box>
                 {vm.canvas().map(|_| template! {
                     <box style={KEPT}><Select
-                        label="Story" choices={stage.choices()} width={200.0_f32}
+                        label="Story" choices={stage.choices()} width={146.0_f32}
                         value={stage.selected().map(|s| s.0.name.to_owned()).unwrap_or_default()}
                         on:pick={|name: String| stage.pick(&name)}
                     /></box>
@@ -260,25 +260,25 @@ impl Gallery {
                             ><icon src={icon.clone()} style={[SMALL, if vm.look().get() == look { INK } else { Style::NONE }]} /></button>
                         }).collect::<Vec<_>>()}
                 </box>
-                <box style={PILLS} role="group" label="Width">
-                    {[(false, "Desktop"), (true, "Phone")].into_iter().map(|(narrow, name)| template! {
-                        <button
-                            style={[PILL, if vm.narrow().get() == narrow { CHOSEN } else { Style::NONE }]}
-                            checked={vm.narrow().get() == narrow} on:click={|_| vm.narrow().set(narrow)}
-                        >{name}</button>
-                    }).collect::<Vec<_>>()}
-                </box>
-                {(!vm.narrow().get()).then(|| template! {
-                    <box style={PILLS} role="group" label="Platform">
-                        {Platform::ALL.into_iter().map(|platform| template! {
+                {(vm.targets().len() > 1).then(|| template! {
+                    <box style={PILLS} role="group" label="Target">
+                        {vm.targets().iter().map(|&target| template! {
                             <button
-                                style={[PILL, if vm.platform().get() == platform { CHOSEN } else { Style::NONE }]}
-                                label={format!("Window of {}", platform.name())}
-                                checked={vm.platform().get() == platform} on:click={|_| vm.platform().set(platform)}
-                            >{platform.name()}</button>
+                                style={[PILL, if vm.target() == target { CHOSEN } else { Style::NONE }]}
+                                checked={vm.target() == target} on:click={|_| vm.set_target(target)}
+                            >{target.name()}</button>
                         }).collect::<Vec<_>>()}
                     </box>
                 })}
+                <box style={PILLS} role="group" label="Platform">
+                    {vm.target().platforms().into_iter().map(Some).chain([None]).map(|platform| template! {
+                        <button
+                            style={[PILL, if vm.platform() == platform { CHOSEN } else { Style::NONE }]}
+                            label={controls_of(vm.target(), platform)}
+                            checked={vm.platform() == platform} on:click={|_| vm.set_platform(platform)}
+                        >{platform.map_or("None", Platform::name)}</button>
+                    }).collect::<Vec<_>>()}
+                </box>
             </box></box>
         }
     }
@@ -400,6 +400,14 @@ fn building(vm: &Vm) -> Template {
                 </box>
             },
         }}
+    }
+}
+
+fn controls_of(target: Target, platform: Option<Platform>) -> String {
+    match (target, platform) {
+        (_, None) => "None: only the app".into(),
+        (Target::Desktop, Some(platform)) => format!("Window of {}", platform.name()),
+        (Target::Phone, Some(platform)) => format!("Phone with {}", platform.name()),
     }
 }
 

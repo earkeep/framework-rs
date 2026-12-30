@@ -30,13 +30,33 @@ Stories in no row come last.
 
 ## Whole windows
 
-The switch between Desktop and Phone makes the stories as wide as a phone. On a desktop another one says whose window it is, that of macOS or of Windows. It is about stories that are a whole window without a title bar, which say so as the app's `Window` does:
+The switch between Desktop and Phone says what the stories are shown for. On a phone a part of a window is at most 320 pixels wide, and a whole window is as large as the screen. Another switch says whose controls lie over whole windows. It is about stories that are a whole window without a title bar, which say so as the app's `Window` does:
 
 ```rust
 Story::real::<TestOutside>().size(760.0, 480.0).without_titlebar() // or .titlebar_height(46.0)
 ```
 
-They then have the round buttons of macOS or the three of Windows over them, and `env(titlebar-height)` and the insets are what they are there. The buttons do nothing. Stories of a part of the window say nothing and have none.
+| | Over the page | In styles |
+| --- | --- | --- |
+| Desktop, macOS | The round buttons | `env(titlebar-…)` |
+| Desktop, Windows | The three buttons | `env(titlebar-…)` |
+| Phone, iOS | The status bar with the island, and the home indicator | `env(safe-area-inset-…)`, `env(titlebar-height)` |
+| Phone, Android | The status bar with the camera, and the gesture bar | `env(safe-area-inset-…)`, `env(titlebar-height)` |
+| Either, None | Nothing, only the app | All of them are 0 |
+
+What lies over the page does nothing. Stories of a part of the window say nothing and have none.
+
+An app that is only made for one of them says so, and the gallery does not offer the other:
+
+```rust
+run_themes(Rc::new(Themes {
+    find: token::find,
+    targets: &[Target::Desktop], // or &[Target::Phone]. Of several, it starts with the first.
+    ..Themes::of(token::light, token::dark)
+}));
+```
+
+With UI kits, give `kits` instead of `find` and the two looks, as `examples/disks` does.
 
 ## Changes to the source
 
@@ -63,4 +83,4 @@ An agent with [`earkeep-framework-mcp`](../crates/earkeep-framework-mcp) gets ea
 
 An app on `earkeep-framework-native` has the same stories in every kit. `run_kits_with(&KITS, first, chosen)` says which kit to start in and calls `chosen` with the name of the one switched to, and `earkeep_framework_native::kits!(token)` makes the `KITS` from the app's tokens. The galleries of the examples do this.
 
-`run_themes(themes)` takes all of `Themes`, also `shows`, which leaves canvases out by title. `cargo run -p kits --bin kits-gallery` does: the app `kits` has a page for every component, made of their stories, so its gallery is only about the app itself, its navigation and its pages. Its stories hold on to `themes`, so that the switches in them are those of the gallery.
+`run_themes(themes)` takes all of `Themes`, also `targets`, and `shows`, which leaves canvases out by title. `cargo run -p kits --bin kits-gallery` does: the app `kits` has a page for every component, made of their stories, so its gallery is only about the app itself, its navigation and its pages. Its stories hold on to `themes`, so that the switches in them are those of the gallery.

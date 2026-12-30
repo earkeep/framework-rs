@@ -8,19 +8,34 @@ use serde::{Deserialize, Serialize};
 use crate::{
     camera::Camera,
     comments::Folder,
-    vm::{Look, Platform},
+    vm::{Look, Platform, Target},
 };
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Picks {
     /// The canvas on show, if it is not the index.
     pub canvas: Option<String>,
     pub look: Look,
     pub kit: Option<String>,
-    pub narrow: bool,
-    pub platform: Platform,
+    pub target: Option<Target>,
+    /// Whose controls there are on each target, if any.
+    pub desktop: Option<Platform>,
+    pub phone: Option<Platform>,
     pub cameras: BTreeMap<String, Camera>,
+}
+impl Default for Picks {
+    fn default() -> Self {
+        Self {
+            canvas: None,
+            look: Look::default(),
+            kit: None,
+            target: None,
+            desktop: Some(Platform::first_of(Target::Desktop)),
+            phone: Some(Platform::first_of(Target::Phone)),
+            cameras: BTreeMap::new(),
+        }
+    }
 }
 
 pub trait Memory {

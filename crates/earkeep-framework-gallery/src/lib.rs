@@ -11,6 +11,7 @@ mod grid;
 mod icons;
 pub mod memory;
 mod page;
+mod phone;
 pub mod reload;
 mod search;
 mod stage;
@@ -21,7 +22,7 @@ pub use camera::{Camera, Sight};
 pub use page::Gallery;
 pub use stage::{StageStub, StageViewModel, StageVm};
 pub use theme::token::{dark, light};
-pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Kit, Look, Platform, Themes};
+pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Kit, Look, Platform, Target, Themes};
 
 use std::sync::OnceLock;
 
@@ -48,7 +49,7 @@ struct Outside {
 
 /// Opens the gallery with the app's themes: `run(token::light, token::dark, token::find)`.
 pub fn run(light: fn() -> Theme, dark: fn() -> Theme, find: fn(&str) -> Option<AnyToken>) {
-    open(Rc::new(Themes::of(light, dark)), find);
+    run_themes(Rc::new(Themes { find, ..Themes::of(light, dark) }));
 }
 
 static KITS: OnceLock<&'static [Kit]> = OnceLock::new();
@@ -66,9 +67,14 @@ pub fn run_kits_with(kits: &'static [Kit], first: &'static str, chosen: fn(&str)
     run_themes(Rc::new(Themes { kits, first, chosen, ..Themes::new() }));
 }
 
-/// [`run_kits_with`] and all else that [`Themes`] can say, such as which canvases to leave out. Stories that hold on
+/// [`run_kits_with`] and all else that [`Themes`] can say, such as which canvases to leave out, or that the app
+/// is only made for the desktop. Stories that hold on
 /// to `themes` can follow what is chosen in the gallery, and choose it.
 pub fn run_themes(themes: Rc<Themes>) {
+    if themes.kits.is_empty() {
+        let find = themes.find;
+        return open(themes, find);
+    }
     KITS.get_or_init(|| themes.kits);
     open(themes, |name| KITS.get()?.iter().find_map(|k| (k.find)(name)));
 }

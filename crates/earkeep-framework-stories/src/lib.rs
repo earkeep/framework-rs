@@ -93,7 +93,7 @@ impl<V: View> Story<V> {
     }
 
     /// It is the whole window of an app that opens it with `Window::without_titlebar`. The gallery then shows the
-    /// buttons of macOS or Windows over it, and gives the page their `env(titlebar-…)`.
+    /// buttons of macOS or Windows, or the bars of a phone, over it, and gives the page their `env(…)`.
     pub fn without_titlebar(mut self) -> Self {
         self.window = Some(WholeWindow::default());
         self

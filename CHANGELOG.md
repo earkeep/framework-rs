@@ -34,6 +34,6 @@ The first version.
 - An address that cannot be opened is no longer written to the log, since what it has in it may be private.
 - `<webview>` and `WebPage`: a page of the web, or one written in the app, in the page of the app, drawn by WebKit on macOS and iOS, WebView2 on Windows, WebKitGTK on Linux and the `WebView` of Android. Menus and dialogs lie over it, and it can exchange texts with the app.
 - `Event::open` shows a page of the web in the person's browser.
-- The gallery shows stories of whole windows with the buttons of macOS or of Windows: `Story::without_titlebar()` and `Story::titlebar_height()` say which stories those are.
+- The gallery shows stories of whole windows with the buttons of macOS or of Windows: `Story::without_titlebar()` and `Story::titlebar_height()` say which stories those are. On a phone they have the bars of iOS or Android, and `None` shows only the app. `Themes::targets` says whether an app is made for the desktop, for phones or for both.
 - Lists of the Apple and Material kits that are longer than their place can be scrolled. They were cut off.
 - Examples: todos, a timer in the tray, a markdown editor with a window for each folder, a disk map, a small web browser, and a browser of the kits: each component on a page with what it is for, its states, its variants and their code, and links to the documentation of its original.

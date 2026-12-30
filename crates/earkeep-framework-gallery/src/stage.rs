@@ -17,8 +17,9 @@ use crate::{
     camera::{Camera, Sight},
     grid::{self, Gaps, Layout, Row},
     memory::{Memory, remember},
+    phone,
     search::{Entry, matching},
-    vm::{GalleryViewModel, StoryRef},
+    vm::{GalleryViewModel, StoryRef, Target},
 };
 
 /// In the world, as all of these.
@@ -35,6 +36,7 @@ pub const SET_PADDING: f32 = 24.0;
 /// The border of a frame, around the story's own size.
 pub const EDGE: f32 = 1.0;
 const UNSIZED: (f32, f32) = (420.0, 300.0);
+/// A part of a window on a phone. A whole one has the screen.
 const NARROW: f32 = 320.0;
 
 const FLIGHT: Duration = Duration::from_millis(250);
@@ -119,7 +121,8 @@ enum First {
 pub struct StageVm {
     gallery: Rc<dyn GalleryViewModel>,
     memory: Rc<dyn Memory>,
-    sizes: RefCell<HashMap<*const u8, (f32, f32)>>,
+    /// Of each story, and whether it is a whole window.
+    sizes: RefCell<HashMap<*const u8, ((f32, f32), bool)>>,
     camera: Value<Camera>,
     zooming: Value<bool>,
     sight: Cell<Sight>,
@@ -193,9 +196,16 @@ impl StageVm {
     /// Making a story draws nothing yet, so its size costs little to ask for.
     fn size(&self, story: StoryRef) -> (f32, f32) {
         let key = std::ptr::from_ref(story.0).cast();
-        let ask = || catch_unwind(|| (story.0.make)().size).ok().flatten().unwrap_or(UNSIZED);
-        let (w, h) = *self.sizes.borrow_mut().entry(key).or_insert_with(ask);
-        let w = if self.gallery.narrow().get() { w.min(NARROW) } else { w };
+        let ask = || {
+            let made = catch_unwind(|| (story.0.make)()).ok();
+            (made.as_ref().and_then(|s| s.size).unwrap_or(UNSIZED), made.is_some_and(|s| s.window.is_some()))
+        };
+        let ((w, h), is_window) = *self.sizes.borrow_mut().entry(key).or_insert_with(ask);
+        let (w, h) = match self.gallery.target() {
+            Target::Desktop => (w, h),
+            Target::Phone if is_window => phone::SCREEN,
+            Target::Phone => (w.min(NARROW), h),
+        };
         (w + 2.0 * EDGE, h + 2.0 * EDGE)
     }
     fn grid(&self) -> Vec<Row> {

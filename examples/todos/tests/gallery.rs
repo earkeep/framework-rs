@@ -289,7 +289,7 @@ fn the_comments_are_in_the_workspace() {
 /// As after a rebuild: the same picks, and a new gallery.
 #[test]
 fn it_opens_where_it_was_left() {
-    use earkeep_framework_gallery::{Camera, memory::Picks};
+    use earkeep_framework_gallery::{Camera, Target, memory::Picks};
     #[derive(Default)]
     struct Left(Forgetful);
     #[service]
@@ -299,7 +299,7 @@ fn it_opens_where_it_was_left() {
             let camera = Camera { x: 100.0, y: -50.0, scale: 0.8 };
             this.0.write(&Picks {
                 canvas: Some("Components/All".into()),
-                narrow: true,
+                target: Some(Target::Phone),
                 cameras: [("Components/All".to_owned(), camera)].into(),
                 ..Default::default()
             });

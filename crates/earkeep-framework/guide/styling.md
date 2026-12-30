@@ -162,6 +162,6 @@ const TOOLBAR: Style = css! {
 };
 ```
 
-All three are 0 in a window with a title bar, in full screen the insets are, and in tests until `ui.set_titlebar(52.0, 84.0, 0.0)`. Buttons, fields and whatever listens to the pointer work as usual inside `app-region: drag`; `no-drag` takes out anything else. `max()` takes pixels and one `env()`, nothing more. A story of the whole window says `.without_titlebar()` or `.titlebar_height(52.0)` too, and the gallery shows it with the buttons of macOS or Windows.
+All three are 0 in a window with a title bar, in full screen the insets are, and in tests until `ui.set_titlebar(52.0, 84.0, 0.0)`. Buttons, fields and whatever listens to the pointer work as usual inside `app-region: drag`; `no-drag` takes out anything else. `max()` takes pixels and one `env()`, nothing more. A story of the whole window says `.without_titlebar()` or `.titlebar_height(52.0)` too, and the gallery shows it with the buttons of macOS or Windows, or with the bars of a phone.
 
 On Android such a page also goes under the bars of the system. Leave them room too: `padding-top: env(safe-area-inset-top)`, and so on with `-right`, `-bottom` and `-left`. With `Window::under_keyboard()` the keyboard on the screen lies over the page, and `env(keyboard-inset-height)` is how much it covers. Give what scrolls that much `padding-bottom`: the field one types in is then scrolled to above the keyboard. All of these are 0 on a desktop, and in tests until `ui.set_covered(…)`.

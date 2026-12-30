@@ -107,7 +107,7 @@ mod screens {
 
     stories! {
         title: "Screens/Window",
-        rows: { "Pages": [a_component, an_example], "Without room for the navigation": [a_small_window, on_a_phone, on_a_phone_with_the_menu] }
+        rows: { "Pages": [a_component, an_example], "Without room for the navigation": [a_small_window, a_narrow_window, a_narrow_window_with_the_menu] }
     }
 
     #[story]
@@ -123,16 +123,17 @@ mod screens {
         shown(|settings| window(settings, "Button")).size(700.0, 600.0).titlebar_height(TITLEBAR)
     }
     #[story]
-    fn on_a_phone() -> Story<Shown> {
-        shown(|settings| window(settings, "Button")).size(400.0, 800.0)
+    fn a_narrow_window() -> Story<Shown> {
+        shown(|settings| window(settings, "Button")).size(400.0, 800.0).titlebar_height(TITLEBAR)
     }
     #[story]
-    fn on_a_phone_with_the_menu() -> Story<Shown> {
+    fn a_narrow_window_with_the_menu() -> Story<Shown> {
         shown(|settings| {
             let (chosen, menu) = (Value::new("Button".to_owned()), Value::new(true));
             template! { <Browser settings={settings} chosen={chosen} menu={menu} /> }
         })
         .size(400.0, 800.0)
+        .titlebar_height(TITLEBAR)
     }
 }
 

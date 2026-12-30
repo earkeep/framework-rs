@@ -178,11 +178,45 @@ fn whole_windows_have_the_buttons_of_the_system_and_parts_do_not() {
     settle(&ui);
     assert!(!has_lights());
     shot(&ui, "window-windows");
+    ui.by_role(Role::Button, "None: only the app").click();
+    settle(&ui);
+    assert!(!has_lights());
+    shot(&ui, "window-none");
     ui.by_role(Role::Button, "Window of macOS").click();
     ui.by_role(Role::Button, "Phone").click();
     settle(&ui);
     assert!(!has_lights() && !ui.has_role(Role::Button, "Window of macOS"), "a phone has none");
-    shot(&ui, "window-phone");
+    // The island of an iPhone, and the camera of the other.
+    let has_camera = || format!("{:?}", ui.scene()).contains(&format!("Solid({:?})", Color::hex(0x0000_00ff)));
+    for (name, is_there) in [("Phone with iOS", true), ("Phone with Android", true), ("None: only the app", false)] {
+        ui.by_role(Role::Button, name).click();
+        settle(&ui);
+        assert_eq!(has_camera(), is_there, "{name}");
+        shot(&ui, &format!("phone-{}", name.rsplit(' ').next().unwrap()));
+    }
+    // Each target keeps its own.
+    ui.by_role(Role::Button, "Desktop").click();
+    settle(&ui);
+    assert!(ui.by_role(Role::Button, "Window of macOS").is_checked() && has_lights());
+    ui.by_role(Role::Button, "Phone").click();
+    assert!(ui.by_role(Role::Button, "None: only the app").is_checked());
+}
+
+#[test]
+fn only_what_the_app_is_made_for_is_offered() {
+    use earkeep_framework_gallery::{Target, memory::Picks};
+    let of = |targets: &'static [Target], picked: Option<Target>| {
+        let memory = Forgetful::new();
+        memory.write(&Picks { target: picked, ..Picks::default() });
+        open(Rc::new(Themes { kits: &kits::KITS, targets, ..Themes::new() }), &(Rc::new(memory) as _))
+    };
+    let has = |ui: &Ui, name: &str| ui.has_role(Role::Button, name);
+    let ui = of(&[Target::Desktop], Some(Target::Phone));
+    assert!(has(&ui, "Window of Windows") && !has(&ui, "Desktop") && !has(&ui, "Phone"));
+    let ui = of(&[Target::Phone], None);
+    assert!(has(&ui, "Phone with Android") && !has(&ui, "Desktop") && !has(&ui, "Phone"));
+    let ui = of(&[Target::Phone, Target::Desktop], None);
+    assert!(ui.by_role(Role::Button, "Phone").is_checked() && has(&ui, "Desktop"));
 }
 
 /// Both leave the page the room that they say they take.

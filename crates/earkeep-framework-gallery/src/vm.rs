@@ -1,14 +1,16 @@
 use crate::{
     comments::{Comment, CommentStore, stamp},
     memory::{Memory, remember},
+    phone,
     reload::{Building, Reload},
     search::parts,
 };
 use earkeep_framework::{
     prelude::*,
     shell::{restart::restart, titlebar::System},
-    stories::{self, Entry, Titled},
+    stories::{self, Entry, Titled, WholeWindow},
     style::AnyToken,
+    tree::{Covered, TitlebarArea},
 };
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +31,10 @@ pub struct Themes {
     pub chosen: fn(&str),
     /// Which canvases there are to see, by title. For an app that shows some stories itself. All of them by default.
     pub shows: fn(&str) -> bool,
+    /// Finds a token of the app by its name, where there are no kits, which have one each.
+    pub find: fn(&str) -> Option<AnyToken>,
+    /// What the app is made for: the gallery offers these and starts with the first. Both by default.
+    pub targets: &'static [Target],
 }
 
 /// A set of components that has the same stories as others, with its own looks. Its canvases are
@@ -65,6 +71,8 @@ impl Themes {
             first: "",
             chosen: |_| {},
             shows: |_| true,
+            find: |_| None,
+            targets: &Target::ALL,
         }
     }
     pub fn is_dark(&self) -> bool {
@@ -92,34 +100,74 @@ pub enum Look {
     Dark,
 }
 
-/// Whose buttons the stories of whole windows have.
+/// What an app is made for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Target {
+    #[default]
+    Desktop,
+    Phone,
+}
+impl Target {
+    pub const ALL: [Self; 2] = [Self::Desktop, Self::Phone];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Desktop => "Desktop",
+            Self::Phone => "Phone",
+        }
+    }
+    /// The systems that it can be shown with.
+    pub fn platforms(self) -> [Platform; 2] {
+        match self {
+            Self::Desktop => [Platform::MacOs, Platform::Windows],
+            Self::Phone => [Platform::Ios, Platform::Android],
+        }
+    }
+}
+
+/// Whose controls lie over the stories of whole windows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Platform {
     MacOs,
     Windows,
-}
-impl Default for Platform {
-    /// The one it runs on. On Linux the buttons are those of Windows.
-    fn default() -> Self {
-        if cfg!(any(target_os = "macos", target_os = "ios", target_os = "android")) {
-            Self::MacOs
-        } else {
-            Self::Windows
-        }
-    }
+    Ios,
+    Android,
 }
 impl Platform {
-    pub const ALL: [Self; 2] = [Self::MacOs, Self::Windows];
+    /// The one of the computer or phone it runs on, or else the likeliest. On Linux the buttons are those of Windows.
+    pub fn first_of(target: Target) -> Self {
+        let is_apple = cfg!(any(target_os = "macos", target_os = "ios"));
+        match target {
+            Target::Desktop if is_apple || cfg!(target_os = "android") => Self::MacOs,
+            Target::Desktop => Self::Windows,
+            Target::Phone if is_apple => Self::Ios,
+            Target::Phone => Self::Android,
+        }
+    }
     pub fn name(self) -> &'static str {
         match self {
             Self::MacOs => "macOS",
             Self::Windows => "Windows",
+            Self::Ios => "iOS",
+            Self::Android => "Android",
         }
     }
-    pub(crate) fn system(self) -> System {
+    /// What it takes of a whole window.
+    pub(crate) fn takes(self, window: WholeWindow) -> (TitlebarArea, Covered) {
+        let height = window.titlebar_height;
+        let area = match self {
+            Self::MacOs => System::MacOs.area(height),
+            Self::Windows => System::Windows.area(height),
+            // The app's own bar is as high as it asked for, and there are no buttons in it.
+            Self::Ios | Self::Android => TitlebarArea { height: height.unwrap_or(0.0), left: 0.0, right: 0.0 },
+        };
+        (area, phone::covered(self))
+    }
+    /// What lies over a whole window. It does nothing.
+    pub(crate) fn controls(self, window: WholeWindow) -> Template {
         match self {
-            Self::MacOs => System::MacOs,
-            Self::Windows => System::Windows,
+            Self::MacOs => System::MacOs.buttons(window.titlebar_height),
+            Self::Windows => System::Windows.buttons(window.titlebar_height),
+            Self::Ios | Self::Android => phone::bars(self),
         }
     }
 }
@@ -185,9 +233,14 @@ pub trait GalleryViewModel {
     fn look(&self) -> &Value<Look>;
     /// From light to dark, or back.
     fn flip(&self);
-    fn narrow(&self) -> &Value<bool>;
-    /// Where the app runs, if it is not on a phone.
-    fn platform(&self) -> &Value<Platform>;
+    /// What the app is made for.
+    fn targets(&self) -> &'static [Target];
+    /// The one that the stories are shown for.
+    fn target(&self) -> Target;
+    fn set_target(&self, target: Target);
+    /// Whose controls whole windows have, or nothing for the page alone. Each target has its own.
+    fn platform(&self) -> Option<Platform>;
+    fn set_platform(&self, platform: Option<Platform>);
     /// What the stories are drawn with.
     fn theme(&self) -> Theme;
     /// The names of the kits to switch between.
@@ -223,8 +276,9 @@ pub trait GalleryViewModel {
 pub struct GalleryVm {
     all: &'static [Titled],
     chosen: Value<Option<usize>>,
-    narrow: Value<bool>,
-    platform: Value<Platform>,
+    target: Value<Target>,
+    desktop: Value<Option<Platform>>,
+    phone: Value<Option<Platform>>,
     themes: Rc<Themes>,
     memory: Rc<dyn Memory>,
     reload: Rc<Reload>,
@@ -254,14 +308,18 @@ impl GalleryVm {
         if let Some(kit) = themes.kits.get(themes.kit.get()) {
             (themes.chosen)(kit.name);
         }
+        // The app may have been made for something else when it was picked.
+        let picked = picks.target.filter(|t| themes.targets.contains(t));
+        let target = picked.or(themes.targets.first().copied()).unwrap_or_default();
         Self {
             chosen: Value::new(
                 picks.canvas.and_then(|c| all.iter().position(|t| t.title == c && !themes.hides(&t.title))),
             ),
             // What is linked into the program does not change while it runs.
             all: Vec::leak(all),
-            narrow: Value::new(picks.narrow),
-            platform: Value::new(picks.platform),
+            target: Value::new(target),
+            desktop: Value::new(picks.desktop),
+            phone: Value::new(picks.phone),
             themes,
             memory,
             store,
@@ -278,11 +336,12 @@ impl GalleryVm {
         self.look_for_comments();
         let this = self.clone();
         life.effect(move || {
-            let (canvas, look, narrow) = (this.canvas().map(|t| t.title.clone()), this.look().get(), this.narrow.get());
+            let (canvas, look) = (this.canvas().map(|t| t.title.clone()), this.look().get());
             let kit = this.themes.kits.get(this.kit()).map(|k| k.name.to_owned());
-            let platform = this.platform.get();
+            let (target, desktop, phone) = (Some(this.target.get()), this.desktop.get(), this.phone.get());
             remember(&*this.memory, |p| {
-                (p.canvas, p.look, p.narrow, p.kit, p.platform) = (canvas, look, narrow, kit, platform);
+                (p.canvas, p.look, p.kit) = (canvas, look, kit);
+                (p.target, p.desktop, p.phone) = (target, desktop, phone);
             });
         });
         if self.reload.is_on() {
@@ -300,6 +359,12 @@ impl GalleryVm {
 }
 
 impl GalleryVm {
+    fn platform_of(&self, target: Target) -> &Value<Option<Platform>> {
+        match target {
+            Target::Desktop => &self.desktop,
+            Target::Phone => &self.phone,
+        }
+    }
     fn look_for_comments(&self) {
         let mut all = self.store.list();
         all.sort_by(|a, b| (&a.created_at, &a.id).cmp(&(&b.created_at, &b.id)));
@@ -376,11 +441,20 @@ impl GalleryViewModel for GalleryVm {
     fn flip(&self) {
         self.themes.look.set(if self.themes.is_dark() { Look::Light } else { Look::Dark });
     }
-    fn narrow(&self) -> &Value<bool> {
-        &self.narrow
+    fn targets(&self) -> &'static [Target] {
+        self.themes.targets
     }
-    fn platform(&self) -> &Value<Platform> {
-        &self.platform
+    fn target(&self) -> Target {
+        self.target.get()
+    }
+    fn set_target(&self, target: Target) {
+        self.target.set(target);
+    }
+    fn platform(&self) -> Option<Platform> {
+        self.platform_of(self.target.get()).get()
+    }
+    fn set_platform(&self, platform: Option<Platform>) {
+        self.platform_of(self.target.get()).set(platform);
     }
     fn theme(&self) -> Theme {
         self.themes.theme()
@@ -448,7 +522,7 @@ impl GalleryViewModel for GalleryVm {
             return;
         }
         let (id, created_at) = stamp();
-        let shown = [(self.themes.is_dark(), "dark"), (self.narrow.get(), "narrow")];
+        let shown = [(self.themes.is_dark(), "dark"), (self.target.get() == Target::Phone, "phone")];
         let shown = shown.into_iter().filter(|(on, _)| *on).map(|(_, name)| name.to_owned());
         let shown_as = shown.chain(comment.shown_as).collect();
         let comment = Comment { id, created_at, canvas: self.title(), shown_as, ..comment };
