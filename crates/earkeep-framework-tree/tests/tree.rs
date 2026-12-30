@@ -1343,7 +1343,7 @@ fn the_words_around_the_caret_are_told_for_a_keyboard() {
     p.0.focus(Some(page));
     assert_eq!(p.0.around_caret(), None, "there is no caret");
     let around = |before: &str, after: &str, is_selected| {
-        Some(AroundCaret { before: before.into(), after: after.into(), is_selected })
+        Some(AroundCaret { before: before.into(), is_cut: false, after: after.into(), is_selected })
     };
     p.0.set(text, Attr::Caret(Some(14)));
     assert_eq!(p.0.around_caret(), around("Pair the phone", "", false));
@@ -1355,7 +1355,8 @@ fn the_words_around_the_caret_are_told_for_a_keyboard() {
     let long = p.el(page, Tag::Text, "");
     p.text(long, &"čtyři ".repeat(400));
     p.0.set(long, Attr::Caret(Some("čtyři ".len() * 300)));
-    let before = p.0.around_caret().unwrap().before;
+    let AroundCaret { before, is_cut, .. } = p.0.around_caret().unwrap();
+    assert!(is_cut);
     assert!(before.len() < 220 && before.starts_with(" čtyři"), "{before}");
 }
 

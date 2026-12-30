@@ -433,7 +433,7 @@ impl Field {
             return;
         };
         let typed = self.typed();
-        let is_same = typed.composed.is_some() || typed.is_in_step(&around.before, &around.after);
+        let is_same = typed.composed.is_some() || typed.is_in_step(&around);
         if is_other || !is_same {
             let at = around.before.chars().count();
             self.take(&format!("{}{}", around.before, around.after), (at, at), false, true);

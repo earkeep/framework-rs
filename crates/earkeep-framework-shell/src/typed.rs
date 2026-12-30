@@ -1,6 +1,7 @@
 //! What the text field of a phone holds, in the units of the page: iOS and Android count in UTF-16, and the page in
 //! characters.
 
+use earkeep_framework_tree::AroundCaret;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// A stretch of UTF-16, as `NSRange`.
@@ -72,11 +73,14 @@ impl Typed {
         (old[same..].chars().count(), gone_after, new[same..].to_owned())
     }
 
-    /// Whether this is what the page has around its caret, or the end of that.
-    pub fn is_in_step(&self, before: &str, after: &str) -> bool {
-        let Some(own) = self.text.strip_suffix(after) else { return false };
+    /// Whether this is what the page has around its caret, or the end of that. It is more once much was written, since
+    /// the page tells only the last words.
+    pub fn is_in_step(&self, around: &AroundCaret) -> bool {
+        let AroundCaret { before, is_cut, after, .. } = around;
+        let Some(own) = self.text.strip_suffix(&**after) else { return false };
         let at = own.chars().count();
-        self.caret == (at, at) && before.ends_with(own) && (before.is_empty() || !own.is_empty())
+        let is_end = before.ends_with(own) && (before.is_empty() || !own.is_empty());
+        self.caret == (at, at) && (is_end || *is_cut && own.ends_with(&**before))
     }
 }
 
@@ -133,13 +137,21 @@ mod tests {
     #[test]
     fn the_field_is_in_step_with_the_words_before_the_caret() {
         let typed = |text: &str, at: usize| Typed { text: text.into(), caret: (at, at), composed: None };
-        assert!(typed("the phone", 9).is_in_step("Pair the phone", ""));
-        assert!(typed("a phone", 4).is_in_step("a ph", "one"));
-        assert!(typed("", 0).is_in_step("", ""));
+        let around = |before: &str, after: &str| AroundCaret {
+            before: before.into(),
+            after: after.into(),
+            ..AroundCaret::default()
+        };
+        assert!(typed("the phone", 9).is_in_step(&around("Pair the phone", "")));
+        assert!(typed("a phone", 4).is_in_step(&around("a ph", "one")));
+        assert!(typed("", 0).is_in_step(&around("", "")));
         // A caret elsewhere, words that are other ones now, and none where the page has some.
-        assert!(!typed("the phone", 3).is_in_step("Pair the phone", ""));
-        assert!(!typed("teh", 3).is_in_step("Pair the phone", ""));
-        assert!(!typed("", 0).is_in_step("Pair the phone", ""));
-        assert!(!typed("a phone", 7).is_in_step("a ph", "one"));
+        assert!(!typed("the phone", 3).is_in_step(&around("Pair the phone", "")));
+        assert!(!typed("teh", 3).is_in_step(&around("Pair the phone", "")));
+        assert!(!typed("", 0).is_in_step(&around("Pair the phone", "")));
+        assert!(!typed("a phone", 7).is_in_step(&around("a ph", "one")));
+        // Much was written, and the page tells only the end of it.
+        assert!(!typed("Pair the phone", 14).is_in_step(&around(" phone", "")));
+        assert!(typed("Pair the phone", 14).is_in_step(&AroundCaret { is_cut: true, ..around(" phone", "") }));
     }
 }

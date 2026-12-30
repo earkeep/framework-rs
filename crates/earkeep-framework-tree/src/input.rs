@@ -52,6 +52,8 @@ fn letters_in<'a>(
 pub struct AroundCaret {
     /// The last words before it, or before what is selected.
     pub before: String,
+    /// Whether there is more before those.
+    pub is_cut: bool,
     /// The rest of the word that it is in.
     pub after: String,
     /// Whether something is selected, which the next letter replaces.
@@ -803,6 +805,7 @@ impl Tree {
         let rest = after.find(|c: char| !c.is_alphanumeric()).unwrap_or(after.len());
         Some(AroundCaret {
             before: before[start + cut..].to_owned(),
+            is_cut: start + cut > 0,
             after: if is_in_word { after[..rest].to_owned() } else { String::new() },
             is_selected: selected.is_some(),
         })
