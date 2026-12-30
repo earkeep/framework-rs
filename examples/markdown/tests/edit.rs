@@ -6,7 +6,7 @@ use markdown::md::{
     Doc, Id, Kind, Mark,
     edit::*,
     flush::{Answer, Flushed, Outcome, flush},
-    history::{History, Made, Step},
+    history::{History, Made, Place, Step},
     html::render,
     keys::{self, Reach},
     node::ROOT,
@@ -261,7 +261,7 @@ mod undo {
     use super::*;
 
     fn at(text: &str, caret: impl Into<Option<usize>>) -> Step {
-        Step { text: Rc::from(text), caret: caret.into(), line: None, block: None }
+        Step { text: Rc::from(text), caret: caret.into(), place: Place::default(), words: None }
     }
 
     #[test]

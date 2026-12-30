@@ -10,28 +10,10 @@ use super::{
 };
 use crate::md::{
     Doc, Id, Kind,
+    history::Ghost,
     node::ROOT,
     opened::{self, Like, cannot_be_empty, is_blank, is_opened},
 };
-
-pub(super) struct Ghost {
-    /// Among all top blocks, and among those that the file has.
-    at: usize,
-    real: usize,
-    /// From the top block down: an item, the list in it, an item of that.
-    path: Vec<usize>,
-    real_path: Vec<usize>,
-    /// The file does have it. Only the caret needs help to get back into it.
-    keep: bool,
-    pub caret: bool,
-    like: Option<Like>,
-}
-
-impl Ghost {
-    pub fn move_to(&mut self, block: usize) {
-        self.real = block;
-    }
-}
 
 impl Editor {
     /// Where the block with the caret belongs in the same document read again, which someone else may have changed: an

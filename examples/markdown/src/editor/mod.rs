@@ -31,9 +31,9 @@ use crate::md::{
     flush::{Answer, Outcome, flush},
     format::{Inline, takes_no_caret},
     frontmatter::{self, Field, Frontmatter},
-    history::{History, Made, Step},
+    history::{History, Made, Place, Step},
     node::ROOT,
-    opened::{self, is_blank, is_opened, keep_final_spaces},
+    opened::{is_blank, is_opened, keep_final_spaces},
     parse,
     print::collect_edits,
     splice::{self, Edit, diff},
@@ -99,7 +99,7 @@ pub struct Editor {
 
 impl Editor {
     pub fn new(text: &str, hash: &str, mode: Mode, author: Author) -> Self {
-        let step = Step { text: text.into(), caret: None, line: None, block: None };
+        let step = Step { text: text.into(), caret: None, place: Place::default(), words: None };
         let mut editor = Self {
             doc: Doc::new(""),
             mode,
@@ -241,7 +241,7 @@ impl Editor {
         let is_empty_code = |doc: &Doc, id: Id| matches!(doc.kind(id), Kind::CodeBlock { .. }) && is_blank(doc, id);
         let home = self.selection.and_then(|s| line_of(&self.doc, s.focus.node));
         let line = self.empty_line().filter(|_| home.is_some_and(|home| is_empty_code(&self.doc, home)));
-        self.adopt_near(doc, at, near);
+        self.adopt_near(doc, at, self.place(near));
         // In a list or a quote as well.
         let line = line.and_then(|at| self.lines_in_file().nth(at)).filter(|id| is_empty_code(&self.doc, *id));
         if let Some(line) = line {
@@ -250,17 +250,11 @@ impl Editor {
     }
     /// `at` is where the selection goes, as [`index_of`] counts.
     fn adopt_at(&mut self, doc: Doc, at: Option<(usize, usize)>) {
-        self.adopt_near(doc, at, None);
+        self.adopt_near(doc, at, self.place(None));
     }
-    /// `near` is where the empty block with the caret belongs among the blocks of `doc`, if it is another one.
-    fn adopt_near(&mut self, doc: Doc, at: Option<(usize, usize)>, near: Option<usize>) {
-        let mut ghosts = self.ghosts();
-        if let (Some(near), Some(ghost)) = (near, ghosts.iter_mut().find(|g| g.caret)) {
-            ghost.move_to(near);
-        }
-        let forward = self.at_line_start();
+    fn adopt_near(&mut self, doc: Doc, at: Option<(usize, usize)>, place: Place) {
+        let Place { ghosts, real, is_at_start: forward, .. } = place;
         let whole = self.whole.take().and_then(|w| self.wholes().iter().position(|id| *id == w));
-        let real = self.real_blocks();
         self.doc = doc;
         self.typed_slash = None;
         self.selection = None;
@@ -324,8 +318,16 @@ impl Editor {
     }
     fn snapshot(&self) -> Step {
         let caret = self.selection.map(|s| index_of(&self.doc, s.focus));
-        let block = self.empty_line();
-        Step { text: self.text().into(), caret, line: None, block }
+        Step { text: self.text().into(), caret, place: self.place(None), words: None }
+    }
+    /// `near` is where the empty block with the caret belongs among the blocks of the document that comes next, if it is
+    /// another one.
+    pub(super) fn place(&self, near: Option<usize>) -> Place {
+        let mut ghosts = self.ghosts();
+        if let (Some(near), Some(ghost)) = (near, ghosts.iter_mut().find(|g| g.caret)) {
+            ghost.real = near;
+        }
+        Place { ghosts, real: self.real_blocks(), line: self.empty_line(), is_at_start: self.at_line_start() }
     }
     fn record(&mut self, made: Made, before: Option<usize>) {
         let step = self.snapshot();
@@ -381,7 +383,6 @@ impl Editor {
             return;
         }
         self.settle_caret();
-        self.drop_opened_line();
         let step = self.history.undo();
         self.restore(step);
     }
@@ -390,7 +391,6 @@ impl Editor {
             return;
         }
         self.settle_caret();
-        self.drop_opened_line();
         let step = self.history.redo();
         self.restore(step);
     }
@@ -400,14 +400,6 @@ impl Editor {
     pub fn can_redo(&self) -> bool {
         self.mode != Mode::View && self.history.can_redo()
     }
-    /// The line that a step opened goes with it, or it would stay beside those of the next one.
-    fn drop_opened_line(&mut self) {
-        let line = self.selection.map(|s| self.doc.block_of(s.focus.node)).filter(|_| self.history.opened_line());
-        if let Some(line) = line.filter(|line| self.is_gone(*line)) {
-            opened::remove(&mut self.doc, line);
-            self.selection = None;
-        }
-    }
     /// What was typed since the last save shows its `#` and `*`, and no longer does when it is read again. So the caret
     /// is at another place there.
     fn settle_caret(&mut self) {
@@ -416,6 +408,8 @@ impl Editor {
             let mut doc = parse(&prose_of(&self.text()));
             keep_final_spaces(&mut doc);
             self.history.place_caret(self.selection.map(|s| follow(&self.doc, &doc, s.focus)));
+            let near = self.follow_caret_block(&doc);
+            self.history.place(self.place(near));
         }
     }
     fn restore(&mut self, step: Option<Step>) {
@@ -424,24 +418,15 @@ impl Editor {
         self.take(step.text.to_string());
         let doc = self.read();
         let shown: usize = doc.walk(ROOT).into_iter().map(|id| place::drawn(&doc, id).len()).sum();
-        self.adopt_at(doc, step.caret.map(|at| at.min(shown)).map(|at| (at, at)));
-        if let Some(block) = step.block.and_then(|at| self.lines_in_file().nth(at)) {
-            self.caret_into(block);
+        let line = step.place.line;
+        self.adopt_near(doc, step.caret.map(|at| at.min(shown)).map(|at| (at, at)), step.place);
+        if let Some(line) = line.and_then(|at| self.lines_in_file().nth(at)) {
+            self.caret_into(line);
         }
-        if let Some((at, words)) = step.line {
-            let line = match at.in_quote {
-                None => Some(opened::paragraph_at(&mut self.doc, at.top)),
-                Some(child) => self.doc.children(ROOT).get(at.top).copied().and_then(|quote| {
-                    let after = *self.doc.children(quote).get(child.checked_sub(1)?)?;
-                    opened::paragraph_in(&mut self.doc, quote, after)
-                }),
-            };
-            if let Some(run) = line.and_then(|line| place::first_text(&self.doc, line)) {
-                let _ = edit::insert_text(&mut self.doc, run, 0, &words);
-            }
-            if let Some(line) = line {
-                self.caret_into(line);
-            }
+        if let (Some(words), Some(at)) = (step.words, self.caret_run())
+            && edit::insert_text(&mut self.doc, at.node, at.offset, &words).is_ok()
+        {
+            self.caret_into(self.doc.block_of(at.node));
         }
         self.waits = true;
         self.update_slash();

@@ -12,7 +12,7 @@ use crate::md::{
     edit::{self, Caret, marker_around, next_group},
     endmatter::SUGGESTIONS,
     format::{self, Closing, erase_empty, list_from, rule_from, split_block, type_formatted, unlist},
-    history::{LineAt, Made},
+    history::Made,
     keys::{self, Press, Reach},
     node::{Fence, ROOT},
     opened::{self, is_blank, is_opened},
@@ -413,13 +413,14 @@ impl Editor {
             let rule = *self.doc.kind(whole) == Kind::ThematicBreak;
             let at = self.doc.index_in_parent(whole).unwrap_or(0) + usize::from(rule);
             let line = opened::paragraph_at(&mut self.doc, at);
-            return self.show(line);
+            return self.show(line, None);
         }
         if self.selection.is_some_and(|s| !s.is_caret()) {
             self.erase_selection(false);
         }
         let Some(at) = self.caret_run() else { return };
         self.selection = Some(Selection::at(at));
+        let before = self.caret_index();
         let block = self.doc.block_of(at.node);
         if matches!(self.doc.kind(block), Kind::CodeBlock { .. }) {
             if !self.leave_code(block) {
@@ -443,11 +444,11 @@ impl Editor {
         }
         if let Some(item) = item {
             if is_opened(&self.doc, item) && is_blank(&self.doc, item) {
-                return self.leave_list(item);
+                return self.leave_list(item, before);
             }
             if at_end {
                 if let Some(next) = opened::item_after(&mut self.doc, item) {
-                    self.show(next);
+                    self.show(next, before);
                 }
             } else {
                 self.split();
@@ -464,13 +465,13 @@ impl Editor {
                 opened::paragraph_in(&mut self.doc, top, block)
             };
             if let Some(next) = next {
-                self.show(next);
+                self.show(next, before);
             }
             return;
         }
         if at_end && (top == block || quote) && self.split_block_text(top).1.is_empty() {
             if let Some(next) = opened::paragraph_after(&mut self.doc, top) {
-                self.show(next);
+                self.show(next, before);
             }
             return;
         }
@@ -481,12 +482,16 @@ impl Editor {
     fn split(&mut self) {
         self.reformat(Marks::Selection, |doc, select| split_block(doc, select.start));
     }
-    fn show(&mut self, block: Id) {
+    /// Goes on in a line that was just opened, which is a step of its own though the text is the same.
+    fn show(&mut self, block: Id, before: Option<usize>) {
         self.caret_into(block);
+        self.history.end_step();
+        self.record(Made::Break, before);
+        self.history.end_step();
         self.update_slash();
     }
     /// Enter in an empty item goes one list out.
-    fn leave_list(&mut self, item: Id) {
+    fn leave_list(&mut self, item: Id, before: Option<usize>) {
         let Some(list) = self.doc.parent(item) else { return };
         opened::remove(&mut self.doc, item);
         let holder = self.doc.parent(list).filter(|h| matches!(self.doc.kind(*h), Kind::ListItem { .. }));
@@ -495,7 +500,7 @@ impl Editor {
             None => opened::paragraph_after(&mut self.doc, list),
         };
         if let Some(next) = next {
-            self.show(next);
+            self.show(next, before);
         }
     }
     /// The fence that a paragraph with the caret at its end is, and nothing else, with the only run it has.
@@ -539,9 +544,9 @@ impl Editor {
         let text = self.text_of(&without);
         let read = parse(&prose_of(&text));
         let with = std::mem::replace(&mut self.doc, without);
-        let place = self.follow_caret_block(&read);
+        let place = self.place(self.follow_caret_block(&read));
         self.doc = with;
-        self.history.hold_line(text.into(), (LineAt { top: place.unwrap_or(0), in_quote: None }, words.into()));
+        self.history.hold_words(text.into(), place, words.into());
     }
     /// Enter after an opening fence: a block of code.
     fn code_from(&mut self, block: Id) -> bool {
@@ -618,14 +623,6 @@ impl Editor {
             self.caret_into(line);
         }
         self.record(Made::Break, before);
-        if let Some(line) = line {
-            let at = |id: Id| {
-                let all = self.doc.children(self.doc.parent(id).unwrap_or(ROOT));
-                all.iter().take_while(|other| **other != id).filter(|id| !self.is_gone(**id)).count()
-            };
-            let top = self.top_of(line);
-            self.history.open_line(LineAt { top: at(top), in_quote: (top != line).then(|| at(line)) });
-        }
         self.update_slash();
         true
     }
@@ -726,6 +723,7 @@ impl Editor {
         let (Some(parent), Some(at)) = (self.doc.parent(block), self.doc.index_in_parent(block)) else { return false };
         let siblings = self.doc.children(parent);
         let (before, after) = (at.checked_sub(1).map(|i| siblings[i]), siblings.get(at + 1).copied());
+        let began = self.caret_index();
         opened::remove(&mut self.doc, block);
         let target = if forward { after.or(before) } else { before.or(after) };
         self.selection = None;
@@ -734,9 +732,14 @@ impl Editor {
                 self.focus_whole(target);
             } else {
                 let to = edge_of(&self.doc, target, !(forward && Some(target) == after));
-                self.go(to, false);
+                // Not through `set_selection`: the step before is still to have the line.
+                self.selection = Some(Selection::at(to));
             }
         }
+        self.history.end_step();
+        self.record(Made::Erase, began);
+        self.history.end_step();
+        self.update_slash();
         true
     }
 

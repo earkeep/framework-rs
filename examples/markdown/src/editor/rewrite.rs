@@ -204,7 +204,8 @@ impl Editor {
             let line = opened::paragraph_at(&mut self.doc, 0);
             self.caret_into(line);
         }
-        self.record(Made::Break, None);
+        self.history.end_step();
+        self.record(Made::Break, before);
         self.update_slash();
         true
     }

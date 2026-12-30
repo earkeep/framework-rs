@@ -37,8 +37,7 @@ impl Editor {
             self.whole = None;
         }
         self.selection = to;
-        let block = self.empty_line();
-        self.history.place_block(block);
+        self.history.place(self.place(None));
         if self.pending.is_some_and(|(_, at)| self.caret_index() != Some(at)) {
             self.pending = None;
         }

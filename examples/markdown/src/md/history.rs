@@ -5,11 +5,33 @@
 
 use std::rc::Rc;
 
-/// Before which of the top blocks a line is, or in which of them, if that is a quote, and before which of its own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LineAt {
-    pub top: usize,
-    pub in_quote: Option<usize>,
+use super::opened::Like;
+
+/// An empty block that the file does not have, or the one with the caret.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ghost {
+    /// Among all top blocks, and among those that the file has.
+    pub at: usize,
+    pub real: usize,
+    /// From the top block down: an item, the list in it, an item of that.
+    pub path: Vec<usize>,
+    pub real_path: Vec<usize>,
+    /// The file does have it. Only the caret needs help to get back into it.
+    pub keep: bool,
+    pub caret: bool,
+    pub like: Option<Like>,
+}
+
+/// What neither the text nor a count of bytes says of a step.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Place {
+    /// The empty lines, and how many top blocks there are beside those.
+    pub ghosts: Vec<Ghost>,
+    pub real: usize,
+    /// The empty line with the caret, among the lines of the text.
+    pub line: Option<usize>,
+    /// The caret is at the start of a line, and not at the end of the one before.
+    pub is_at_start: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -17,11 +39,10 @@ pub struct Step {
     pub text: Rc<str>,
     /// As a count of the bytes shown before it, which means the same in each version of the file.
     pub caret: Option<usize>,
-    /// The line with the caret, and among which blocks it is, where `text` is without it: a fence just typed would be read
-    /// with all that is below it as code. An empty one is a line that the step opened.
-    pub line: Option<(LineAt, Rc<str>)>,
-    /// The empty line with the caret, among the lines of `text`. No count of bytes says which side of it.
-    pub block: Option<usize>,
+    pub place: Place,
+    /// What is in the line with the caret, where `text` is without it: a fence just typed would be read with all that is
+    /// below it as code.
+    pub words: Option<Rc<str>>,
 }
 
 /// What made a step. Only one like it can continue it.
@@ -84,19 +105,16 @@ impl History {
         Some(step)
     }
 
-    /// The same step, with the line that the caret is in kept beside the text.
-    pub fn hold_line(&mut self, text: Rc<str>, line: (LineAt, Rc<str>)) {
-        (self.present.text, self.present.line) = (text, Some(line));
+    /// The same step, with what is in the line with the caret kept beside the text.
+    pub fn hold_words(&mut self, text: Rc<str>, place: Place, words: Rc<str>) {
+        self.present = Step { text, place, words: Some(words), ..self.present.clone() };
     }
-    /// This step opened an empty line there, which is not in the text.
-    pub fn open_line(&mut self, at: LineAt) {
-        self.present.line = Some((at, "".into()));
-    }
-    pub fn opened_line(&self) -> bool {
-        self.present.line.as_ref().is_some_and(|(_, words)| words.is_empty())
-    }
-    pub fn place_block(&mut self, block: Option<usize>) {
-        self.present.block = block;
+    /// The caret of this step has moved, or an empty line has come.
+    pub fn place(&mut self, place: Place) {
+        // With words beside the text, the place is about that text.
+        if self.present.words.is_none() {
+            self.present.place = place;
+        }
     }
     /// Where the caret of this step is once its file is read again.
     pub fn place_caret(&mut self, caret: Option<usize>) {
@@ -104,8 +122,7 @@ impl History {
     }
     /// The same step, spelled out: a commit gave its markers their ids.
     pub fn settle(&mut self, step: Step) {
-        let line = self.present.line.take().filter(|(_, words)| words.is_empty());
-        self.present = Step { line, ..step };
+        self.present = step;
         self.last = None;
     }
     /// Someone else wrote to the file, so every step is of another one.
