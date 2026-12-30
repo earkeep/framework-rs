@@ -5,6 +5,7 @@
 
 use std::{
     cell::{Cell, RefCell},
+    collections::VecDeque,
     path::PathBuf,
     ptr::NonNull,
     rc::Rc,
@@ -43,7 +44,9 @@ thread_local! {
     static KEYBOARD: Cell<CGRect> = const { Cell::new(CGRect::ZERO) };
     /// Goes along with the keyboard, unseen, and until when.
     static ALONG: RefCell<Option<(Retained<UIView>, Instant)>> = const { RefCell::new(None) };
-    static LISTENER: RefCell<Option<Rc<dyn Fn(Said)>>> = const { RefCell::new(None) };
+    static LISTENER: RefCell<Option<Rc<dyn Fn()>>> = const { RefCell::new(None) };
+    /// What nobody has heard yet, the oldest first.
+    static WAITING: RefCell<VecDeque<Said>> = const { RefCell::new(VecDeque::new()) };
 }
 
 define_class!(
@@ -97,17 +100,21 @@ pub enum Said {
 }
 
 pub fn say(said: Said) {
+    WAITING.with_borrow_mut(|waiting| waiting.push_back(said));
     if let Some(listener) = LISTENER.with_borrow(Clone::clone) {
-        listener(said);
+        listener();
     }
 }
 
-/// Calls `listener` with what the system says, for as long as the app runs.
-pub fn listen(listener: impl Fn(Said) + 'static) {
-    let listener: Rc<dyn Fn(Said)> = Rc::new(listener);
-    LISTENER.set(Some(listener.clone()));
-    let hears = listener.clone();
-    let active = RcBlock::new(move |_: NonNull<NSNotification>| hears(Said::Scene));
+/// The oldest that nobody has heard yet.
+pub fn next_said() -> Option<Said> {
+    WAITING.with_borrow_mut(VecDeque::pop_front)
+}
+
+/// Calls `listener` when there is something for [`next_said`], for as long as the app runs.
+pub fn listen(listener: impl Fn() + 'static) {
+    LISTENER.set(Some(Rc::new(listener)));
+    let active = RcBlock::new(move |_: NonNull<NSNotification>| say(Said::Scene));
     let moved = RcBlock::new(move |notification: NonNull<NSNotification>| {
         // SAFETY: the system lends it for the call.
         let info = unsafe { notification.as_ref() }.userInfo();
@@ -117,7 +124,7 @@ pub fn listen(listener: impl Fn(Said) + 'static) {
             // SAFETY: UIKit documents that this one is a rectangle.
             let to = unsafe { frame.CGRectValue() };
             slide(KEYBOARD.replace(to), to, &info);
-            listener(Said::Cover);
+            say(Said::Cover);
         }
     });
     let center = NSNotificationCenter::defaultCenter();

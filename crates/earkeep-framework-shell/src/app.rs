@@ -313,7 +313,7 @@ pub enum Wake {
     #[cfg(target_os = "android")]
     Android(crate::android::Said),
     #[cfg(target_os = "ios")]
-    Ios(crate::ios::Said),
+    Ios,
 }
 impl From<accesskit_winit::Event> for Wake {
     fn from(event: accesskit_winit::Event) -> Self {
@@ -343,7 +343,7 @@ fn listen(proxy: &EventLoopProxy<Wake>) {
     #[cfg(target_os = "ios")]
     {
         let ios = sender();
-        crate::ios::listen(move |said| ios(Wake::Ios(said)));
+        crate::ios::listen(move || ios(Wake::Ios));
     }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
@@ -1806,6 +1806,15 @@ impl Running {
         }
     }
 
+    /// Hears all that iOS has said until now.
+    #[cfg(target_os = "ios")]
+    fn hear(&mut self) {
+        while let Some(said) = crate::ios::next_said() {
+            self.open.iter_mut().for_each(|open| open.hear(said.clone()));
+            work();
+        }
+    }
+
     fn hear_web(&mut self, said: web::Said) {
         use web::Said;
         match said {
@@ -1931,7 +1940,7 @@ impl ApplicationHandler<Wake> for Running {
             Wake::Android(said) => return self.hear(events, said),
             Wake::Close(window) => return self.leave(window),
             #[cfg(target_os = "ios")]
-            Wake::Ios(said) => return self.open.iter_mut().for_each(|open| open.hear(said.clone())),
+            Wake::Ios => return self.hear(),
             Wake::Quit => return self.close(events),
             Wake::Pilot(request) => return self.asked(request),
             Wake::Web(said) => return self.hear_web(said),
@@ -1972,6 +1981,10 @@ impl ApplicationHandler<Wake> for Running {
         if let WindowEvent::Occluded(is_hidden) = event {
             self.enter(if is_hidden { Phase::Hidden } else { Phase::Shown });
         }
+        // iOS corrects the last word when a finger comes down elsewhere. That is for the text it was typed in, so it goes
+        // before the finger, which moves the focus.
+        #[cfg(target_os = "ios")]
+        self.hear();
         let Some(at) = self.index_of(window) else { return };
         if matches!(event, WindowEvent::Focused(true)) {
             self.front = Some(self.open[at].id);
