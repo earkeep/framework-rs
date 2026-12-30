@@ -336,6 +336,13 @@ pub fn collect_edits(doc: &Doc) -> Vec<Edit> {
     edits
 }
 
+/// Whether code goes on after a run, with the fence that closes it.
+fn is_before_fence(doc: &Doc, run: Id) -> bool {
+    let end = |id: Id| doc[id].span.map(|s| s.end);
+    let code = doc.parent(run).filter(|p| matches!(doc.kind(*p), Kind::CodeBlock { fence: Some(_), .. }));
+    code.is_some_and(|code| end(run) < end(code))
+}
+
 fn collect(doc: &Doc, id: Id, edits: &mut Vec<Edit>) {
     let source = &doc.source;
     if let Some(span) = doc[id].span {
@@ -362,12 +369,14 @@ fn collect(doc: &Doc, id: Id, edits: &mut Vec<Edit>) {
         let is_code = matches!(doc.kind(id), Kind::CodeBlock { fence: Some(_), .. }) && doc.has_dirty(id);
         if doc[id].dirty || is_code && print_node(doc, id) != print_spanned(doc, id) {
             // The newlines at its end stay: the metadata's edit may start there.
-            let end = last_char(source, span.start, span.end);
+            let mut end = last_char(source, span.start, span.end);
             let mut text = print_node(doc, id);
-            for _ in end..span.end {
-                if text.ends_with('\n') {
-                    text.pop();
-                }
+            let stay = span.end - end;
+            let has = text.len() - text.trim_end_matches('\n').len();
+            text.truncate(text.len() - has.min(stay));
+            if has < stay && is_before_fence(doc, id) {
+                // Each of the others would be an empty line of the code.
+                end = span.end - has;
             }
             edits.push(Edit { start: span.start, end, text, label: doc.kind(id).name() });
             return;

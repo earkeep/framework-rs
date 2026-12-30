@@ -960,3 +960,25 @@ fn a_keyboard_on_the_screen_takes_an_emoji_and_nothing_more() {
     tree.take_around(3, 0, char::len_utf16, || d.ui.settle());
     assert_eq!(d.now(), "First line.\n\nSecond \n");
 }
+
+#[test]
+fn code_keeps_no_empty_lines_from_the_saves_between_the_keys() {
+    for (file, whole) in [
+        ("```\nlet a\n```\n", "```\nlet a\nb\n\nc\n```\n"),
+        ("```\nlet a\n```\n\nEnd.\n", "```\nlet a\nb\n\nc\n```\n\nEnd.\n"),
+    ] {
+        let d = edit(file);
+        d.caret_after("let a");
+        for key in ["\n", "b", "\n", "\n", "c"] {
+            d.keys(key);
+            d.settle();
+        }
+        assert_eq!(d.last(), whole);
+        // Empty lines that are taken back go as well.
+        for _ in 0..4 {
+            d.press("Backspace");
+            d.settle();
+        }
+        assert_eq!(d.last(), file.replace("let a", "let a\n"));
+    }
+}
