@@ -34,7 +34,7 @@ pub fn register_font(data: impl AsRef<[u8]> + Send + Sync + 'static) -> Vec<Stri
 /// fonts with signs come after those that are asked for. On Android the flags are signs of that kind, in a font of their
 /// own. On Apple's systems a usual font goes before them, which has the letters if none that is asked for is there.
 const SIGNS: &str = if cfg!(target_os = "android") {
-    "Noto Color Emoji Flags"
+    "sans-serif, Noto Color Emoji Flags, Noto Color Emoji"
 } else if cfg!(target_vendor = "apple") {
     "sans-serif, Apple Symbols, Zapf Dingbats, Apple Color Emoji"
 } else {

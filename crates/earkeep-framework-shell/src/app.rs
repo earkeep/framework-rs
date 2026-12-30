@@ -1531,6 +1531,8 @@ impl Open {
                     self.forget_written();
                 }
                 if key == "a" {
+                    // The menu is for what the page has selected by then.
+                    work();
                     tree.grip_all();
                     self.show_text_menu();
                 }
@@ -1751,6 +1753,8 @@ impl Running {
                 tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), modifiers, ..Default::default() });
                 open.has_text_menu = false;
                 if key == "a" {
+                    // The menu is for what the page has selected by then.
+                    work();
                     tree.grip_all();
                     open.show_text_menu();
                 }

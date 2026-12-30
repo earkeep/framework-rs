@@ -6,7 +6,7 @@
 
 use super::{
     inline::entity,
-    node::{Doc, Id, Kind, Mark, ROOT, Tag},
+    node::{Doc, Fence, Id, Kind, Mark, ROOT, Tag},
     opened::{cannot_be_empty, is_blank, is_opened},
     splice::Edit,
 };
@@ -57,8 +57,34 @@ pub fn print_node(doc: &Doc, id: Id) -> String {
             let words = children();
             if words.is_empty() { doc.slice(id).to_owned() } else { format!("{} {words}", "#".repeat(*level as usize)) }
         }
+        Kind::CodeBlock { fence: Some(fence), .. } if doc[id].span.is_some() => {
+            fenced(&print_spanned(doc, id), fence, doc.slice(id))
+        }
         _ => print_spanned(doc, id),
     }
+}
+
+/// Code with a line that would end it gets a longer fence. `source` is the block as it was read.
+fn fenced(block: &str, fence: &Fence, source: &str) -> String {
+    let run = |line: &str| {
+        let rest = line.trim_start_matches(' ');
+        let length = rest.len() - rest.trim_start_matches(fence.char).len();
+        let is_end = line.len() - rest.len() < 4 && rest[length..].trim_matches([' ', '\t', '\r']).is_empty();
+        if is_end { length } else { 0 }
+    };
+    let is_closed = source.lines().skip(1).last().is_some_and(|line| run(line) >= fence.length);
+    let mut lines: Vec<String> = block.split('\n').map(str::to_owned).collect();
+    let last = lines.iter().rposition(|line| !line.is_empty()).filter(|last| is_closed && *last > 0);
+    let longest = lines[1..last.unwrap_or(lines.len())].iter().map(|line| run(line)).max().unwrap_or(0);
+    if longest >= fence.length {
+        let own = fence.char.to_string();
+        let more = own.repeat(longest + 1 - fence.length);
+        for line in [Some(0), last].into_iter().flatten() {
+            let at = lines[line].find(fence.char).unwrap_or(0);
+            lines[line].insert_str(at, &more);
+        }
+    }
+    lines.join("\n")
 }
 
 /// What someone typed may look like the end of the marker that it is in.
@@ -332,7 +358,9 @@ fn collect(doc: &Doc, id: Id, edits: &mut Vec<Edit>) {
             }
             return;
         }
-        if doc[id].dirty {
+        // Words that would end the code change its fence too, which is not a part of them.
+        let is_code = matches!(doc.kind(id), Kind::CodeBlock { fence: Some(_), .. }) && doc.has_dirty(id);
+        if doc[id].dirty || is_code && print_node(doc, id) != print_spanned(doc, id) {
             // The newlines at its end stay: the metadata's edit may start there.
             let end = last_char(source, span.start, span.end);
             let mut text = print_node(doc, id);

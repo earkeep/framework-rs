@@ -134,6 +134,27 @@ fn lines_pasted_into_code_stay_lines() {
     assert_eq!(d.now(), "A\n\n```\ncode one\n\n    two\n  three here\n```\n\nB\n");
 }
 #[test]
+fn a_fence_pasted_into_code_does_not_end_it() {
+    let d = edit("A\n\n```rust\ncode here\n```\n\nB\n");
+    d.caret_after("code");
+    d.paste("\n```\nfn a() {}\n````\n");
+    d.settle();
+    let text = "A\n\n`````rust\ncode\n```\nfn a() {}\n````\n here\n`````\n\nB\n";
+    assert_eq!(d.now(), text);
+    // It is read as it was written, and goes on so.
+    let d = edit(text);
+    d.caret_after("fn a()");
+    d.keys("b");
+    d.settle();
+    assert_eq!(d.now(), text.replace("a()", "a()b"));
+    // What cannot end it leaves the fence as it is.
+    let d = edit("~~~\ncode here\n~~~\n");
+    d.caret_after("code");
+    d.paste("\n```\n~~~ no end\n    ~~~\n");
+    d.settle();
+    assert_eq!(d.now(), "~~~\ncode\n```\n~~~ no end\n    ~~~\n here\n~~~\n");
+}
+#[test]
 fn what_is_pasted_after_all_was_deleted_starts_the_file() {
     for before in ["One.\n", "One.\n\nTwo.\n", "- a\n- b\n"] {
         for settle in [false, true] {
