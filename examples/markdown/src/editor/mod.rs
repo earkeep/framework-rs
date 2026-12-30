@@ -238,7 +238,15 @@ impl Editor {
     fn adopt(&mut self, doc: Doc) {
         let at = self.selection.map(|s| (follow(&self.doc, &doc, s.anchor), follow(&self.doc, &doc, s.focus)));
         let near = self.follow_caret_block(&doc);
+        let is_empty_code = |doc: &Doc, id: Id| matches!(doc.kind(id), Kind::CodeBlock { .. }) && is_blank(doc, id);
+        let home = self.selection.and_then(|s| line_of(&self.doc, s.focus.node));
+        let line = self.empty_line().filter(|_| home.is_some_and(|home| is_empty_code(&self.doc, home)));
         self.adopt_near(doc, at, near);
+        // In a list or a quote as well.
+        let line = line.and_then(|at| self.lines_in_file().nth(at)).filter(|id| is_empty_code(&self.doc, *id));
+        if let Some(line) = line {
+            self.caret_into(line);
+        }
     }
     /// `at` is where the selection goes, as [`index_of`] counts.
     fn adopt_at(&mut self, doc: Doc, at: Option<(usize, usize)>) {
@@ -303,14 +311,20 @@ impl Editor {
         edits.extend(self.front_edit());
         splice::apply(&self.base, &edits).unwrap_or_else(|e| unreachable!("the printer's edits never overlap: {e}"))
     }
+    /// The line with the caret among those in the file, if it is empty. No other needs to be named.
+    fn empty_line(&self) -> Option<usize> {
+        let line = line_of(&self.doc, self.selection.filter(|s| s.is_caret())?.focus.node)?;
+        if !is_blank(&self.doc, line) {
+            return None;
+        }
+        self.lines_in_file().position(|id| id == line)
+    }
+    fn lines_in_file(&self) -> impl Iterator<Item = Id> {
+        lines(&self.doc).into_iter().filter(|id| !self.is_gone(*id) && !is_opened(&self.doc, *id))
+    }
     fn snapshot(&self) -> Step {
         let caret = self.selection.map(|s| index_of(&self.doc, s.focus));
-        // Only an empty block needs to be named.
-        let top = self.selection.map(|s| self.top_of(s.focus.node)).filter(|top| is_blank(&self.doc, *top));
-        let block = top.filter(|top| !self.is_gone(*top)).and_then(|top| {
-            let tops = self.doc.children(ROOT);
-            Some(tops[..tops.iter().position(|id| *id == top)?].iter().filter(|id| !self.is_gone(**id)).count())
-        });
+        let block = self.empty_line();
         Step { text: self.text().into(), caret, line: None, block }
     }
     fn record(&mut self, made: Made, before: Option<usize>) {
@@ -367,12 +381,7 @@ impl Editor {
             return;
         }
         self.settle_caret();
-        // The line that this step opened goes with it.
-        let line = self.selection.map(|s| self.doc.block_of(s.focus.node)).filter(|_| self.history.opened_line());
-        if let Some(line) = line.filter(|line| self.is_gone(*line)) {
-            opened::remove(&mut self.doc, line);
-            self.selection = None;
-        }
+        self.drop_opened_line();
         let step = self.history.undo();
         self.restore(step);
     }
@@ -381,6 +390,7 @@ impl Editor {
             return;
         }
         self.settle_caret();
+        self.drop_opened_line();
         let step = self.history.redo();
         self.restore(step);
     }
@@ -389,6 +399,14 @@ impl Editor {
     }
     pub fn can_redo(&self) -> bool {
         self.mode != Mode::View && self.history.can_redo()
+    }
+    /// The line that a step opened goes with it, or it would stay beside those of the next one.
+    fn drop_opened_line(&mut self) {
+        let line = self.selection.map(|s| self.doc.block_of(s.focus.node)).filter(|_| self.history.opened_line());
+        if let Some(line) = line.filter(|line| self.is_gone(*line)) {
+            opened::remove(&mut self.doc, line);
+            self.selection = None;
+        }
     }
     /// What was typed since the last save shows its `#` and `*`, and no longer does when it is read again. So the caret
     /// is at another place there.
@@ -407,7 +425,7 @@ impl Editor {
         let doc = self.read();
         let shown: usize = doc.walk(ROOT).into_iter().map(|id| place::drawn(&doc, id).len()).sum();
         self.adopt_at(doc, step.caret.map(|at| at.min(shown)).map(|at| (at, at)));
-        if let Some(&block) = step.block.and_then(|at| self.doc.children(ROOT).get(at)) {
+        if let Some(block) = step.block.and_then(|at| self.lines_in_file().nth(at)) {
             self.caret_into(block);
         }
         if let Some((at, words)) = step.line {
@@ -482,6 +500,8 @@ fn prose_of(text: &str) -> String {
     let front = frontmatter::find(text).map_or(0, |f| f.end);
     let end = match endmatter::find(text, front) {
         Found::None => text.len(),
+        // The blank line before it stays, or it would underline what is typed there.
+        Found::Ok(metadata) if text[..metadata.start].ends_with("\n\n") => metadata.start - 1,
         Found::Ok(metadata) => metadata.start,
         Found::Unreadable { start, .. } => start,
     };

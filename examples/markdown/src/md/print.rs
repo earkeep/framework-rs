@@ -105,15 +105,27 @@ fn unclosed(inside: &str, close: &str) -> String {
 
 /// What a line of code has before it: the `>` of the quotes and the indent of the items that it is
 /// in, and its own indent.
-pub(super) fn before_code(doc: &Doc, code: Id) -> String {
+pub fn before_code(doc: &Doc, code: Id) -> String {
     let start = doc[code].span.map_or(0, |s| s.start);
     let before = &doc.source[line_start(&doc.source, start)..start];
     before.chars().map(|c| if matches!(c, '>' | ' ' | '\t') { c } else { ' ' }).collect()
 }
 
+/// Whether a run is where the first line of code goes that has only its opening fence.
+pub fn is_on_fence(doc: &Doc, run: Id) -> bool {
+    let is_fenced = doc.parent(run).is_some_and(|p| matches!(doc.kind(p), Kind::CodeBlock { fence: Some(_), .. }));
+    is_fenced && doc[run].span.is_some_and(|s| line_start(&doc.source, s.start) != s.start)
+}
+
 /// Code with the changed lines behind what is before them in the file. The others stay as they are.
 fn respell_code(doc: &Doc, run: Id, original: &str, value: &str) -> String {
     let code = doc.parent(run).filter(|_| doc[run].span.is_some());
+    if let Some(code) = code.filter(|_| is_on_fence(doc, run) && !value.is_empty()) {
+        let before = before_code(doc, code);
+        let line =
+            |line: &str| if line.is_empty() { format!("\n{}", before.trim_end()) } else { format!("\n{before}{line}") };
+        return value.split('\n').map(line).collect();
+    }
     let Some(before) = code.map(|code| before_code(doc, code)).filter(|b| !b.is_empty()) else { return value.into() };
     // The newline before the fence ends the last line, and starts none.
     let end = if is_before_fence(doc, run) { "\n" } else { "" };

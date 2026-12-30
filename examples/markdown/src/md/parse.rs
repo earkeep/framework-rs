@@ -113,10 +113,15 @@ fn editable_code(doc: &mut Doc, code: Id) {
     let Kind::CodeBlock { fence, value, .. } = &doc[code].kind else { return };
     let (source, span) = (doc.source.clone(), doc[code].span.expect("it was read"));
     let (is_fenced, count) = (fence.is_some(), value.matches('\n').count());
-    let start = match source[span.start..].find('\n') {
-        Some(line) if is_fenced => span.start + line + 1,
-        None if is_fenced => return,
-        _ => span.start,
+    let start = if is_fenced {
+        source[span.start..].find('\n').map(|line| span.start + line + 1).filter(|start| *start <= span.end)
+    } else {
+        Some(span.start)
+    };
+    let Some(start) = start else {
+        // Only the fence is there. What is typed gets a line below it.
+        let run = doc.add(Kind::text(""), span.end, span.end);
+        return doc.set_children(code, vec![run]);
     };
     let end = source[start..].split_inclusive('\n').take(count).map(str::len).sum::<usize>() + start;
     // Without a fence after it the last newline is not the code's own.
@@ -126,7 +131,7 @@ fn editable_code(doc: &mut Doc, code: Id) {
         value.pop();
         end -= usize::from(source[..end].ends_with('\n'));
     }
-    if end > span.end || start > end || !is_closed && value.is_empty() {
+    if end > span.end || start > end || !is_fenced && value.is_empty() {
         return;
     }
     // Of a line of spaces in a list Markdown has nothing, but it is the indent of what is typed next.

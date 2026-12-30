@@ -171,7 +171,7 @@ fn a_file_may_have_anything_else_in_it() {
 
 #[test]
 fn code_that_goes_on_to_the_end_of_the_file_is_closed() {
-    for (file, whole) in [("One.\n\n```\na\nb\n", "One.\n\n```\na\nb\n```\n"), ("```\nb", "```\nb\n```")] {
+    for (file, whole) in [("One.\n\n```\na\nb\n", "One.\n\n```\na\nb\n```\n"), ("```\nb", "```\nb\n```\n")] {
         let d = edit(file);
         d.caret_after("b");
         type_read(&d, "\n```\n");
@@ -236,4 +236,103 @@ fn undo_and_redo_go_all_the_way_across_fences() {
             assert_eq!(d.now(), last, "{pressed:?} done again");
         }
     }
+}
+
+#[test]
+fn code_that_is_only_its_opening_fence_can_be_typed_into() {
+    // The file, the line of its code, and the file with `x` in it, with an empty line, and with two pasted ones.
+    let cases = [
+        ("One.\n\n```\n", 1, "One.\n\n```\nx\n", "One.\n\n```\n\n", "One.\n\n```\np\nq\n"),
+        ("```js", 0, "```js\nx", "```js\n\n", "```js\np\nq"),
+        ("~~~\n", 0, "~~~\nx\n", "~~~\n\n", "~~~\np\nq\n"),
+        ("- one\n\n  ```\n", 1, "- one\n\n  ```\n  x\n", "- one\n\n  ```\n\n", "- one\n\n  ```\n  p\n  q\n"),
+        ("- ```\n- two\n", 0, "- ```\n  x\n- two\n", "- ```\n\n- two\n", "- ```\n  p\n  q\n- two\n"),
+        ("> ```\n", 0, "> ```\n> x\n", "> ```\n>\n", "> ```\n> p\n> q\n"),
+        ("> ```\n\nBelow.\n", 0, "> ```\n> x\n\nBelow.\n", "> ```\n>\n\nBelow.\n", "> ```\n> p\n> q\n\nBelow.\n"),
+    ];
+    for (file, code, typed, entered, pasted) in cases {
+        for saves in [false, true] {
+            let open = || {
+                let d = edit(file);
+                d.caret_in_line(code, 0);
+                d
+            };
+            let undone = |d: &Desk| {
+                d.press("cmd+z");
+                assert_eq!(d.now(), file, "one step");
+                // The caret is in the code again.
+                d.keys("x");
+                assert_eq!(d.now(), typed);
+            };
+            let save = |d: &Desk| {
+                if saves {
+                    d.settle()
+                }
+            };
+            let d = open();
+            type_read(&d, "x");
+            save(&d);
+            assert_eq!(d.now(), typed);
+            type_read(&d, "y");
+            assert_eq!(d.now(), typed.replace('x', "xy"));
+            d.times(2, "Backspace");
+            if !saves {
+                assert_eq!(d.now(), file, "all of it taken back");
+            }
+
+            let d = open();
+            type_read(&d, "\n");
+            save(&d);
+            assert_eq!(d.now(), entered);
+            undone(&d);
+            let d = open();
+            type_read(&d, "\n");
+            save(&d);
+            type_read(&d, "x");
+            assert_eq!(d.now().trim_end(), typed.trim_end(), "in the line that Enter opened");
+
+            let d = open();
+            d.paste("p\nq");
+            save(&d);
+            assert_eq!(d.now(), pasted);
+            undone(&d);
+        }
+    }
+    let d = edit("One.\n\n```\n");
+    d.caret_in_line(1, 0);
+    type_read(&d, "x");
+    d.press("cmd+z");
+    assert_eq!(d.now(), "One.\n\n```\n");
+    d.keys("y");
+    assert_eq!(d.now(), "One.\n\n```\ny\n");
+}
+
+#[test]
+fn a_fence_below_the_opening_one_leaves_the_code() {
+    for (file, whole) in [("One.\n\n```\n", "One.\n\n```\n```\n"), ("```js", "```js\n```\n"), ("~~~\n\n", "~~~\n~~~\n")]
+    {
+        let d = edit(file);
+        d.focus();
+        d.change(|e| e.caret_to_end());
+        type_read(&d, &format!("{}\n", if file.starts_with('~') { "~~~" } else { "```" }));
+        assert_eq!(d.now(), whole);
+        type_read(&d, "z");
+        assert_eq!(d.now(), format!("{whole}\nz\n"));
+        // Undone and done again, the caret is after what comes back.
+        d.press("cmd+z");
+        d.press("cmd+shift+z");
+        d.keys("q");
+        assert_eq!(d.now(), format!("{whole}\nzq\n"));
+    }
+}
+
+#[test]
+fn a_comment_stays_beside_code_that_is_only_a_fence() {
+    let start = format!("{{==Two==}}{{>>hm<<}}{{#c1}}.\n\n```{NOTES}");
+    let d = edit(&start);
+    d.caret_in_line(1, 0);
+    type_read(&d, "x");
+    d.settle();
+    assert_eq!(d.read(|e| e.notes()).len(), 1);
+    assert!(d.read(|e| e.text()).contains("\n```\nx\n\n---\ncomments:"), "{:?}", d.read(|e| e.text()));
 }

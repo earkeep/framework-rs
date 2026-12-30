@@ -13,7 +13,7 @@ pub struct Step {
     /// The line with the caret, and among which blocks it is, where `text` is without it: a fence just typed would be read
     /// with all that is below it as code. An empty one is a line that the step opened.
     pub line: Option<(usize, Rc<str>)>,
-    /// The empty block with the caret, among the blocks of `text`. No count of bytes says which side of it.
+    /// The empty line with the caret, among the lines of `text`. No count of bytes says which side of it.
     pub block: Option<usize>,
 }
 
@@ -87,6 +87,9 @@ impl History {
     }
     pub fn opened_line(&self) -> bool {
         self.present.line.as_ref().is_some_and(|(_, words)| words.is_empty())
+    }
+    pub fn place_block(&mut self, block: Option<usize>) {
+        self.present.block = block;
     }
     /// Where the caret of this step is once its file is read again.
     pub fn place_caret(&mut self, caret: Option<usize>) {

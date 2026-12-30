@@ -17,7 +17,7 @@ use crate::md::{
     node::ROOT,
     opened::{self, is_blank, is_opened},
     parse,
-    print::{closing_fence, is_before_fence, print_node},
+    print::{before_code, closing_fence, is_before_fence, is_on_fence, print_node},
 };
 
 /// What a word processor would make a rule of.
@@ -583,8 +583,12 @@ impl Editor {
             self.name_suggestions();
             let mark = fence.char.to_string().repeat(fence.length);
             let (mut text, end) = self.text_with(run, &kept);
-            let mark = if kept.is_empty() { mark } else { format!("\n{mark}") };
+            let is_below = kept.is_empty() && text[..end].ends_with('\n');
+            let mark = if is_below { mark } else { format!("\n{mark}") };
             text.insert_str(end, &mark);
+            if text.len() == end + mark.len() {
+                text.push('\n');
+            }
             let end = end + mark.len();
             self.read_with(text, end)
         };
@@ -600,12 +604,37 @@ impl Editor {
         self.update_slash();
         true
     }
+    /// Enter in code that has only its opening fence: the first line of it.
+    fn line_below_fence(&mut self, run: Id) {
+        let Some(code) = self.doc.parent(run) else { return };
+        self.name_suggestions();
+        let before = self.caret_index();
+        let (mut text, end) = self.text_with(run, "");
+        // What is below may begin as the line that was tried does.
+        let start = text[..end].rfind('\n').map_or(0, |i| i + 1);
+        let line = format!("{}\n", before_code(&self.doc, code).trim_end());
+        let is_last = end == text.len() && start < end;
+        let (at, line) = if is_last { (end, format!("\n{line}")) } else { (start, line) };
+        text.insert_str(at, &line);
+        self.read_with(text, at);
+        let is_it = |id: &Id| {
+            matches!(self.doc.kind(*id), Kind::CodeBlock { .. }) && self.doc[*id].span.is_some_and(|s| s.start < at)
+        };
+        if let Some(code) = self.doc.walk(ROOT).into_iter().rfind(is_it) {
+            self.caret_into(code);
+        }
+        self.record(Made::Break, before);
+        self.update_slash();
+    }
     /// A new line of code. Nowhere else has the editor one that is not a block.
     pub fn line_in_code(&mut self) {
         if self.mode != Mode::Edit || !self.metadata_ok {
             return;
         }
         let Some(at) = self.caret_run() else { return };
+        if is_on_fence(&self.doc, at.node) && self.doc.text(at.node).is_empty() {
+            return self.line_below_fence(at.node);
+        }
         // Markdown has no empty line at the end of code without a fence: it would be gone with the next save.
         let is_bare = matches!(self.doc.kind(self.doc.block_of(at.node)), Kind::CodeBlock { fence: None, .. });
         if is_bare && self.doc.text(at.node)[at.offset..].trim().is_empty() {
