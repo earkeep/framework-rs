@@ -5,6 +5,13 @@
 
 use std::rc::Rc;
 
+/// Before which of the top blocks a line is, or in which of them, if that is a quote, and before which of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LineAt {
+    pub top: usize,
+    pub in_quote: Option<usize>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Step {
     pub text: Rc<str>,
@@ -12,7 +19,7 @@ pub struct Step {
     pub caret: Option<usize>,
     /// The line with the caret, and among which blocks it is, where `text` is without it: a fence just typed would be read
     /// with all that is below it as code. An empty one is a line that the step opened.
-    pub line: Option<(usize, Rc<str>)>,
+    pub line: Option<(LineAt, Rc<str>)>,
     /// The empty line with the caret, among the lines of `text`. No count of bytes says which side of it.
     pub block: Option<usize>,
 }
@@ -78,11 +85,11 @@ impl History {
     }
 
     /// The same step, with the line that the caret is in kept beside the text.
-    pub fn hold_line(&mut self, text: Rc<str>, line: (usize, Rc<str>)) {
+    pub fn hold_line(&mut self, text: Rc<str>, line: (LineAt, Rc<str>)) {
         (self.present.text, self.present.line) = (text, Some(line));
     }
     /// This step opened an empty line there, which is not in the text.
-    pub fn open_line(&mut self, at: usize) {
+    pub fn open_line(&mut self, at: LineAt) {
         self.present.line = Some((at, "".into()));
     }
     pub fn opened_line(&self) -> bool {

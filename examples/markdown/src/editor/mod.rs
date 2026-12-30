@@ -429,11 +429,19 @@ impl Editor {
             self.caret_into(block);
         }
         if let Some((at, words)) = step.line {
-            let line = opened::paragraph_at(&mut self.doc, at);
-            if let Some(run) = place::first_text(&self.doc, line) {
+            let line = match at.in_quote {
+                None => Some(opened::paragraph_at(&mut self.doc, at.top)),
+                Some(child) => self.doc.children(ROOT).get(at.top).copied().and_then(|quote| {
+                    let after = *self.doc.children(quote).get(child.checked_sub(1)?)?;
+                    opened::paragraph_in(&mut self.doc, quote, after)
+                }),
+            };
+            if let Some(run) = line.and_then(|line| place::first_text(&self.doc, line)) {
                 let _ = edit::insert_text(&mut self.doc, run, 0, &words);
             }
-            self.caret_into(line);
+            if let Some(line) = line {
+                self.caret_into(line);
+            }
         }
         self.waits = true;
         self.update_slash();

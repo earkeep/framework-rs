@@ -336,3 +336,99 @@ fn a_comment_stays_beside_code_that_is_only_a_fence() {
     assert_eq!(d.read(|e| e.notes()).len(), 1);
     assert!(d.read(|e| e.text()).contains("\n```\nx\n\n---\ncomments:"), "{:?}", d.read(|e| e.text()));
 }
+
+#[test]
+fn the_fourth_enter_leaves_the_code() {
+    // The file, and what is left of it.
+    let closed = |file: &str| (file.to_owned(), file.to_owned());
+    let mut cases = vec![
+        closed("```rust\na\n```\n"),
+        closed("~~~\nx\n\n\na\n~~~\n"),
+        closed("One.\n\n```\n  a\n```\n"),
+        closed("> ```\n> a\n> ```\n"),
+        closed("> One.\n>\n> ```\n> a\n> ```\n>\n> Two.\n"),
+        ("```\na\n".into(), "```\na\n```\n".into()),
+        ("~~~~js\na".into(), "~~~~js\na\n~~~~\n".into()),
+        ("> ```\n> a\n".into(), "> ```\n> a\n> ```\n".into()),
+        ("> ```\n> a\n\nEnd.\n".into(), "> ```\n> a\n> ```\n\nEnd.\n".into()),
+    ];
+    cases.extend(BELOW.map(|below| closed(&format!("```\na\n```\n{below}"))));
+    for (file, whole) in cases {
+        for (saves, spaces) in [(false, ""), (true, ""), (false, " "), (true, "  ")] {
+            let d = edit(&file);
+            d.caret_after("a");
+            for _ in 0..3 {
+                type_read(&d, &format!("\n{spaces}"));
+                if saves {
+                    d.settle();
+                }
+            }
+            let (three, at) = (d.now(), line(&d));
+            assert_ne!(three, whole);
+            type_read(&d, "\n");
+            assert_eq!(d.now(), whole, "{file:?}, saves: {saves}, {spaces:?}");
+            assert_eq!(line(&d), (String::new(), 0));
+
+            // One step brings the empty lines back, and one takes them again.
+            d.press("cmd+z");
+            assert_eq!((d.now(), line(&d)), (three, at), "{file:?}, saves: {saves}, {spaces:?}");
+            d.press("cmd+shift+z");
+            assert_eq!((d.now(), line(&d)), (whole.clone(), (String::new(), 0)));
+            if saves {
+                d.settle();
+            }
+            type_read(&d, "New");
+            let quoted = file.starts_with('>');
+            let new = if quoted { "> ```\n>\n> New\n" } else { "\n\nNew\n" };
+            assert!(d.now().contains(new), "{:?}", d.now());
+            let without = d.now().replacen(if quoted { ">\n> New\n" } else { "\nNew\n" }, "", 1);
+            assert!(without == whole || without.replacen("\n\n", "\n", 1) == whole, "{without:?} of {whole:?}");
+            d.settle();
+            assert_eq!(line(&d), ("New".to_owned(), 3));
+        }
+    }
+}
+
+#[test]
+fn four_enters_in_empty_code_leave_it_empty() {
+    for (file, whole) in [
+        ("```\n```\n", "```\n```\n"),
+        ("```\n", "```\n```\n"),
+        ("~~~js", "~~~js\n~~~\n"),
+        ("> ```\n> ```\n", "> ```\n> ```\n"),
+        ("> ```\n", "> ```\n> ```\n"),
+    ] {
+        for saves in [false, true] {
+            let d = edit(file);
+            d.caret_in_line(0, 0);
+            for i in 0..4 {
+                assert!(d.read(|e| e.is_in_code()), "before press {i} in {file:?}");
+                type_read(&d, "\n");
+                if saves {
+                    d.settle();
+                }
+            }
+            assert_eq!(d.now(), whole, "{file:?}, saves: {saves}");
+            type_read(&d, "z");
+            assert!(d.now().ends_with("z\n") && !d.now().contains("```z"), "{:?}", d.now());
+        }
+    }
+}
+
+#[test]
+fn enter_goes_on_with_code_elsewhere() {
+    // Not at its end, in a list, and with Shift.
+    let d = edit("```\na\n\n\n\nb\n```\n");
+    d.caret_after("a\n\n\n");
+    type_read(&d, "\n");
+    assert_eq!(d.now(), "```\na\n\n\n\n\nb\n```\n");
+    let d = edit("- ```\n  a\n  ```\n");
+    d.caret_after("a");
+    type_read(&d, "\n\n\n\nb");
+    assert_eq!(d.now(), "- ```\n  a\n\n\n\n  b\n  ```\n");
+    let d = edit("```\na\n```\n");
+    d.caret_after("a");
+    d.times(5, "shift+Enter");
+    d.keys("b");
+    assert_eq!(d.now(), "```\na\n\n\n\n\nb\n```\n");
+}

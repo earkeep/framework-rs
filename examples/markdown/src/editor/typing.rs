@@ -12,9 +12,9 @@ use crate::md::{
     edit::{self, Caret, marker_around, next_group},
     endmatter::SUGGESTIONS,
     format::{self, Closing, erase_empty, list_from, rule_from, split_block, type_formatted, unlist},
-    history::Made,
+    history::{LineAt, Made},
     keys::{self, Press, Reach},
-    node::ROOT,
+    node::{Fence, ROOT},
     opened::{self, is_blank, is_opened},
     parse,
     print::{before_code, closing_fence, is_before_fence, is_on_fence, print_node},
@@ -541,7 +541,7 @@ impl Editor {
         let with = std::mem::replace(&mut self.doc, without);
         let place = self.follow_caret_block(&read);
         self.doc = with;
-        self.history.hold_line(text.into(), (place.unwrap_or(0), words.into()));
+        self.history.hold_line(text.into(), (LineAt { top: place.unwrap_or(0), in_quote: None }, words.into()));
     }
     /// Enter after an opening fence: a block of code.
     fn code_from(&mut self, block: Id) -> bool {
@@ -558,30 +558,46 @@ impl Editor {
         self.update_slash();
         true
     }
-    /// Enter after a closing fence at the end of code: a line after the block.
+    /// What stays of code that Enter at its end leaves: all but a closing fence there, or but the empty lines that three
+    /// presses before have made.
+    fn code_to_leave(&self, code: Id, run: Id, fence: &Fence) -> Option<String> {
+        let (before, after) = self.split_block_text(code);
+        if !matches!(&*after, "" | "\n") {
+            return None;
+        }
+        let start = before.rfind('\n').map_or(0, |i| i + 1);
+        if closing_fence(&before[start..], fence.char) >= fence.length {
+            return Some(before[..start].to_owned());
+        }
+        let words = before.trim_end_matches([' ', '\t', '\n']);
+        let ends = before[words.len()..].matches('\n').count();
+        // The first press below a fence alone has made the line that the caret is in.
+        let made = usize::from(words.is_empty() && !is_before_fence(&self.doc, run) && !is_on_fence(&self.doc, run));
+        // The last line with words keeps the spaces at its end.
+        let end = before[words.len()..].find('\n').map_or(before.len(), |i| words.len() + i + 1);
+        (ends + made >= 3).then(|| if words.is_empty() { String::new() } else { before[..end].to_owned() })
+    }
+    /// Enter at the end of code that is done: a line after the block. In an item there is no place for one that stays
+    /// when the file is read again.
     fn leave_code(&mut self, code: Id) -> bool {
         let Kind::CodeBlock { fence: Some(fence), .. } = *self.doc.kind(code) else { return false };
         let &[run] = self.doc.children(code) else { return false };
-        let is_top = self.doc.parent(code) == Some(ROOT);
-        if self.mode != Mode::Edit || !self.metadata_ok || !is_top || !self.split_block_text(code).1.trim().is_empty() {
+        let Some(parent) = self.doc.parent(code) else { return false };
+        let is_quote =
+            self.doc.parent(parent) == Some(ROOT) && matches!(self.doc.kind(parent), Kind::Blockquote { .. });
+        if self.mode != Mode::Edit || !self.metadata_ok || parent != ROOT && !is_quote {
             return false;
         }
-        let value = self.doc.text(run);
-        let lines = value.strip_suffix('\n').unwrap_or(value);
-        let start = lines.rfind('\n').map_or(0, |i| i + 1);
-        if closing_fence(&lines[start..], fence.char) < fence.length {
-            return false;
-        }
-        let is_closed = is_before_fence(&self.doc, run);
-        let kept = lines[..if is_closed { start } else { start.saturating_sub(1) }].to_owned();
+        let Some(mut kept) = self.code_to_leave(code, run, &fence) else { return false };
         let before = self.caret_index();
-        let code = if is_closed {
+        let code = if is_before_fence(&self.doc, run) {
             edit::rewrite(&mut self.doc, run, kept);
             Some(code)
         } else {
-            // It went on to the end of the file until now.
+            // It went on to the end of the file or of the quote until now.
+            kept.truncate(kept.strip_suffix('\n').map_or(kept.len(), str::len));
             self.name_suggestions();
-            let mark = fence.char.to_string().repeat(fence.length);
+            let mark = format!("{}{}", before_code(&self.doc, code), fence.char.to_string().repeat(fence.length));
             let (mut text, end) = self.text_with(run, &kept);
             let is_below = kept.is_empty() && text[..end].ends_with('\n');
             let mark = if is_below { mark } else { format!("\n{mark}") };
@@ -590,19 +606,34 @@ impl Editor {
                 text.push('\n');
             }
             let end = end + mark.len();
-            self.read_with(text, end)
+            self.read_with(text, end);
+            self.code_before(end)
         };
-        let line = code.and_then(|code| opened::paragraph_after(&mut self.doc, code));
+        let holder = code.and_then(|code| self.doc.parent(code));
+        let line = code.zip(holder).and_then(|(code, holder)| match holder {
+            ROOT => opened::paragraph_after(&mut self.doc, code),
+            quote => opened::paragraph_in(&mut self.doc, quote, code),
+        });
         if let Some(line) = line {
             self.caret_into(line);
         }
         self.record(Made::Break, before);
-        let tops = self.doc.children(ROOT);
-        if let Some(at) = tops.iter().position(|id| Some(*id) == line) {
-            self.history.open_line(tops[..at].iter().filter(|id| !self.is_gone(**id)).count());
+        if let Some(line) = line {
+            let at = |id: Id| {
+                let all = self.doc.children(self.doc.parent(id).unwrap_or(ROOT));
+                all.iter().take_while(|other| **other != id).filter(|id| !self.is_gone(**id)).count()
+            };
+            let top = self.top_of(line);
+            self.history.open_line(LineAt { top: at(top), in_quote: (top != line).then(|| at(line)) });
         }
         self.update_slash();
         true
+    }
+    /// The last block of code that begins before a place in the source.
+    fn code_before(&self, at: usize) -> Option<Id> {
+        self.doc.walk(ROOT).into_iter().rfind(|id| {
+            matches!(self.doc.kind(*id), Kind::CodeBlock { .. }) && self.doc[*id].span.is_some_and(|s| s.start < at)
+        })
     }
     /// Enter in code that has only its opening fence: the first line of it.
     fn line_below_fence(&mut self, run: Id) {
@@ -617,10 +648,7 @@ impl Editor {
         let (at, line) = if is_last { (end, format!("\n{line}")) } else { (start, line) };
         text.insert_str(at, &line);
         self.read_with(text, at);
-        let is_it = |id: &Id| {
-            matches!(self.doc.kind(*id), Kind::CodeBlock { .. }) && self.doc[*id].span.is_some_and(|s| s.start < at)
-        };
-        if let Some(code) = self.doc.walk(ROOT).into_iter().rfind(is_it) {
+        if let Some(code) = self.code_before(at) {
             self.caret_into(code);
         }
         self.record(Made::Break, before);
