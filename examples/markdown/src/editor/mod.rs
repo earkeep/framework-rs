@@ -356,10 +356,12 @@ impl Editor {
     }
 
     pub fn undo(&mut self) {
+        self.settle_caret();
         let step = self.history.undo();
         self.restore(step);
     }
     pub fn redo(&mut self) {
+        self.settle_caret();
         let step = self.history.redo();
         self.restore(step);
     }
@@ -369,12 +371,22 @@ impl Editor {
     pub fn can_redo(&self) -> bool {
         self.mode != Mode::View && self.history.can_redo()
     }
+    /// What was typed since the last save shows its `#` and `*`, and no longer does when it is read again. So the caret
+    /// is at another place there.
+    fn settle_caret(&mut self) {
+        if self.is_changed() {
+            let mut doc = parse(&prose_of(&self.text()));
+            keep_final_spaces(&mut doc);
+            self.history.place_caret(self.selection.map(|s| follow(&self.doc, &doc, s.focus)));
+        }
+    }
     fn restore(&mut self, step: Option<Step>) {
         let Some(step) = step else { return };
         self.close_notes();
         self.take(step.text.to_string());
         let doc = self.read();
-        self.adopt_at(doc, step.caret.map(|at| (at, at)));
+        let shown: usize = doc.walk(ROOT).into_iter().map(|id| place::drawn(&doc, id).len()).sum();
+        self.adopt_at(doc, step.caret.map(|at| at.min(shown)).map(|at| (at, at)));
         self.waits = true;
         self.update_slash();
     }

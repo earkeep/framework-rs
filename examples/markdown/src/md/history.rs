@@ -72,6 +72,10 @@ impl History {
         Some(step)
     }
 
+    /// Where the caret of this step is once its file is read again.
+    pub fn place_caret(&mut self, caret: Option<usize>) {
+        self.present.caret = caret;
+    }
     /// The same step, spelled out: a commit gave its markers their ids.
     pub fn settle(&mut self, step: Step) {
         self.present = step;

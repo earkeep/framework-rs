@@ -286,6 +286,28 @@ mod undo {
         assert_eq!(d.ins(), ["quickly ", "never "]);
     }
     #[test]
+    fn redo_puts_the_caret_after_what_it_brings_back() {
+        // What is typed, what the line shows once it is read again, and all of it with an x after it.
+        let cases = [
+            (" *a*", "Two. a", "One.\n\nTwo. *ax*\n"),
+            ("&amp;", "Two.&", "One.\n\nTwo.&amp;x\n"),
+            ("\n# a", "a", "One.\n\nTwo.\n\n# ax\n"),
+            (" b ", "Two. b ", "One.\n\nTwo. b x\n"),
+        ];
+        for (typed, shown, whole) in cases {
+            let d = edit("One.\n\nTwo.\n");
+            d.caret_after("Two.");
+            d.keys(typed);
+            d.press("cmd+z");
+            d.press("cmd+shift+z");
+            let (line, at) = d.read(|e| e.caret_line()).unwrap_or_else(|| panic!("no caret after {typed:?}"));
+            let text = d.read(|e| desk::text_in(e.doc(), line));
+            assert_eq!((&*text, at), (shown, shown.len()), "after {typed:?}");
+            d.keys("x");
+            assert_eq!(d.now(), whole);
+        }
+    }
+    #[test]
     fn redo_is_gone_once_something_else_is_typed() {
         let d = suggest(NOTE);
         d.caret_after("The launch ");
