@@ -977,6 +977,8 @@ version = "0.1.0"
 dependencies = [
  "earkeep-framework-container",
  "earkeep-framework-reactive",
+ "earkeep-framework-scene",
+ "earkeep-framework-tree",
  "earkeep-framework-view",
  "inventory",
 ]

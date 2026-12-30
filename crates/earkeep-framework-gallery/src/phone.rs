@@ -1,29 +1,25 @@
 //! What a phone lays over the page of an app that has the whole screen, drawn.
-use earkeep_framework::{prelude::*, tree::Covered};
+use earkeep_framework::{prelude::*, stories::phone, tree::Covered};
 
-use crate::vm::Platform;
+use crate::{keyboard::keyboard, vm::Platform};
 
-/// The screen that stories of a whole window have, whichever phone it is, so that nothing moves when one changes it.
-pub const SCREEN: (f32, f32) = (393.0, 852.0);
-
-const IOS: Covered = Covered { top: 59.0, right: 0.0, bottom: 34.0, left: 0.0, keyboard: 0.0 };
-const ANDROID: Covered = Covered { top: 48.0, right: 0.0, bottom: 24.0, left: 0.0, keyboard: 0.0 };
-
-/// What the bars take of the page.
-pub fn covered(platform: Platform) -> Covered {
-    match platform {
-        Platform::Ios => IOS,
-        Platform::Android => ANDROID,
-        Platform::MacOs | Platform::Windows => Covered::default(),
-    }
+/// What the bars take of the page, and the keyboard if it is open.
+pub fn covered(platform: Platform, has_keyboard: bool) -> Covered {
+    let all = match platform {
+        Platform::Ios => phone::IOS,
+        Platform::Android => phone::ANDROID,
+        Platform::MacOs | Platform::Windows => return Covered::default(),
+    };
+    Covered { keyboard: if has_keyboard { all.keyboard } else { 0.0 }, ..all }
 }
 
-/// The bars themselves, which do nothing. They go beside the page, with [`covered`] in its tree.
-pub fn bars(platform: Platform) -> Template {
+/// The bars themselves and the keyboard, which do nothing. They are a page of their own that lies over the story, with
+/// [`covered`] in the tree of the story: its text does not grow with that of the app, and nothing finds it in the app.
+pub fn screen(platform: Platform, has_keyboard: bool, is_dark: bool) -> Template {
     let is_ios = platform == Platform::Ios;
-    let Covered { top, bottom, .. } = covered(platform);
+    let Covered { top, bottom, .. } = covered(platform, has_keyboard);
     template! {
-        <layer style={[TOP, css! { height: {top}px; }, if is_ios { IOS_TOP } else { ANDROID_TOP }]}>
+        <box style={[TOP, css! { height: {top}px; }, if is_ios { IOS_TOP } else { ANDROID_TOP }]}>
             <text style={if is_ios { IOS_TIME } else { ANDROID_TIME }}>"9:41"</text>
             <box style={if is_ios { ISLAND } else { CAMERA }} />
             <box style={SIGNS}>
@@ -31,10 +27,11 @@ pub fn bars(platform: Platform) -> Template {
                 <icon src={wifi()} style={SIGN} />
                 <icon src={battery()} style={BATTERY} />
             </box>
-        </layer>
-        <layer style={[BOTTOM, css! { height: {bottom}px; }]}>
+        </box>
+        {has_keyboard.then(|| keyboard(platform, is_dark))}
+        <box style={[BOTTOM, css! { height: {bottom}px; }]}>
             <box style={if is_ios { IOS_HOME } else { ANDROID_HOME }} />
-        </layer>
+        </box>
     }
 }
 
@@ -54,10 +51,10 @@ fn battery() -> Svg {
     )
 }
 
-// Above open dialogs, as the buttons of a window are. The ink is that of the story.
+// The ink is that of the story.
 const TOP: Style = css! {
-    position: absolute; inset: 0 0 auto 0; z-index: 1000; display: flex; align-items: center;
-    justify-content: space-between; pointer-events: none;
+    position: absolute; inset: 0 0 auto 0; display: flex; align-items: center;
+    justify-content: space-between;
 };
 const IOS_TOP: Style = css! { padding: 0 32px; };
 const ANDROID_TOP: Style = css! { padding: 0 24px; };
@@ -75,8 +72,7 @@ const SIGNS: Style = css! { display: flex; align-items: center; gap: 5px; };
 const SIGN: Style = css! { width: 16px; height: 16px; color: $ink; };
 const BATTERY: Style = css! { width: 26px; height: 14px; color: $ink; };
 const BOTTOM: Style = css! {
-    position: absolute; inset: auto 0 0 0; z-index: 1000; display: flex; justify-content: center; align-items: flex-end;
-    pointer-events: none;
+    position: absolute; inset: auto 0 0 0; display: flex; justify-content: center; align-items: flex-end;
 };
 const IOS_HOME: Style = css! { width: 140px; height: 5px; margin-bottom: 8px; border-radius: 3px; background: $ink; };
 const ANDROID_HOME: Style =

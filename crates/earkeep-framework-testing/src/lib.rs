@@ -20,7 +20,7 @@ use earkeep_framework_container::{Container, MountIn, PropSet, Store};
 use earkeep_framework_lifecycle::{clock, executor};
 use earkeep_framework_reactive as reactive;
 use earkeep_framework_scene::{Image, Point, Scene};
-use earkeep_framework_stories::AnyStory;
+use earkeep_framework_stories::{After, AnyStory, PATIENCE, PAUSE, Page, phone};
 use earkeep_framework_style::Theme;
 use earkeep_framework_tree::{Button, Covered, KeyPress, Modifiers, NodeId, Role, Semantics, TitlebarArea, Tree};
 use earkeep_framework_view::{Root, Template, View, component};
@@ -48,8 +48,17 @@ where
 }
 
 pub fn mount_story(story: AnyStory) -> Ui {
-    let size = story.size.unwrap_or((480.0, 640.0));
-    Ui::new(Store::root("story", |_| ()), story.template, story.stub, size)
+    let has_keyboard = story.window.is_some_and(|w| w.has_keyboard);
+    let size = story.size.unwrap_or(if has_keyboard { phone::SCREEN } else { (480.0, 640.0) });
+    let ui = Ui::new(Store::root("story", |_| ()), story.template, story.stub, size);
+    ui.set_covered(if has_keyboard { phone::IOS } else { Covered::default() });
+    if let Some(scale) = story.text_scale {
+        ui.set_text_scale(scale);
+    }
+    for (i, step) in story.after.iter().enumerate() {
+        ui.take(i + 1, step);
+    }
+    ui
 }
 
 #[doc(hidden)]
@@ -135,6 +144,23 @@ impl Ui {
         earkeep_framework_view::set_keyboard_height(covered.keyboard);
         self.tree.set_covered(covered);
         self.settle();
+    }
+    /// How many times larger than usual the person wants text, as set in the system.
+    pub fn set_text_scale(&self, scale: f32) {
+        self.tree.set_text_scale(scale);
+        self.settle();
+    }
+    /// One step of a story, which may have to wait for something.
+    fn take(&self, number: usize, step: &After) {
+        const AGAIN: Duration = Duration::from_millis(50);
+        self.advance(PAUSE);
+        let end = clock::now() + PATIENCE;
+        while let Err(why) = step(&Page::new(&self.tree)) {
+            assert!(clock::now() < end, "step {number} after the story is shown: {why}");
+            self.advance(AGAIN);
+        }
+        self.settle();
+        self.advance(PAUSE);
     }
     pub fn set_theme(&self, theme: Theme) {
         self.tree.set_theme(theme);

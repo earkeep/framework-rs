@@ -1,8 +1,11 @@
 //! A story is a view in one state: a frame in the gallery and a test at the same time.
 
+mod page;
+pub mod phone;
 mod stub;
 
 pub use inventory;
+pub use page::{After, PATIENCE, PAUSE, Page, Step};
 pub use stub::{Command, Given, StubOf, given};
 
 use std::{any::Any, marker::PhantomData, rc::Rc};
@@ -20,6 +23,8 @@ pub struct Story<V: View> {
     props: Option<V::Props>,
     size: Option<(f32, f32)>,
     window: Option<WholeWindow>,
+    text_scale: Option<f32>,
+    after: Vec<After>,
 }
 
 /// Says that a story is a whole window without a title bar, in which the system's buttons lie over the page.
@@ -27,11 +32,13 @@ pub struct Story<V: View> {
 pub struct WholeWindow {
     /// That of `Window::titlebar_height`, if the app's window has one.
     pub titlebar_height: Option<f32>,
+    /// The keyboard of a phone lies over the page.
+    pub has_keyboard: bool,
 }
 
 impl<V: View> Story<V> {
     fn empty() -> Self {
-        Self { stub: None, fill: vec![], props: None, size: None, window: None }
+        Self { stub: None, fill: vec![], props: None, size: None, window: None, text_scale: None, after: vec![] }
     }
 
     /// The view over a stub of its ViewModel.
@@ -95,18 +102,49 @@ impl<V: View> Story<V> {
     /// It is the whole window of an app that opens it with `Window::without_titlebar`. The gallery then shows the
     /// buttons of macOS or Windows, or the bars of a phone, over it, and gives the page their `env(…)`.
     pub fn without_titlebar(mut self) -> Self {
-        self.window = Some(WholeWindow::default());
+        self.window.get_or_insert_default();
         self
     }
     /// The same for `Window::titlebar_height`.
     pub fn titlebar_height(mut self, height: f32) -> Self {
-        self.window = Some(WholeWindow { titlebar_height: Some(height) });
+        self.window.get_or_insert_default().titlebar_height = Some(height);
+        self
+    }
+    /// It is a whole window on a phone, with the keyboard open over the page, as with `Window::under_keyboard`. Where the
+    /// gallery shows it for a phone, it has the keyboard of iOS or Android, and `env(keyboard-inset-height)` is its
+    /// height. In a test the page is covered as on an iPhone.
+    pub fn with_keyboard(mut self) -> Self {
+        self.window.get_or_insert_default().has_keyboard = true;
+        self
+    }
+
+    /// How many times larger than usual the person wants text. The switch in the gallery does not change it then.
+    pub fn text_scale(mut self, scale: f32) -> Self {
+        self.text_scale = Some(scale);
+        self
+    }
+
+    /// Does something on the page once it is shown, in the gallery and in tests, for a state that the view only comes to
+    /// by itself:
+    ///
+    /// ```ignore
+    /// Story::real::<TestOutside>()
+    ///     .after(|page| page.tap(Role::Button, "New note"))
+    ///     .after(|page| page.type_text("Milk"))
+    /// ```
+    ///
+    /// Each step waits until the page has come to rest after the one before. One that fails is tried again for a while,
+    /// since what it looks for may still be loading, so it should do one thing. If it never works, a test panics and
+    /// the gallery says why.
+    pub fn after(mut self, step: impl Fn(&Page<'_>) -> Step + 'static) -> Self {
+        self.after.push(Rc::new(step));
         self
     }
 
     /// The same state, drawn by another view of the same ViewModel. For comparing proposals.
     pub fn drawn_by<W: View<Vm = V::Vm, Props = V::Props>>(self) -> Story<W> {
-        Story { stub: self.stub, fill: self.fill, props: self.props, size: self.size, window: self.window }
+        let Self { stub, fill, props, size, window, text_scale, after } = self;
+        Story { stub, fill, props, size, window, text_scale, after }
     }
 }
 
@@ -117,11 +155,14 @@ pub struct AnyStory {
     pub size: Option<(f32, f32)>,
     /// If it is a whole window, and not a part of one.
     pub window: Option<WholeWindow>,
+    pub text_scale: Option<f32>,
+    /// What to do on the page once it is shown.
+    pub after: Vec<After>,
 }
 
 impl<V: View> From<Story<V>> for AnyStory {
     fn from(story: Story<V>) -> Self {
-        let Story { stub, fill, props, size, window } = story;
+        let Story { stub, fill, props, size, window, text_scale, after } = story;
         let props = props.or_else(|| {
             // `()` needs no saying.
             (Box::new(()) as Box<dyn Any>).downcast::<V::Props>().ok().map(|p| *p)
@@ -134,7 +175,7 @@ impl<V: View> From<Story<V>> for AnyStory {
             )
         });
         let template = scoped::<V>(props, move |entries| fill.iter().for_each(|f| f(entries)));
-        Self { template, stub, size, window }
+        Self { template, stub, size, window, text_scale, after }
     }
 }
 

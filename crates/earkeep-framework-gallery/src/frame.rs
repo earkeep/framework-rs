@@ -1,13 +1,16 @@
 use std::{
     cell::{Cell, RefCell},
+    collections::VecDeque,
     panic::{AssertUnwindSafe, catch_unwind},
 };
 
 use earkeep_framework::{
     container::Store,
+    lifecycle::clock,
     prelude::*,
     scene::{Point, Rect},
-    stories::WholeWindow,
+    stories::{self, After, WholeWindow},
+    style::Color,
     tree::{Button, Tree},
     view::{Root, dynamic},
 };
@@ -16,6 +19,7 @@ use crate::{
     card::CommentCard,
     comments::{Comment, Spot, Target},
     page::ANCHOR,
+    phone,
     stage::{EDGE, StageViewModel},
     theme::token,
     vm::{GalleryViewModel, Platform, StoryRef},
@@ -38,6 +42,12 @@ pub struct StoryFrame {
     window: Cell<Option<WholeWindow>>,
     /// The system whose controls lie over it.
     platform: Value<Option<Platform>>,
+    /// The bars and the keyboard of a phone, which are a page of their own over that of the story.
+    device: Tree,
+    drawn: RefCell<Option<Root>>,
+    is_dark: Value<bool>,
+    text_scale: Cell<Option<f32>>,
+    after: RefCell<Steps>,
     failed: Value<Option<String>>,
     surface: ElementRef,
     scale: Cell<f32>,
@@ -57,6 +67,18 @@ struct Pin {
     at: Point,
 }
 
+/// What is still to be done on the page of the story.
+#[derive(Default)]
+struct Steps {
+    left: VecDeque<After>,
+    done: usize,
+    /// Not before.
+    next: Duration,
+    /// When the one that fails is given up.
+    end: Option<Duration>,
+}
+const STEP_EVERY: Duration = Duration::from_millis(50);
+
 /// Stories move and scroll on their own, and tell nobody.
 const FOLLOW_EVERY: Duration = Duration::from_millis(200);
 
@@ -68,7 +90,23 @@ impl StoryFrame {
             let store = Store::root("story", |_| ());
             self.window.set(story.window);
             let (platform, window) = (self.platform.clone(), story.window.unwrap_or_default());
-            let controls = dynamic(move || platform.get().map_or(Template::Empty, |p| p.controls(window)));
+            self.text_scale.set(story.text_scale);
+            *self.after.borrow_mut() = Steps { left: story.after.into(), ..Steps::default() };
+            let (on, is_dark) = (platform.clone(), self.is_dark.clone());
+            let drawn = dynamic(move || {
+                let phone = on.get().filter(|p| p.is_phone());
+                phone.map_or(Template::Empty, |p| phone::screen(p, window.has_keyboard, is_dark.get()))
+            });
+            *self.drawn.borrow_mut() = Some(Root::new(&self.device, &store, drawn));
+            let device = self.device.clone();
+            let controls = dynamic(move || match platform.get() {
+                None => Template::Empty,
+                Some(platform) => platform.buttons(window).unwrap_or_else(|| {
+                    template! {
+                        <layer style={DEVICE}><embed style={DEVICE_PAGE} tree={device.clone()} /></layer>
+                    }
+                }),
+            });
             Root::new(&self.tree, &store, Template::Fragment(vec![story.template, controls]))
         }));
         match made {
@@ -83,6 +121,34 @@ impl StoryFrame {
 }
 
 impl StoryFrame {
+    /// Does the next step once the page rests, which it never does before it was seen. Returns whether there are more.
+    fn step(&self) -> bool {
+        let now = clock::now();
+        let step = {
+            let steps = self.after.borrow();
+            let Some(step) = steps.left.front() else { return false };
+            if self.tree.needs_frame() || now < steps.next {
+                return true;
+            }
+            step.clone()
+        };
+        let went = catch_unwind(AssertUnwindSafe(|| step(&stories::Page::new(&self.tree))));
+        let went = went.unwrap_or_else(|_| Err("it panicked".into()));
+        let steps = &mut *self.after.borrow_mut();
+        match went {
+            Ok(()) => {
+                steps.left.pop_front();
+                (steps.done, steps.next, steps.end) = (steps.done + 1, now + stories::PAUSE, None);
+            }
+            Err(why) if now >= *steps.end.get_or_insert(now + stories::PATIENCE) => {
+                steps.left.clear();
+                self.failed.set(Some(format!("Step {} after the story is shown: {why}", steps.done + 1)));
+            }
+            Err(_) => {}
+        }
+        !steps.left.is_empty()
+    }
+
     fn is_mine(&self, comment: &Comment, title: &str) -> bool {
         self.story.get().is_some_and(|s| comment.story == s.0.name && comment.canvas == title)
     }
@@ -170,7 +236,26 @@ impl View for StoryFrame {
         let vm = stage.gallery();
         let tree = self.tree.clone();
         let theme = vm.clone();
-        life.effect(move || tree.set_theme(theme.theme()));
+        let (device, is_dark) = (self.device.clone(), self.is_dark.clone());
+        life.effect(move || {
+            let theme = theme.theme();
+            is_dark.set(theme.dark);
+            // The story shows through what lies over it.
+            device.set_theme(theme.clone().with_color(earkeep_framework::style::token::paper, Color::TRANSPARENT));
+            tree.set_theme(theme);
+        });
+        let (this, size) = (self.clone(), vm.clone());
+        life.effect(move || {
+            let of_all = size.text_scale();
+            this.tree.set_text_scale(this.text_scale.get().unwrap_or(of_all));
+        });
+        let (this, steps) = (self.clone(), life.child());
+        let all = steps.clone();
+        steps.every(STEP_EVERY, move || {
+            if !this.step() {
+                all.end();
+            }
+        });
         let (this, on) = (self.clone(), vm.clone());
         life.effect(move || {
             let shown = this.window.get().zip(on.platform());
@@ -305,6 +390,9 @@ const SURFACE: Style = css! {
 };
 /// The canvas takes the pointer until the story is entered.
 const INERT: Style = css! { pointer-events: none; };
+/// Above open dialogs, as the buttons of a window are.
+const DEVICE: Style = css! { position: absolute; inset: 0; z-index: 1000; pointer-events: none; };
+const DEVICE_PAGE: Style = css! { width: 100%; height: 100%; };
 const GLASS: Style = css! { position: absolute; inset: 0; cursor: crosshair; };
 const UNDER: Style = css! { position: absolute; pointer-events: none; border-radius: 4px; background: #4a9eff14; };
 const UNDER_NAME: Style = css! {

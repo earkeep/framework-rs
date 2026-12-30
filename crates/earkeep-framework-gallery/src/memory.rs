@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     camera::Camera,
     comments::Folder,
-    vm::{Look, Platform, Target},
+    vm::{Look, Platform, Target, TextSize},
 };
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -22,6 +22,7 @@ pub struct Picks {
     /// Whose controls there are on each target, if any.
     pub desktop: Option<Platform>,
     pub phone: Option<Platform>,
+    pub text: TextSize,
     pub cameras: BTreeMap<String, Camera>,
 }
 impl Default for Picks {
@@ -33,6 +34,7 @@ impl Default for Picks {
             target: None,
             desktop: Some(Platform::first_of(Target::Desktop)),
             phone: Some(Platform::first_of(Target::Phone)),
+            text: TextSize::default(),
             cameras: BTreeMap::new(),
         }
     }

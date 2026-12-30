@@ -10,14 +10,13 @@ use earkeep_framework::{
     lifecycle::clock,
     prelude::*,
     scene::{Point, Rect},
-    stories::Titled,
+    stories::{Titled, phone},
 };
 
 use crate::{
     camera::{Camera, Sight},
     grid::{self, Gaps, Layout, Row},
     memory::{Memory, remember},
-    phone,
     search::{Entry, matching},
     vm::{GalleryViewModel, StoryRef, Target},
 };

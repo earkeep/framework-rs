@@ -44,7 +44,11 @@ Story::real::<TestOutside>().size(760.0, 480.0).without_titlebar() // or .titleb
 | Phone, Android | The status bar with the camera, and the gesture bar | `env(safe-area-inset-…)`, `env(titlebar-height)` |
 | Either, None | Nothing, only the app | All of them are 0 |
 
+A story `.with_keyboard()` is a whole window on a phone with the keyboard open over it, as with `Window::under_keyboard()`: that of iOS or Android, light or dark, and `env(keyboard-inset-height)` is its height. In tests `mount_story` covers the page as on an iPhone. `keyboard_height()` is one for the whole program, and stays 0 in the gallery.
+
 What lies over the page does nothing. Stories of a part of the window say nothing and have none.
+
+On a phone there is also a switch for the size of text that the person has set: as usual, 1.3 times and 2 times. A story with a `.text_scale(2.0)` of its own keeps it.
 
 An app that is only made for one of them says so, and the gallery does not offer the other:
 
@@ -57,6 +61,10 @@ run_themes(Rc::new(Themes {
 ```
 
 With UI kits, give `kits` instead of `find` and the two looks, as `examples/disks` does.
+
+## Stories in use
+
+`.after(|page| page.tap(Role::Button, "New note")).after(|page| page.type_text("Milk"))` does something in the story once it is shown, so that a sheet is open or a caret is in a field. It starts when the story is first seen. A step that finds nothing is tried again for 5 seconds, and then the reason is shown in place of the story.
 
 ## Changes to the source
 

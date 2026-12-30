@@ -14,6 +14,8 @@ homepage.workspace = true
 [dependencies]
 earkeep-framework-reactive.workspace = true
 earkeep-framework-container.workspace = true
+earkeep-framework-scene.workspace = true
+earkeep-framework-tree.workspace = true
 earkeep-framework-view.workspace = true
 inventory.workspace = true
 

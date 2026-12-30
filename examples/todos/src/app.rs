@@ -100,6 +100,7 @@ stories! {
     title: "Screens/Todos",
     rows: {
         "The app": [whole_app, one_left_to_do, editing],
+        "On a phone": [typing],
         "Nothing to show": [empty, being_read, damaged],
     },
 }
@@ -108,6 +109,16 @@ stories! {
 #[story]
 pub fn whole_app() -> Story<TodoApp> {
     Story::real::<TestOutside>().size(760.0, 480.0).without_titlebar()
+}
+
+/// With the keyboard open on a phone, and something written.
+#[story]
+pub fn typing() -> Story<TodoApp> {
+    whole_app()
+        .with_keyboard()
+        .size(393.0, 852.0)
+        .after(|page| page.tap(Role::TextBox, "New todo"))
+        .after(|page| page.type_text("Call the bank"))
 }
 
 /// The window over made-up todos, in a state that one would have to wait or click for.

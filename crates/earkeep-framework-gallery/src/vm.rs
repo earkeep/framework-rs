@@ -124,6 +124,33 @@ impl Target {
     }
 }
 
+/// How large the person has text in the settings of the phone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextSize {
+    #[default]
+    Normal,
+    Large,
+    Largest,
+}
+impl TextSize {
+    pub const ALL: [Self; 3] = [Self::Normal, Self::Large, Self::Largest];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Normal => "Normal text",
+            Self::Large => "Large text",
+            Self::Largest => "Largest text",
+        }
+    }
+    /// The last is the largest of Android. An iPhone goes to 1.35 in its usual setting, and further in Accessibility.
+    pub fn scale(self) -> f32 {
+        match self {
+            Self::Normal => 1.0,
+            Self::Large => 1.3,
+            Self::Largest => 2.0,
+        }
+    }
+}
+
 /// Whose controls lie over the stories of whole windows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Platform {
@@ -151,6 +178,9 @@ impl Platform {
             Self::Android => "Android",
         }
     }
+    pub(crate) fn is_phone(self) -> bool {
+        matches!(self, Self::Ios | Self::Android)
+    }
     /// What it takes of a whole window.
     pub(crate) fn takes(self, window: WholeWindow) -> (TitlebarArea, Covered) {
         let height = window.titlebar_height;
@@ -160,14 +190,14 @@ impl Platform {
             // The app's own bar is as high as it asked for, and there are no buttons in it.
             Self::Ios | Self::Android => TitlebarArea { height: height.unwrap_or(0.0), left: 0.0, right: 0.0 },
         };
-        (area, phone::covered(self))
+        (area, phone::covered(self, window.has_keyboard))
     }
-    /// What lies over a whole window. It does nothing.
-    pub(crate) fn controls(self, window: WholeWindow) -> Template {
+    /// The buttons that lie over a whole window, which do nothing. On a phone it is [`phone::screen`] instead.
+    pub(crate) fn buttons(self, window: WholeWindow) -> Option<Template> {
         match self {
-            Self::MacOs => System::MacOs.buttons(window.titlebar_height),
-            Self::Windows => System::Windows.buttons(window.titlebar_height),
-            Self::Ios | Self::Android => phone::bars(self),
+            Self::MacOs => Some(System::MacOs.buttons(window.titlebar_height)),
+            Self::Windows => Some(System::Windows.buttons(window.titlebar_height)),
+            Self::Ios | Self::Android => None,
         }
     }
 }
@@ -241,6 +271,10 @@ pub trait GalleryViewModel {
     /// Whose controls whole windows have, or nothing for the page alone. Each target has its own.
     fn platform(&self) -> Option<Platform>;
     fn set_platform(&self, platform: Option<Platform>);
+    fn text_size(&self) -> TextSize;
+    fn set_text_size(&self, size: TextSize);
+    /// How many times larger text is for that. Only phones have the setting.
+    fn text_scale(&self) -> f32;
     /// What the stories are drawn with.
     fn theme(&self) -> Theme;
     /// The names of the kits to switch between.
@@ -279,6 +313,7 @@ pub struct GalleryVm {
     target: Value<Target>,
     desktop: Value<Option<Platform>>,
     phone: Value<Option<Platform>>,
+    text_size: Value<TextSize>,
     themes: Rc<Themes>,
     memory: Rc<dyn Memory>,
     reload: Rc<Reload>,
@@ -320,6 +355,7 @@ impl GalleryVm {
             target: Value::new(target),
             desktop: Value::new(picks.desktop),
             phone: Value::new(picks.phone),
+            text_size: Value::new(picks.text),
             themes,
             memory,
             store,
@@ -339,7 +375,9 @@ impl GalleryVm {
             let (canvas, look) = (this.canvas().map(|t| t.title.clone()), this.look().get());
             let kit = this.themes.kits.get(this.kit()).map(|k| k.name.to_owned());
             let (target, desktop, phone) = (Some(this.target.get()), this.desktop.get(), this.phone.get());
+            let text = this.text_size.get();
             remember(&*this.memory, |p| {
+                p.text = text;
                 (p.canvas, p.look, p.kit) = (canvas, look, kit);
                 (p.target, p.desktop, p.phone) = (target, desktop, phone);
             });
@@ -455,6 +493,15 @@ impl GalleryViewModel for GalleryVm {
     }
     fn set_platform(&self, platform: Option<Platform>) {
         self.platform_of(self.target.get()).set(platform);
+    }
+    fn text_size(&self) -> TextSize {
+        self.text_size.get()
+    }
+    fn set_text_size(&self, size: TextSize) {
+        self.text_size.set(size);
+    }
+    fn text_scale(&self) -> f32 {
+        if self.target() == Target::Phone { self.text_size.get().scale() } else { 1.0 }
     }
     fn theme(&self) -> Theme {
         self.themes.theme()

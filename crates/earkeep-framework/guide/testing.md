@@ -29,6 +29,19 @@ fn new() -> Story<Badge> {
 
 `earkeep_framework::testing::check_all_stories(light, dark)` in a test draws every story in both themes and fails for text with too little contrast (below 3 to 1), controls too small to hit, controls without a name, and views that panic.
 
+A state that a view only comes to by itself is made by doing something on the page. Each step runs once the page rests after the one before, and is tried again for a while if what it looks for is not there yet:
+
+```ignore
+Story::real::<TestOutside>()
+    .without_titlebar()
+    .with_keyboard() // The keyboard of a phone lies over the page: `env(keyboard-inset-height)`.
+    .text_scale(2.0) // The size of text that the person has set.
+    .after(|page| page.tap(Role::Button, "New note"))
+    .after(|page| page.type_text("Milk"))
+```
+
+There are also `tap_text`, `focus` and `press`. If a step never works, a test panics and the gallery shows why.
+
 ## The gallery
 
 A second binary shows them:

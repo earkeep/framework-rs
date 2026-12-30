@@ -433,3 +433,43 @@ fn says_how_the_new_build_goes_and_gives_way_to_it() {
     settle(&ui);
     assert_eq!(restart::asked(), Some("/new/gallery".into()));
 }
+
+/// The story `typing`, on each phone, and with text in every size.
+#[test]
+fn a_story_on_a_phone_has_the_keyboard_and_is_used() {
+    use earkeep_framework::style::Color;
+    let (ui, _) = open("Todos");
+    ui.by_role(Role::Button, "Phone").click();
+    ui.resize(1500.0, 1000.0);
+    settle(&ui);
+    ui.press("/");
+    ui.by_role(Role::TextBox, "Search stories").type_text("typing");
+    ui.press("Enter");
+    settle(&ui);
+    let drawn = || format!("{:?}", ui.scene());
+    let has = |color: u32| drawn().contains(&format!("{:?}", Color::hex(color)));
+    // It is typed only once the story is seen.
+    ui.advance(Duration::from_secs(3));
+    assert!(drawn().contains("Call the bank"));
+    for (name, light, dark) in
+        [("Phone with iOS", 0xe2e3_e8ff, 0x2b2b_2eff), ("Phone with Android", 0xeeed_f4ff, 0x1e1f_25ff)]
+    {
+        ui.by_role(Role::Button, name).click();
+        for (look, back) in [("Light", light), ("Dark", dark)] {
+            ui.by_role(Role::Button, look).click();
+            settle(&ui);
+            assert!(has(back), "{name}, {look}");
+            shot(&ui, &format!("keyboard-{}-{look}.png", name.rsplit(' ').next().unwrap()));
+        }
+    }
+    ui.by_role(Role::Button, "Largest text").click();
+    settle(&ui);
+    assert!(drawn().contains("Call the bank"), "what was done stays");
+    shot(&ui, "largest-text.png");
+    ui.by_role(Role::Button, "None: only the app").click();
+    settle(&ui);
+    assert!(!has(0x1e1f_25ff), "only the app");
+    ui.by_role(Role::Button, "Desktop").click();
+    settle(&ui);
+    assert!(!ui.has_role(Role::Button, "Largest text"));
+}

@@ -14,7 +14,7 @@ use crate::{
     search::parts,
     stage::{Choice, MARGIN, ROW_LABEL, SET_PADDING, StageViewModel},
     theme::token,
-    vm::{CanvasRow, GalleryViewModel, Look, Platform, StoryRef, Target},
+    vm::{CanvasRow, GalleryViewModel, Look, Platform, StoryRef, Target, TextSize},
 };
 
 const SHORTCUTS: [(&[&str], &str); 17] = [
@@ -279,6 +279,16 @@ impl Gallery {
                         >{platform.map_or("None", Platform::name)}</button>
                     }).collect::<Vec<_>>()}
                 </box>
+                {(vm.target() == Target::Phone).then(|| template! {
+                    <box style={PILLS} role="group" label="Text size">
+                        {TextSize::ALL.into_iter().zip([12.0_f32, 15.0, 18.0]).map(|(size, px)| template! {
+                            <button
+                                style={[PILL, css! { font-size: {px}px; }, if vm.text_size() == size { CHOSEN } else { Style::NONE }]}
+                                label={size.name()} checked={vm.text_size() == size} on:click={|_| vm.set_text_size(size)}
+                            >"A"</button>
+                        }).collect::<Vec<_>>()}
+                    </box>
+                })}
             </box></box>
         }
     }

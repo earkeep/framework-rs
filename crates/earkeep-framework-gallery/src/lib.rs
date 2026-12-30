@@ -9,6 +9,7 @@ mod finder;
 mod frame;
 mod grid;
 mod icons;
+mod keyboard;
 pub mod memory;
 mod page;
 mod phone;
@@ -22,7 +23,7 @@ pub use camera::{Camera, Sight};
 pub use page::Gallery;
 pub use stage::{StageStub, StageViewModel, StageVm};
 pub use theme::token::{dark, light};
-pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Kit, Look, Platform, Target, Themes};
+pub use vm::{GalleryStub, GalleryViewModel, GalleryVm, Kit, Look, Platform, Target, TextSize, Themes};
 
 use std::sync::OnceLock;
 
