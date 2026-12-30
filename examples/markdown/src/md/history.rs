@@ -10,6 +10,11 @@ pub struct Step {
     pub text: Rc<str>,
     /// As a count of the bytes shown before it, which means the same in each version of the file.
     pub caret: Option<usize>,
+    /// The line with the caret, and among which blocks it is, where `text` is without it: a fence just typed would be read
+    /// with all that is below it as code. An empty one is a line that the step opened.
+    pub line: Option<(usize, Rc<str>)>,
+    /// The empty block with the caret, among the blocks of `text`. No count of bytes says which side of it.
+    pub block: Option<usize>,
 }
 
 /// What made a step. Only one like it can continue it.
@@ -39,7 +44,7 @@ impl History {
     pub fn record(&mut self, made: Made, before: Option<usize>, after: Step) {
         let goes_on = self.last == Some(made) && made != Made::Note && before.is_some() && before == self.present.caret;
         if !goes_on {
-            self.past.push(Step { text: self.present.text.clone(), caret: before.or(self.present.caret) });
+            self.past.push(Step { caret: before.or(self.present.caret), ..self.present.clone() });
         }
         self.present = after;
         self.last = Some(made);
@@ -72,13 +77,25 @@ impl History {
         Some(step)
     }
 
+    /// The same step, with the line that the caret is in kept beside the text.
+    pub fn hold_line(&mut self, text: Rc<str>, line: (usize, Rc<str>)) {
+        (self.present.text, self.present.line) = (text, Some(line));
+    }
+    /// This step opened an empty line there, which is not in the text.
+    pub fn open_line(&mut self, at: usize) {
+        self.present.line = Some((at, "".into()));
+    }
+    pub fn opened_line(&self) -> bool {
+        self.present.line.as_ref().is_some_and(|(_, words)| words.is_empty())
+    }
     /// Where the caret of this step is once its file is read again.
     pub fn place_caret(&mut self, caret: Option<usize>) {
         self.present.caret = caret;
     }
     /// The same step, spelled out: a commit gave its markers their ids.
     pub fn settle(&mut self, step: Step) {
-        self.present = step;
+        let line = self.present.line.take().filter(|(_, words)| words.is_empty());
+        self.present = Step { line, ..step };
         self.last = None;
     }
     /// Someone else wrote to the file, so every step is of another one.

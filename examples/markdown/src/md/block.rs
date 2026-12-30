@@ -97,7 +97,8 @@ fn is_thematic(rest: &str) -> bool {
     let Some(first @ ('*' | '_' | '-')) = rest.chars().next() else { return false };
     rest.chars().all(|c| c == first || c == ' ' || c == '\t') && rest.matches(first).count() >= 3
 }
-fn opening_fence(rest: &str) -> Option<(char, usize)> {
+/// The character and the length of the fence that a line without an indent starts code with.
+pub fn opening_fence(rest: &str) -> Option<(char, usize)> {
     let first @ ('`' | '~') = rest.chars().next()? else { return None };
     let length = run_of(rest, first);
     (length >= 3 && !(first == '`' && rest[length..].contains('`'))).then_some((first, length))

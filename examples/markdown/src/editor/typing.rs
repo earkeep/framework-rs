@@ -3,10 +3,12 @@
 use super::{
     Editor, Mode, Pos, Selection,
     place::{Step, edge_of, first_text, is_hidden, pieces, shown_children, step, text_of, to_text},
+    prose_of,
     rewrite::Marks,
 };
 use crate::md::{
     Doc, Id, Kind, Mark,
+    block::opening_fence,
     edit::{self, Caret, marker_around, next_group},
     endmatter::SUGGESTIONS,
     format::{self, Closing, erase_empty, list_from, rule_from, split_block, type_formatted, unlist},
@@ -14,6 +16,8 @@ use crate::md::{
     keys::{self, Press, Reach},
     node::ROOT,
     opened::{self, is_blank, is_opened},
+    parse,
+    print::{closing_fence, is_before_fence, print_node},
 };
 
 /// What a word processor would make a rule of.
@@ -418,7 +422,13 @@ impl Editor {
         self.selection = Some(Selection::at(at));
         let block = self.doc.block_of(at.node);
         if matches!(self.doc.kind(block), Kind::CodeBlock { .. }) {
-            return self.line_in_code();
+            if !self.leave_code(block) {
+                self.line_in_code();
+            }
+            return;
+        }
+        if self.code_from(block) {
+            return;
         }
         let parent = self.doc.parent(block);
         let is_item = |p: &Id| {
@@ -487,6 +497,108 @@ impl Editor {
         if let Some(next) = next {
             self.show(next);
         }
+    }
+    /// The fence that a paragraph with the caret at its end is, and nothing else, with the only run it has.
+    fn typed_fence(&self, block: Id) -> Option<(Id, String)> {
+        let doc = &self.doc;
+        let is_paragraph = *doc.kind(block) == Kind::Paragraph && doc.parent(block) == Some(ROOT);
+        let &[run] = doc.children(block) else { return None };
+        if self.mode != Mode::Edit || !self.metadata_ok || !is_paragraph || !doc.kind(run).is_text() {
+            return None;
+        }
+        let words = print_node(doc, block).trim_end().to_owned();
+        let is_fence = !words.contains('\n') && opening_fence(&words).is_some();
+        (is_fence && self.split_block_text(block).1.is_empty()).then_some((run, words))
+    }
+    /// The file as it would be with other words in a run, and where those end.
+    fn text_with(&self, run: Id, words: &str) -> (String, usize) {
+        let text = |words: String| {
+            let mut doc = self.doc.clone();
+            edit::rewrite(&mut doc, run, words);
+            self.text_of(&doc)
+        };
+        let (own, longer) = (text(words.to_owned()), text(format!("{words}x")));
+        let end = own.bytes().zip(longer.bytes()).take_while(|(a, b)| a == b).count();
+        (own, end)
+    }
+    /// Goes on with a file whose block that ends at `end` was just made.
+    fn read_with(&mut self, text: String, end: usize) -> Option<Id> {
+        self.close_notes();
+        self.take(text);
+        let doc = self.read();
+        self.adopt_at(doc, None);
+        let mut tops = self.doc.children(ROOT).iter().copied();
+        tops.find(|top| self.doc[*top].span.is_some_and(|s| s.start < end && end <= s.end))
+    }
+    /// Undo is to bring back the line with a fence, and not all that is below it as code.
+    pub(super) fn hold_fence(&mut self) {
+        let Some(at) = self.selection.filter(|s| s.is_caret()).map(|s| s.focus) else { return };
+        let Some((run, words)) = self.typed_fence(self.doc.block_of(at.node)) else { return };
+        let mut without = self.doc.clone();
+        edit::rewrite(&mut without, run, String::new());
+        let text = self.text_of(&without);
+        let read = parse(&prose_of(&text));
+        let with = std::mem::replace(&mut self.doc, without);
+        let place = self.follow_caret_block(&read);
+        self.doc = with;
+        self.history.hold_line(text.into(), (place.unwrap_or(0), words.into()));
+    }
+    /// Enter after an opening fence: a block of code.
+    fn code_from(&mut self, block: Id) -> bool {
+        let Some((run, words)) = self.typed_fence(block) else { return false };
+        let Some((char, length)) = opening_fence(&words) else { return false };
+        self.hold_fence();
+        self.name_suggestions();
+        let before = self.caret_index();
+        let (text, end) = self.text_with(run, &format!("{words}\n{}", char.to_string().repeat(length)));
+        if let Some(code) = self.read_with(text, end) {
+            self.caret_into(code);
+        }
+        self.record(Made::Break, before);
+        self.update_slash();
+        true
+    }
+    /// Enter after a closing fence at the end of code: a line after the block.
+    fn leave_code(&mut self, code: Id) -> bool {
+        let Kind::CodeBlock { fence: Some(fence), .. } = *self.doc.kind(code) else { return false };
+        let &[run] = self.doc.children(code) else { return false };
+        let is_top = self.doc.parent(code) == Some(ROOT);
+        if self.mode != Mode::Edit || !self.metadata_ok || !is_top || !self.split_block_text(code).1.trim().is_empty() {
+            return false;
+        }
+        let value = self.doc.text(run);
+        let lines = value.strip_suffix('\n').unwrap_or(value);
+        let start = lines.rfind('\n').map_or(0, |i| i + 1);
+        if closing_fence(&lines[start..], fence.char) < fence.length {
+            return false;
+        }
+        let is_closed = is_before_fence(&self.doc, run);
+        let kept = lines[..if is_closed { start } else { start.saturating_sub(1) }].to_owned();
+        let before = self.caret_index();
+        let code = if is_closed {
+            edit::rewrite(&mut self.doc, run, kept);
+            Some(code)
+        } else {
+            // It went on to the end of the file until now.
+            self.name_suggestions();
+            let mark = fence.char.to_string().repeat(fence.length);
+            let (mut text, end) = self.text_with(run, &kept);
+            let mark = if kept.is_empty() { mark } else { format!("\n{mark}") };
+            text.insert_str(end, &mark);
+            let end = end + mark.len();
+            self.read_with(text, end)
+        };
+        let line = code.and_then(|code| opened::paragraph_after(&mut self.doc, code));
+        if let Some(line) = line {
+            self.caret_into(line);
+        }
+        self.record(Made::Break, before);
+        let tops = self.doc.children(ROOT);
+        if let Some(at) = tops.iter().position(|id| Some(*id) == line) {
+            self.history.open_line(tops[..at].iter().filter(|id| !self.is_gone(**id)).count());
+        }
+        self.update_slash();
+        true
     }
     /// A new line of code. Nowhere else has the editor one that is not a block.
     pub fn line_in_code(&mut self) {

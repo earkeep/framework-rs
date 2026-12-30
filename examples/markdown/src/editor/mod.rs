@@ -26,13 +26,14 @@ pub use slash::Slash;
 use crate::md::{
     Doc, Id, Kind,
     commit::{commit_provisional, has_provisional, inline_ids, prune},
+    edit,
     endmatter::{self, Endmatter, Found},
     flush::{Answer, Outcome, flush},
     format::{Inline, takes_no_caret},
     frontmatter::{self, Field, Frontmatter},
     history::{History, Made, Step},
     node::ROOT,
-    opened::{is_blank, is_opened, keep_final_spaces},
+    opened::{self, is_blank, is_opened, keep_final_spaces},
     parse,
     print::collect_edits,
     splice::{self, Edit, diff},
@@ -98,7 +99,7 @@ pub struct Editor {
 
 impl Editor {
     pub fn new(text: &str, hash: &str, mode: Mode, author: Author) -> Self {
-        let step = Step { text: text.into(), caret: None };
+        let step = Step { text: text.into(), caret: None, line: None, block: None };
         let mut editor = Self {
             doc: Doc::new(""),
             mode,
@@ -304,7 +305,13 @@ impl Editor {
     }
     fn snapshot(&self) -> Step {
         let caret = self.selection.map(|s| index_of(&self.doc, s.focus));
-        Step { text: self.text().into(), caret }
+        // Only an empty block needs to be named.
+        let top = self.selection.map(|s| self.top_of(s.focus.node)).filter(|top| is_blank(&self.doc, *top));
+        let block = top.filter(|top| !self.is_gone(*top)).and_then(|top| {
+            let tops = self.doc.children(ROOT);
+            Some(tops[..tops.iter().position(|id| *id == top)?].iter().filter(|id| !self.is_gone(**id)).count())
+        });
+        Step { text: self.text().into(), caret, line: None, block }
     }
     fn record(&mut self, made: Made, before: Option<usize>) {
         let step = self.snapshot();
@@ -357,6 +364,12 @@ impl Editor {
 
     pub fn undo(&mut self) {
         self.settle_caret();
+        // The line that this step opened goes with it.
+        let line = self.selection.map(|s| self.doc.block_of(s.focus.node)).filter(|_| self.history.opened_line());
+        if let Some(line) = line.filter(|line| self.history.can_undo() && self.is_gone(*line)) {
+            opened::remove(&mut self.doc, line);
+            self.selection = None;
+        }
         let step = self.history.undo();
         self.restore(step);
     }
@@ -374,6 +387,7 @@ impl Editor {
     /// What was typed since the last save shows its `#` and `*`, and no longer does when it is read again. So the caret
     /// is at another place there.
     fn settle_caret(&mut self) {
+        self.hold_fence();
         if self.is_changed() {
             let mut doc = parse(&prose_of(&self.text()));
             keep_final_spaces(&mut doc);
@@ -387,6 +401,16 @@ impl Editor {
         let doc = self.read();
         let shown: usize = doc.walk(ROOT).into_iter().map(|id| place::drawn(&doc, id).len()).sum();
         self.adopt_at(doc, step.caret.map(|at| at.min(shown)).map(|at| (at, at)));
+        if let Some(&block) = step.block.and_then(|at| self.doc.children(ROOT).get(at)) {
+            self.caret_into(block);
+        }
+        if let Some((at, words)) = step.line {
+            let line = opened::paragraph_at(&mut self.doc, at);
+            if let Some(run) = place::first_text(&self.doc, line) {
+                let _ = edit::insert_text(&mut self.doc, run, 0, &words);
+            }
+            self.caret_into(line);
+        }
         self.waits = true;
         self.update_slash();
     }

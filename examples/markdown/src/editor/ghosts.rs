@@ -86,7 +86,10 @@ impl Editor {
             }
             let kind = self.doc.kind(top);
             let quote = matches!(kind, Kind::Blockquote { .. });
-            if (quote || matches!(kind, Kind::Heading { .. })) && caret && is_blank(&self.doc, top) {
+            if (quote || matches!(kind, Kind::Heading { .. } | Kind::CodeBlock { .. }))
+                && caret
+                && is_blank(&self.doc, top)
+            {
                 out.push(ghost(vec![], vec![], true, true, None));
             }
             if quote {

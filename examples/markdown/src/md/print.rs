@@ -70,17 +70,20 @@ pub fn print_node(doc: &Doc, id: Id) -> String {
     }
 }
 
+/// The length of the closing fence that a line of code would be, or 0.
+pub fn closing_fence(line: &str, char: char) -> usize {
+    let rest = line.trim_start_matches(' ');
+    let length = rest.len() - rest.trim_start_matches(char).len();
+    let is_end = line.len() - rest.len() < 4 && rest[length..].trim_matches([' ', '\t', '\r']).is_empty();
+    if is_end { length } else { 0 }
+}
+
 /// Code with a line that would end it gets a longer fence.
 fn fenced(doc: &Doc, code: Id, fence: &Fence) -> String {
     let block = print_spanned(doc, code);
-    let run = |line: &str| {
-        let rest = line.trim_start_matches(' ');
-        let length = rest.len() - rest.trim_start_matches(fence.char).len();
-        let is_end = line.len() - rest.len() < 4 && rest[length..].trim_matches([' ', '\t', '\r']).is_empty();
-        if is_end { length } else { 0 }
-    };
     let texts = doc.children(code).iter().map(|run| doc.text(*run));
-    let longest = texts.flat_map(|text| text.split('\n')).map(run).max().unwrap_or(0);
+    let longest =
+        texts.flat_map(|text| text.split('\n')).map(|line| closing_fence(line, fence.char)).max().unwrap_or(0);
     if longest < fence.length {
         return block;
     }
@@ -388,6 +391,9 @@ pub fn collect_edits(doc: &Doc) -> Vec<Edit> {
         if !pending.is_empty() {
             if followed && stays(is_top, at).trim().is_empty() {
                 pending.push_str("\n\n");
+            } else if followed && source[at..].strip_prefix('\n').is_some_and(|rest| !rest.starts_with('\n')) {
+                // Without a blank line they would go on in what is below, or it would underline them.
+                pending.push('\n');
             }
             edits.push(Edit { start: at, end: at, text: std::mem::take(pending), label: "opened" });
         }
@@ -425,7 +431,7 @@ fn is_in_code(doc: &Doc, run: Id) -> bool {
 }
 
 /// Whether code goes on after a run, with the fence that closes it.
-fn is_before_fence(doc: &Doc, run: Id) -> bool {
+pub fn is_before_fence(doc: &Doc, run: Id) -> bool {
     let end = |id: Id| doc[id].span.map(|s| s.end);
     let code = doc.parent(run).filter(|p| matches!(doc.kind(*p), Kind::CodeBlock { fence: Some(_), .. }));
     code.is_some_and(|code| end(run) < end(code))

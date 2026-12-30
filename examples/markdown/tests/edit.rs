@@ -261,7 +261,7 @@ mod undo {
     use super::*;
 
     fn at(text: &str, caret: impl Into<Option<usize>>) -> Step {
-        Step { text: Rc::from(text), caret: caret.into() }
+        Step { text: Rc::from(text), caret: caret.into(), line: None, block: None }
     }
 
     #[test]

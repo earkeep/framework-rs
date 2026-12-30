@@ -1,6 +1,6 @@
 //! Markdown and CriticMarkup: reading, editing and writing back only what changed.
 
-mod block;
+pub(crate) mod block;
 pub mod commit;
 pub mod edit;
 pub mod endmatter;
