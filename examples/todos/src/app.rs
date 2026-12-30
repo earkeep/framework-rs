@@ -116,6 +116,7 @@ pub fn whole_app() -> Story<TodoApp> {
 pub fn typing() -> Story<TodoApp> {
     whole_app()
         .with_keyboard()
+        .under_keyboard()
         .size(393.0, 852.0)
         .after(|page| page.tap(Role::TextBox, "New todo"))
         .after(|page| page.type_text("Call the bank"))

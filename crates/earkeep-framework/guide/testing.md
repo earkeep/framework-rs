@@ -34,7 +34,8 @@ A state that a view only comes to by itself is made by doing something on the pa
 ```ignore
 Story::real::<TestOutside>()
     .without_titlebar()
-    .with_keyboard() // The keyboard of a phone lies over the page: `env(keyboard-inset-height)`.
+    .with_keyboard() // The keyboard of a phone is open, and the page ends above it.
+    .under_keyboard() // It lies over the page, as with `Window::under_keyboard`: `env(keyboard-inset-height)`.
     .text_scale(2.0) // The size of text that the person has set.
     .after(|page| page.tap(Role::Button, "New note"))
     .after(|page| page.type_text("Milk"))

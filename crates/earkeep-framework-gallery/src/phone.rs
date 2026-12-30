@@ -1,24 +1,33 @@
 //! What a phone lays over the page of an app that has the whole screen, drawn.
-use earkeep_framework::{prelude::*, stories::phone, tree::Covered};
+use earkeep_framework::{
+    prelude::*,
+    stories::{WholeWindow, phone},
+    tree::Covered,
+};
 
-use crate::{keyboard::keyboard, vm::Platform};
+use crate::{keyboard::keyboard, theme::token, vm::Platform};
 
-/// What the bars take of the page, and the keyboard if it is open.
-pub fn covered(platform: Platform, has_keyboard: bool) -> Covered {
-    let all = match platform {
+/// The bars, and the keyboard when it is open.
+fn all(platform: Platform) -> Covered {
+    match platform {
         Platform::Ios => phone::IOS,
         Platform::Android => phone::ANDROID,
-        Platform::MacOs | Platform::Windows => return Covered::default(),
-    };
-    Covered { keyboard: if has_keyboard { all.keyboard } else { 0.0 }, ..all }
+        Platform::MacOs | Platform::Windows => Covered::default(),
+    }
+}
+/// How much lower the page is for the keyboard, and what the phone lays over it.
+pub fn covered(platform: Platform, window: WholeWindow) -> (f32, Covered) {
+    window.on(all(platform))
 }
 
-/// The bars themselves and the keyboard, which do nothing. They are a page of their own that lies over the story, with
-/// [`covered`] in the tree of the story: its text does not grow with that of the app, and nothing finds it in the app.
-pub fn screen(platform: Platform, has_keyboard: bool, is_dark: bool) -> Template {
+/// The bars themselves and the keyboard, which do nothing. They are a page of their own that lies over that of the
+/// story, which has [`covered`]: its text does not grow with that of the app, and nothing finds it in the app.
+pub fn screen(platform: Platform, window: WholeWindow, is_dark: bool) -> Template {
     let is_ios = platform == Platform::Ios;
-    let Covered { top, bottom, .. } = covered(platform, has_keyboard);
+    let Covered { top, bottom, .. } = all(platform);
+    let (lower, _) = covered(platform, window);
     template! {
+        <box style={[BELOW, css! { height: {lower}px; }]} />
         <box style={[TOP, css! { height: {top}px; }, if is_ios { IOS_TOP } else { ANDROID_TOP }]}>
             <text style={if is_ios { IOS_TIME } else { ANDROID_TIME }}>"9:41"</text>
             <box style={if is_ios { ISLAND } else { CAMERA }} />
@@ -28,7 +37,7 @@ pub fn screen(platform: Platform, has_keyboard: bool, is_dark: bool) -> Template
                 <icon src={battery()} style={BATTERY} />
             </box>
         </box>
-        {has_keyboard.then(|| keyboard(platform, is_dark))}
+        {window.has_keyboard.then(|| keyboard(platform, is_dark))}
         <box style={[BOTTOM, css! { height: {bottom}px; }]}>
             <box style={if is_ios { IOS_HOME } else { ANDROID_HOME }} />
         </box>
@@ -51,6 +60,8 @@ fn battery() -> Svg {
     )
 }
 
+/// What is seen behind the keyboard where the page ends above it, as its corners are round.
+const BELOW: Style = css! { position: absolute; inset: auto 0 0 0; background: $behind; };
 // The ink is that of the story.
 const TOP: Style = css! {
     position: absolute; inset: 0 0 auto 0; display: flex; align-items: center;

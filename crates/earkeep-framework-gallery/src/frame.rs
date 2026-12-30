@@ -46,6 +46,8 @@ pub struct StoryFrame {
     device: Tree,
     drawn: RefCell<Option<Root>>,
     is_dark: Value<bool>,
+    /// By how much the keyboard makes the page of the story lower.
+    lower: Value<f32>,
     text_scale: Cell<Option<f32>>,
     after: RefCell<Steps>,
     failed: Value<Option<String>>,
@@ -95,17 +97,11 @@ impl StoryFrame {
             let (on, is_dark) = (platform.clone(), self.is_dark.clone());
             let drawn = dynamic(move || {
                 let phone = on.get().filter(|p| p.is_phone());
-                phone.map_or(Template::Empty, |p| phone::screen(p, window.has_keyboard, is_dark.get()))
+                phone.map_or(Template::Empty, |p| phone::screen(p, window, is_dark.get()))
             });
             *self.drawn.borrow_mut() = Some(Root::new(&self.device, &store, drawn));
-            let device = self.device.clone();
-            let controls = dynamic(move || match platform.get() {
-                None => Template::Empty,
-                Some(platform) => platform.buttons(window).unwrap_or_else(|| {
-                    template! {
-                        <layer style={DEVICE}><embed style={DEVICE_PAGE} tree={device.clone()} /></layer>
-                    }
-                }),
+            let controls = dynamic(move || {
+                platform.get().and_then(|platform| platform.buttons(window)).unwrap_or(Template::Empty)
             });
             Root::new(&self.tree, &store, Template::Fragment(vec![story.template, controls]))
         }));
@@ -179,6 +175,14 @@ impl StoryFrame {
         }
     }
 
+    /// The page ends where the keyboard begins. The border is that of the phone then.
+    fn above_keyboard(&self) -> Style {
+        match self.lower.get() {
+            0.0 => Style::NONE,
+            lower => css! { bottom: {lower}px; border-color: transparent; border-radius: 12px 12px 0 0; },
+        }
+    }
+
     /// A point of the gallery's window in the story's.
     fn within(&self, p: Point) -> Point {
         let (r, scale) = (self.surface.bounds().unwrap_or_default(), self.scale.get());
@@ -241,7 +245,9 @@ impl View for StoryFrame {
             let theme = theme.theme();
             is_dark.set(theme.dark);
             // The story shows through what lies over it.
-            device.set_theme(theme.clone().with_color(earkeep_framework::style::token::paper, Color::TRANSPARENT));
+            let paper = earkeep_framework::style::token::paper;
+            let behind = theme.color(&paper);
+            device.set_theme(theme.clone().with_color(paper, Color::TRANSPARENT).with_color(token::behind, behind));
             tree.set_theme(theme);
         });
         let (this, size) = (self.clone(), vm.clone());
@@ -259,9 +265,10 @@ impl View for StoryFrame {
         let (this, on) = (self.clone(), vm.clone());
         life.effect(move || {
             let shown = this.window.get().zip(on.platform());
-            let (area, covered) = shown.map(|(window, platform)| platform.takes(window)).unwrap_or_default();
+            let (area, (lower, covered)) = shown.map(|(window, platform)| platform.takes(window)).unwrap_or_default();
             this.tree.set_titlebar(area);
             this.tree.set_covered(covered);
+            this.lower.set(lower);
             this.platform.set(shown.map(|(_, platform)| platform));
         });
         let (this, all, seen) = (self.clone(), life.clone(), vm.clone());
@@ -333,10 +340,13 @@ impl View for StoryFrame {
                     Some(text) => template! { <text style={FAILED}>{text}</text> },
                     None => template! {
                         <embed
-                            style={[SURFACE, if stage.entered() == Some(story) { Style::NONE } else { INERT }]}
+                            style={[SURFACE, self.above_keyboard(), if stage.entered() == Some(story) { Style::NONE } else { INERT }]}
                             focusable={stage.entered() == Some(story)}
                             label={entry.label} tree={self.tree.clone()} ref={self.surface}
                         />
+                        {self.platform.get().filter(|p| p.is_phone()).map(|_| template! {
+                            <embed style={[SURFACE, INERT]} tree={self.device.clone()} />
+                        })}
                     },
                 }}
                 {vm.commenting().then(|| self.glass(&vm))}
@@ -390,9 +400,6 @@ const SURFACE: Style = css! {
 };
 /// The canvas takes the pointer until the story is entered.
 const INERT: Style = css! { pointer-events: none; };
-/// Above open dialogs, as the buttons of a window are.
-const DEVICE: Style = css! { position: absolute; inset: 0; z-index: 1000; pointer-events: none; };
-const DEVICE_PAGE: Style = css! { width: 100%; height: 100%; };
 const GLASS: Style = css! { position: absolute; inset: 0; cursor: crosshair; };
 const UNDER: Style = css! { position: absolute; pointer-events: none; border-radius: 4px; background: #4a9eff14; };
 const UNDER_NAME: Style = css! {

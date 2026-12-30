@@ -48,10 +48,14 @@ where
 }
 
 pub fn mount_story(story: AnyStory) -> Ui {
-    let has_keyboard = story.window.is_some_and(|w| w.has_keyboard);
-    let size = story.size.unwrap_or(if has_keyboard { phone::SCREEN } else { (480.0, 640.0) });
-    let ui = Ui::new(Store::root("story", |_| ()), story.template, story.stub, size);
-    ui.set_covered(if has_keyboard { phone::IOS } else { Covered::default() });
+    let typing = story.window.filter(|w| w.has_keyboard);
+    let (w, h) = story.size.unwrap_or(if typing.is_some() { phone::SCREEN } else { (480.0, 640.0) });
+    let (lower, covered) = typing.map(|w| w.on(phone::IOS)).unwrap_or_default();
+    let ui = Ui::new(Store::root("story", |_| ()), story.template, story.stub, (w, h - lower));
+    ui.set_covered(covered);
+    // An app is told of it, whatever it does to the page.
+    earkeep_framework_view::set_keyboard_height(lower + covered.keyboard);
+    ui.settle();
     if let Some(scale) = story.text_scale {
         ui.set_text_scale(scale);
     }

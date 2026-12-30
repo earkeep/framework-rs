@@ -24,5 +24,7 @@ tokens! {
         soft: color = light_dark("#4a9eff12", "#4a9eff1a"),
         success-soft: color = light_dark("#eef5ec", "#1f281b"),
         danger: color = light_dark("#c0584c", "#e27d71"),
+        // The paper of the story, for what a phone draws behind its keyboard.
+        behind: color = light_dark("#ffffff", "#000000"),
     }
 }

@@ -670,8 +670,8 @@ fn laid_out(all: Rect, by: Covered, titlebar: Titlebar, is_under_keyboard: bool)
     if is_under_keyboard {
         return (all, by);
     }
-    let bottom = if by.keyboard > 0.0 { 0.0 } else { by.bottom };
-    (all.inset([0.0, 0.0, by.keyboard, 0.0]), Covered { bottom, keyboard: 0.0, ..by })
+    let (lower, by) = by.above_keyboard();
+    (all.inset([0.0, 0.0, lower, 0.0]), by)
 }
 
 impl Running {

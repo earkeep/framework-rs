@@ -44,7 +44,7 @@ Story::real::<TestOutside>().size(760.0, 480.0).without_titlebar() // or .titleb
 | Phone, Android | The status bar with the camera, and the gesture bar | `env(safe-area-inset-…)`, `env(titlebar-height)` |
 | Either, None | Nothing, only the app | All of them are 0 |
 
-A story `.with_keyboard()` is a whole window on a phone with the keyboard open over it, as with `Window::under_keyboard()`: that of iOS or Android, light or dark, and `env(keyboard-inset-height)` is its height. In tests `mount_story` covers the page as on an iPhone. `keyboard_height()` is one for the whole program, and stays 0 in the gallery.
+A story `.with_keyboard()` is a whole window on a phone with the keyboard open: that of iOS or Android, light or dark. The page ends above it, as in the app. If the app's `Window` is `under_keyboard()`, the story says so too: the keyboard then lies over the page, and `env(keyboard-inset-height)` is its height. In tests `mount_story` does the same with the size of an iPhone. `keyboard_height()` is one for the whole program, and stays 0 in the gallery.
 
 What lies over the page does nothing. Stories of a part of the window say nothing and have none.
 

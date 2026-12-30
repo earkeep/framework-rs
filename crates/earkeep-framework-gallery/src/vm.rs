@@ -181,8 +181,8 @@ impl Platform {
     pub(crate) fn is_phone(self) -> bool {
         matches!(self, Self::Ios | Self::Android)
     }
-    /// What it takes of a whole window.
-    pub(crate) fn takes(self, window: WholeWindow) -> (TitlebarArea, Covered) {
+    /// What it takes of a whole window: the strip of the title bar, how much lower the page is, and what covers it.
+    pub(crate) fn takes(self, window: WholeWindow) -> (TitlebarArea, (f32, Covered)) {
         let height = window.titlebar_height;
         let area = match self {
             Self::MacOs => System::MacOs.area(height),
@@ -190,7 +190,7 @@ impl Platform {
             // The app's own bar is as high as it asked for, and there are no buttons in it.
             Self::Ios | Self::Android => TitlebarArea { height: height.unwrap_or(0.0), left: 0.0, right: 0.0 },
         };
-        (area, phone::covered(self, window.has_keyboard))
+        (area, phone::covered(self, window))
     }
     /// The buttons that lie over a whole window, which do nothing. On a phone it is [`phone::screen`] instead.
     pub(crate) fn buttons(self, window: WholeWindow) -> Option<Template> {

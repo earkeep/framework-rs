@@ -94,6 +94,14 @@ pub struct Covered {
     /// From the bottom edge, with the bar that is there.
     pub keyboard: f32,
 }
+impl Covered {
+    /// For a page that the keyboard makes lower, where it does not lie over it: by how much, and what still covers the
+    /// page. The keyboard has the bar at the bottom in it.
+    pub fn above_keyboard(self) -> (f32, Self) {
+        let bottom = if self.keyboard > 0.0 { 0.0 } else { self.bottom };
+        (self.keyboard, Self { bottom, keyboard: 0.0, ..self })
+    }
+}
 
 pub(crate) struct Inner {
     pub nodes: SlotMap<NodeId, Node>,

@@ -12,6 +12,7 @@ use std::{any::Any, marker::PhantomData, rc::Rc};
 
 use earkeep_framework_container::MountIn;
 use earkeep_framework_container::{Container, Entries, PropSet, Props, assert_mounts};
+use earkeep_framework_tree::Covered;
 use earkeep_framework_view::{Template, View, scoped};
 
 type Fill = Rc<dyn Fn(&mut Entries)>;
@@ -32,8 +33,18 @@ pub struct Story<V: View> {
 pub struct WholeWindow {
     /// That of `Window::titlebar_height`, if the app's window has one.
     pub titlebar_height: Option<f32>,
-    /// The keyboard of a phone lies over the page.
+    /// The keyboard of a phone is open.
     pub has_keyboard: bool,
+    /// It lies over the page then, and does not make it lower.
+    pub is_under_keyboard: bool,
+}
+impl WholeWindow {
+    /// How much lower the page is on a phone whose bars and open keyboard are `phone`, and what covers it, as in the
+    /// window of an app.
+    pub fn on(self, phone: Covered) -> (f32, Covered) {
+        let phone = Covered { keyboard: if self.has_keyboard { phone.keyboard } else { 0.0 }, ..phone };
+        if self.is_under_keyboard { (0.0, phone) } else { phone.above_keyboard() }
+    }
 }
 
 impl<V: View> Story<V> {
@@ -110,11 +121,16 @@ impl<V: View> Story<V> {
         self.window.get_or_insert_default().titlebar_height = Some(height);
         self
     }
-    /// It is a whole window on a phone, with the keyboard open over the page, as with `Window::under_keyboard`. Where the
-    /// gallery shows it for a phone, it has the keyboard of iOS or Android, and `env(keyboard-inset-height)` is its
-    /// height. In a test the page is covered as on an iPhone.
+    /// It is a whole window on a phone, with the keyboard open. Where the gallery shows it for a phone, it has the
+    /// keyboard of iOS or Android below the page, which is that much lower. In a test it is as on an iPhone.
     pub fn with_keyboard(mut self) -> Self {
         self.window.get_or_insert_default().has_keyboard = true;
+        self
+    }
+    /// The app opens its window with `Window::under_keyboard`: a keyboard lies over the page, and
+    /// `env(keyboard-inset-height)` is its height.
+    pub fn under_keyboard(mut self) -> Self {
+        self.window.get_or_insert_default().is_under_keyboard = true;
         self
     }
 

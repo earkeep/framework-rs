@@ -2,7 +2,11 @@
 
 use std::panic::catch_unwind;
 
-use earkeep_framework::{prelude::*, stories::phone, testing::mount_story};
+use earkeep_framework::{
+    prelude::*,
+    stories::phone,
+    testing::{Ui, mount_story},
+};
 
 /// A list whose button comes late, and a sheet with a field.
 #[derive(Default)]
@@ -28,11 +32,16 @@ impl View for Notes {
                     <input label="Title" bind={self.text.clone()} on:submit={|_| self.is_open.set(false)} />
                 })}
                 <text>{format!("{} of {}", self.text.get(), self.taps.get())}</text>
+                <text style={END}>"End"</text>
             </box>
         }
     }
 }
-const PAGE: Style = css! { display: flex; flex-direction: column; padding-bottom: env(keyboard-inset-height); };
+const PAGE: Style = css! {
+    display: flex; flex-direction: column; height: 100%;
+    padding-bottom: env(keyboard-inset-height);
+};
+const END: Style = css! { margin-top: auto; };
 
 fn notes() -> Story<Notes> {
     Story::plain(())
@@ -78,10 +87,19 @@ fn a_step_that_never_works_says_why() {
 }
 
 #[test]
-fn the_keyboard_covers_the_page_of_its_story_alone() {
-    let ui = mount_story(notes().with_keyboard().into());
+fn the_keyboard_is_over_the_page_of_its_story_or_below_it() {
+    let end = |ui: &Ui| ui.by_text("End").semantics().bounds.bottom();
+    let (width, height) = phone::SCREEN;
+    let above = height - phone::IOS.keyboard;
+    let ui = mount_story(notes().with_keyboard().under_keyboard().into());
     assert_eq!(ui.tree().size(), phone::SCREEN);
     assert_eq!(earkeep_framework::shell::keyboard_height(), phone::IOS.keyboard);
+    assert_eq!(end(&ui), above, "the page leaves it room");
+    drop(ui);
+    let ui = mount_story(notes().with_keyboard().into());
+    assert_eq!(ui.tree().size(), (width, above), "the page is lower");
+    assert_eq!(earkeep_framework::shell::keyboard_height(), phone::IOS.keyboard);
+    assert_eq!(end(&ui), above, "and has nothing to leave room for");
     drop(ui);
     let ui = mount_story(notes().into());
     assert_eq!(ui.tree().size(), (480.0, 640.0));
