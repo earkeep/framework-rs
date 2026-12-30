@@ -363,10 +363,13 @@ impl Editor {
     }
 
     pub fn undo(&mut self) {
+        if !self.history.can_undo() {
+            return;
+        }
         self.settle_caret();
         // The line that this step opened goes with it.
         let line = self.selection.map(|s| self.doc.block_of(s.focus.node)).filter(|_| self.history.opened_line());
-        if let Some(line) = line.filter(|line| self.history.can_undo() && self.is_gone(*line)) {
+        if let Some(line) = line.filter(|line| self.is_gone(*line)) {
             opened::remove(&mut self.doc, line);
             self.selection = None;
         }
@@ -374,6 +377,9 @@ impl Editor {
         self.restore(step);
     }
     pub fn redo(&mut self) {
+        if !self.history.can_redo() {
+            return;
+        }
         self.settle_caret();
         let step = self.history.redo();
         self.restore(step);

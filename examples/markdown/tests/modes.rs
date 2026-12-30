@@ -308,6 +308,18 @@ mod undo {
         }
     }
     #[test]
+    fn redo_with_nothing_to_bring_back_changes_no_step() {
+        // Read again, the text has no `*`s, so the caret at its end has the number that the place after the first one has now.
+        let d = edit("One.\n\nTwo abcd\n");
+        d.caret_after("abcd");
+        d.keys("*x*");
+        d.change(|e| e.redo());
+        d.caret_after("abcd*");
+        d.keys("y");
+        d.press("cmd+z");
+        assert_eq!(d.now(), "One.\n\nTwo abcd*x*\n");
+    }
+    #[test]
     fn redo_is_gone_once_something_else_is_typed() {
         let d = suggest(NOTE);
         d.caret_after("The launch ");
