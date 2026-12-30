@@ -203,6 +203,8 @@ impl StageVm {
         let (w, h) = match self.gallery.target() {
             Target::Desktop => (w, h),
             Target::Phone if is_window => phone::SCREEN,
+            // What an app for phones alone has its stories in is already the width of a phone.
+            Target::Phone if self.gallery.targets() == [Target::Phone] => (w.min(phone::SCREEN.0), h),
             Target::Phone => (w.min(NARROW), h),
         };
         (w + 2.0 * EDGE, h + 2.0 * EDGE)

@@ -30,7 +30,7 @@ Stories in no row come last.
 
 ## Whole windows
 
-The switch between Desktop and Phone says what the stories are shown for. On a phone a part of a window is at most 320 pixels wide, and a whole window is as large as the screen. Another switch says whose controls lie over whole windows. It is about stories that are a whole window without a title bar, which say so as the app's `Window` does:
+The switch between Desktop and Phone says what the stories are shown for. On a phone a part of a window is at most 320 pixels wide, or as wide as the screen in the gallery of an app that is only for phones, and a whole window is as large as the screen. Another switch says whose controls lie over whole windows. It is about stories that are a whole window without a title bar, which say so as the app's `Window` does:
 
 ```rust
 Story::real::<TestOutside>().size(760.0, 480.0).without_titlebar() // or .titlebar_height(46.0)

@@ -473,3 +473,28 @@ fn a_story_on_a_phone_has_the_keyboard_and_is_used() {
     settle(&ui);
     assert!(!ui.has_role(Role::Button, "Largest text"));
 }
+
+/// Parts of an app that is only for phones keep the width that they were written with.
+#[test]
+fn parts_are_as_wide_as_the_phone_where_there_are_only_phones() {
+    use earkeep_framework::{container::Store, view::component};
+    use earkeep_framework_gallery::Target;
+    let width = |targets: &'static [Target]| {
+        let store = Store::root("test", |entries| {
+            entries.value::<Themes>(Rc::new(Themes { targets, ..Themes::new() }));
+            entries.value::<dyn CommentStore>(Rc::new(InMemory::new()));
+            entries.value::<dyn Memory>(Rc::new(Forgetful::new()));
+            entries.value::<Reload>(Rc::new(Reload::new()));
+        });
+        let ui = Ui::new(store, component::<Gallery>(()), None, (1180.0, 800.0));
+        settle(&ui);
+        ui.by_role(Role::Button, "All").click();
+        settle(&ui);
+        ui.press("0");
+        settle(&ui);
+        frame(&ui, "With items").w
+    };
+    // With the border on both sides.
+    let (both, alone) = (width(&[Target::Phone, Target::Desktop]), width(&[Target::Phone]));
+    assert!(near(both, 322.0) && near(alone, 395.0), "{both} {alone}");
+}
