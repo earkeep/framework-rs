@@ -29,17 +29,13 @@ pub struct Written {
 }
 
 /// How many letters as people see them `wanted` reaches into, how much further the last one goes, and that one.
-fn letters_in<'a>(
-    letters: impl Iterator<Item = &'a str>,
-    wanted: usize,
-    len: &impl Fn(char) -> usize,
-) -> (usize, usize, &'a str) {
+fn letters_in<'a>(letters: impl Iterator<Item = &'a str>, wanted: usize) -> (usize, usize, &'a str) {
     let (mut taken, mut times, mut last) = (0, 0, "");
     for letter in letters {
         if taken >= wanted {
             break;
         }
-        (taken, times, last) = (taken + letter.chars().map(len).sum::<usize>(), times + 1, letter);
+        (taken, times, last) = (taken + letter.chars().count(), times + 1, letter);
     }
     // What is left goes on in the paragraph before or after, which is not known here.
     if taken < wanted { (times + wanted - taken, 0, "") } else { (times, taken - wanted, last) }
@@ -818,12 +814,12 @@ impl Tree {
         })
     }
 
-    /// A keyboard takes so much before the caret and after it out of what is no input. It counts in units of its own, which
-    /// `len` gives for a character. Backspace takes a whole emoji of many units, so it is pressed once for each letter as
-    /// people see them. `settle` has the page show what became of it.
-    pub fn take_around(&self, before: usize, after: usize, len: impl Fn(char) -> usize, settle: impl Fn()) {
+    /// A keyboard takes so many characters before the caret and after it out of what is no input. Backspace takes a whole
+    /// emoji of many, so it is pressed once for each letter as people see them. `settle` has the page show what became of
+    /// it.
+    pub fn take_around(&self, before: usize, after: usize, settle: impl Fn()) {
         if let Some((inner, _)) = self.focused().and_then(|id| self.embedded(id, Point::default())) {
-            return inner.take_around(before, after, len, settle);
+            return inner.take_around(before, after, settle);
         }
         let press = |key: &str, times: usize| {
             for _ in 0..times {
@@ -843,12 +839,10 @@ impl Tree {
         if self.read(|s| s.nodes[id].attrs.selected.as_ref().is_some_and(|range| !range.is_empty())) {
             return press(if before > 0 { "Backspace" } else { "Delete" }, 1);
         }
-        let (times, too_much, last) = letters_in(text[..caret].graphemes(true).rev(), before, &len);
+        let (times, too_much, last) = letters_in(text[..caret].graphemes(true).rev(), before);
         press("Backspace", times);
         // Only an accent was to go, and the letter below it stays. A part of an emoji is none.
-        let mut left = 0;
-        let kept: String =
-            last.chars().take_while(|c| (left + len(*c) <= too_much).then(|| left += len(*c)).is_some()).collect();
+        let kept: String = last.chars().take(too_much).collect();
         if kept.starts_with(char::is_alphabetic) {
             settle();
             // Some pages take the accent alone, as inputs do.
@@ -858,7 +852,7 @@ impl Tree {
                 self.commit(&kept);
             }
         }
-        press("Delete", letters_in(text[caret..].graphemes(true), after, &len).0);
+        press("Delete", letters_in(text[caret..].graphemes(true), after).0);
     }
 
     /// Where some of the text of the input with the focus is, counted in characters, in its first line.

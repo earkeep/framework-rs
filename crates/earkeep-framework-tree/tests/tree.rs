@@ -1410,31 +1410,25 @@ fn writing(is_whole: bool, before: &str, after: &str) -> (Page, Rc<RefCell<(Stri
 
 #[test]
 fn a_keyboard_takes_whole_letters_out_of_a_page() {
-    // What it counts in UTF-16, or in characters.
-    let taken = |text: &str, utf16: usize, chars: usize| {
-        let took = |n: usize, len: fn(char) -> usize| {
-            let (p, held, settle) = writing(true, text, "");
-            p.0.take_around(n, 0, len, settle);
-            held.take().0
-        };
-        let left = took(utf16, char::len_utf16);
-        assert_eq!(left, took(chars, |_| 1), "{text}");
-        left
+    let taken = |text: &str, n: usize| {
+        let (p, held, settle) = writing(true, text, "");
+        p.0.take_around(n, 0, settle);
+        held.take().0
     };
-    assert_eq!(taken("abC😃", 2, 1), "abC");
-    assert_eq!(taken("ab.😀", 2, 1), "ab.");
-    assert_eq!(taken("c👍🏽", 4, 2), "c");
-    assert_eq!(taken("c🇨🇿", 4, 2), "c");
-    assert_eq!(taken("c🇨🇿🇨🇿", 4, 2), "c🇨🇿");
-    assert_eq!(taken("c❤️", 2, 2), "c");
-    assert_eq!(taken("c👨‍👩‍👧", 8, 5), "c");
-    assert_eq!(taken("a word", 3, 3), "a w");
-    assert_eq!(taken("a👍🏽b", 5, 3), "a");
+    assert_eq!(taken("abC😃", 1), "abC");
+    assert_eq!(taken("ab.😀", 1), "ab.");
+    assert_eq!(taken("c👍🏽", 2), "c");
+    assert_eq!(taken("c🇨🇿", 2), "c");
+    assert_eq!(taken("c🇨🇿🇨🇿", 2), "c🇨🇿");
+    assert_eq!(taken("c❤️", 2), "c");
+    assert_eq!(taken("c👨‍👩‍👧", 5), "c");
+    assert_eq!(taken("a word", 3), "a w");
+    assert_eq!(taken("a👍🏽b", 3), "a");
     // A keyboard that does not know what is there takes a part of it.
-    assert_eq!(taken("c👍🏽", 1, 1), "c");
+    assert_eq!(taken("c👍🏽", 1), "c");
     // Of a letter with an accent only that goes.
-    assert_eq!(taken("ce\u{301}", 1, 1), "ce");
-    assert_eq!(taken("ce\u{301}", 2, 2), "c");
+    assert_eq!(taken("ce\u{301}", 1), "ce");
+    assert_eq!(taken("ce\u{301}", 2), "c");
 }
 
 #[test]
@@ -1443,9 +1437,9 @@ fn a_keyboard_takes_letters_that_were_just_written_and_after_the_caret() {
     // The page has not shown them yet.
     p.0.commit("c");
     p.0.commit("😃");
-    p.0.take_around(2, 4, char::len_utf16, settle);
+    p.0.take_around(1, 2, settle);
     assert_eq!(*held.borrow(), ("c".into(), "🇨🇿z".into()));
     let (p, held, settle) = writing(false, "ce\u{301}", "");
-    p.0.take_around(1, 0, char::len_utf16, settle);
+    p.0.take_around(1, 0, settle);
     assert_eq!(held.borrow().0, "ce", "this page took the accent alone");
 }

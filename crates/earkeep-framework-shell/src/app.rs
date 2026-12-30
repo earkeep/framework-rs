@@ -1132,6 +1132,8 @@ impl Open {
         let place = accessible_at(&self.window, self.titlebar, self.is_under_keyboard);
         self.access.update_if_active(|| access::describe(tree, place));
         self.update_ime();
+        #[cfg(target_os = "android")]
+        self.hold_around();
         self.update_cursor();
     }
 
@@ -1515,7 +1517,7 @@ impl Open {
             }
             Said::Written(gone, gone_after, new) => {
                 if gone + gone_after > 0 {
-                    tree.take_around(gone, gone_after, |_| 1, work);
+                    tree.take_around(gone, gone_after, work);
                 }
                 if !new.is_empty() {
                     tree.commit(&new);
@@ -1559,8 +1561,23 @@ impl Open {
         // The keyboard starts anew, and what it says of the word before is not heard.
         self.tree.settle();
         let written = self.tree.written();
-        crate::android::type_text(self.editing, self.tree.typing(), written.as_ref());
-        self.held = (written.map_or_else(Default::default, held), 0);
+        let around = self.tree.around_caret().unwrap_or_default();
+        self.held = (written.clone().map_or_else(|| Typed::around(&around.before, &around.after), held), 0);
+        crate::android::type_text(self.editing, self.tree.typing(), written.as_ref(), &self.held.0);
+    }
+    /// The same for what is no input, once it shows what it has made of what was written.
+    #[cfg(target_os = "android")]
+    fn hold_around(&mut self) {
+        if !self.editing || self.tree.written().is_some() {
+            return;
+        }
+        let Some(around) = self.tree.around_caret() else { return };
+        let (last, told) = &self.held;
+        if !last.is_near(&around) {
+            let now = Typed::around(&around.before, &around.after);
+            crate::android::hold(*told, &now.text, now.caret);
+            self.held.0 = now;
+        }
     }
     /// Tells the keyboard what the page has made of the text, unless it has the same.
     #[cfg(target_os = "android")]
@@ -1707,7 +1724,7 @@ impl Running {
 
     #[cfg(target_os = "android")]
     fn hear(&mut self, events: &ActiveEventLoop, said: crate::android::Said) {
-        use crate::android::{Said, Unit};
+        use crate::android::Said;
         match said {
             Said::Hidden => {
                 self.enter(Phase::Hidden);
@@ -1744,18 +1761,31 @@ impl Running {
             open.update_ime();
         }
         match said {
-            Said::Commit(turn, _)
-            | Said::Compose(turn, _)
-            | Said::Erase(turn, ..)
-            | Said::Typed(turn, ..)
-            | Said::Key(turn, _)
-                if turn != crate::android::typing_turn() => {}
-            Said::Typed(_, told, typed) => {
+            Said::Typed(turn, ..) | Said::Key(turn, _) if turn != crate::android::typing_turn() => {}
+            Said::Typed(_, told, typed, last) => {
                 if let Some(written) = tree.written() {
                     let composed = typed.composed.as_ref().map(|(text, caret)| (text.as_str(), *caret));
                     tree.write(written.id, &typed.text, typed.caret, composed);
+                    open.held = (typed, told);
+                    return;
                 }
+                // The page writes by itself, and shows each letter at once.
+                let typed = typed.whole();
+                work();
+                // The caret may have gone elsewhere since, as with a tap, and the keyboard not know of it yet.
+                let elsewhere = tree.around_caret().filter(|around| !last.is_in_step(around));
+                let edit = typed.edit_of(&last);
+                let edit = if let Some(around) = elsewhere { edit.at(&last, &around) } else { edit };
+                if edit.before + edit.after > 0 {
+                    tree.take_around(edit.before, edit.after, work);
+                }
+                if !edit.new.is_empty() {
+                    tree.commit(&edit.new);
+                }
+                let key = if edit.steps < 0 { "ArrowLeft" } else { "ArrowRight" };
+                (0..edit.steps.abs()).for_each(|_| press(key));
                 open.held = (typed, told);
+                open.window.request_redraw();
             }
             Said::Key(_, key) => press(&key),
             Said::Menu(key) => {
@@ -1771,14 +1801,6 @@ impl Running {
             }
             // Looked at before the next picture.
             Said::Scale => open.window.request_redraw(),
-            Said::Commit(_, text) => open.commit(&text),
-            Said::Compose(_, text) => {
-                let end = text.len();
-                open.compose(&text, Some((end, end)));
-                open.unmark();
-            }
-            Said::Erase(_, before, after, Unit::Utf16) => tree.take_around(before, after, char::len_utf16, work),
-            Said::Erase(_, before, after, Unit::Char) => tree.take_around(before, after, |_| 1, work),
             Said::Cover => open.uncover(),
             Said::Hidden | Said::Shown | Said::Begin | Said::End => {}
         }

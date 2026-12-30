@@ -952,12 +952,12 @@ fn a_keyboard_on_the_screen_takes_an_emoji_and_nothing_more() {
     let tree = d.ui.tree();
     tree.commit("C");
     tree.commit("😃");
-    tree.take_around(2, 0, char::len_utf16, || d.ui.settle());
+    tree.take_around(1, 0, || d.ui.settle());
     assert_eq!(d.now(), "First line.\n\nSecond abC\n");
     tree.commit("👨‍👩‍👧");
-    tree.take_around(8, 0, char::len_utf16, || d.ui.settle());
+    tree.take_around(5, 0, || d.ui.settle());
     assert_eq!(d.now(), "First line.\n\nSecond abC\n");
-    tree.take_around(3, 0, char::len_utf16, || d.ui.settle());
+    tree.take_around(3, 0, || d.ui.settle());
     assert_eq!(d.now(), "First line.\n\nSecond \n");
 }
 

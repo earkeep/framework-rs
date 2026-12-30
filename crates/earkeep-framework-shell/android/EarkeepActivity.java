@@ -46,18 +46,16 @@ import java.util.List;
  * the clipboard and the browser. `src/android.rs` is the other side. Drawing and touches do not come through here.
  */
 public final class EarkeepActivity extends NativeActivity {
-    private static native void commit(int turn, String text);
-
-    private static native void compose(int turn, String text);
-
-    /** The whole text of an input, with the selection and what is being composed in it. */
-    private static native void typed(int turn, int told, String text, int start, int end, int from, int to);
+    /**
+     * The whole text of an input, or what is around the caret of what is none, with the selection and what is being
+     * composed in it. It was {@code last} until now, with the selection until {@code lastEnd}.
+     */
+    private static native void typed(
+            int turn, int told, String text, int start, int end, int from, int to, String last, int lastEnd);
 
     private static native void key(int turn, String key);
 
     private static native void scale(float text);
-
-    private static native void erase(int turn, int before, int after, boolean inUtf16);
 
     private static native void cover(int top, int right, int bottom, int left, int keyboard);
 
@@ -215,12 +213,11 @@ public final class EarkeepActivity extends NativeActivity {
 
     // Called from Rust, on the thread of the app.
 
-    /** Shows the keyboard, or hides it. {@code text} is `null` for what is no input. */
-    void type(int turn, boolean isOn, int inputType, int action, String text, int start, int end) {
+    /** Shows the keyboard, or hides it. What is no input has only the {@code text} around its caret. */
+    void type(int turn, boolean isOn, int inputType, int action, boolean isInput, String text, int start, int end) {
         runOnUiThread(() -> {
             InputMethodManager keyboard = getSystemService(InputMethodManager.class);
-            typing.turn = turn;
-            typing.held = isOn && text != null ? new Held(turn, text, start, end) : null;
+            typing.held = new Held(turn, isInput, text, start, end);
             if (isOn) {
                 typing.inputType = inputType;
                 typing.action = action;
@@ -239,10 +236,13 @@ public final class EarkeepActivity extends NativeActivity {
     void hold(int turn, int told, String text, int start, int end) {
         runOnUiThread(() -> {
             Held held = typing.held;
-            if (held == null || held.turn != turn || held.told != told) {
+            if (held.turn != turn || held.told != told) {
                 return;
             }
-            boolean isOther = held.from != -1 || !held.known.equals(text);
+            // As in Android's own fields: only a word that is being composed, or another text in an input, starts the
+            // keyboard anew. Letters that come fast would be lost, and a page writes in another way often, as when two
+            // spaces make no point there.
+            boolean isOther = held.from != -1 || held.isInput && !held.known.equals(text);
             BaseInputConnection.removeComposingSpans(held.text);
             if (!held.known.equals(text)) {
                 held.text.replace(0, held.text.length(), text);
@@ -355,9 +355,7 @@ public final class EarkeepActivity extends NativeActivity {
      * is written: Android gives that to any view that would, as when an app starts, and shows the keyboard for this one.
      */
     private final class Typing extends View {
-        int turn;
-        /** Of an input on the page. What is none only hears of what is written. */
-        Held held;
+        Held held = new Held(0, false, "", 0, 0);
         int inputType;
         int action;
 
@@ -375,9 +373,6 @@ public final class EarkeepActivity extends NativeActivity {
         public InputConnection onCreateInputConnection(EditorInfo info) {
             info.inputType = inputType;
             info.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI | action;
-            if (held == null) {
-                return new Connection(this, turn);
-            }
             Field field = new Field(this, held);
             info.initialSelStart = held.start;
             info.initialSelEnd = held.end;
@@ -390,6 +385,8 @@ public final class EarkeepActivity extends NativeActivity {
     /** The text of the input with the focus, as the keyboard knows it. The page has the last word. */
     private static final class Held {
         final int turn;
+        /** What is none may have more before the text here than the keyboard knows of. */
+        final boolean isInput;
         final Editable text;
         /** Counts what was told. An answer of the page to something older comes too late. */
         int told;
@@ -400,8 +397,9 @@ public final class EarkeepActivity extends NativeActivity {
         int from = -1;
         int to = -1;
 
-        Held(int turn, String text, int start, int end) {
+        Held(int turn, boolean isInput, String text, int start, int end) {
             this.turn = turn;
+            this.isInput = isInput;
             this.text = new SpannableStringBuilder(text);
             Selection.setSelection(this.text, start, end);
             know();
@@ -437,11 +435,13 @@ public final class EarkeepActivity extends NativeActivity {
         }
 
         private void tell() {
+            String last = held.known;
+            int lastEnd = held.end;
             if (batches > 0 || !held.know()) {
                 return;
             }
             held.told++;
-            typed(held.turn, held.told, held.known, held.start, held.end, held.from, held.to);
+            typed(held.turn, held.told, held.known, held.start, held.end, held.from, held.to, last, lastEnd);
             if (typing.held == held) {
                 InputMethodManager keyboard = getSystemService(InputMethodManager.class);
                 keyboard.updateSelection(typing, held.start, held.end, held.from, held.to);
@@ -495,12 +495,12 @@ public final class EarkeepActivity extends NativeActivity {
 
         @Override
         public boolean deleteSurroundingText(int before, int after) {
-            return told(super.deleteSurroundingText(before, after));
+            return before > 0 && eraseBeyond() || told(super.deleteSurroundingText(before, after));
         }
 
         @Override
         public boolean deleteSurroundingTextInCodePoints(int before, int after) {
-            return told(super.deleteSurroundingTextInCodePoints(before, after));
+            return before > 0 && eraseBeyond() || told(super.deleteSurroundingTextInCodePoints(before, after));
         }
 
         @Override
@@ -537,6 +537,9 @@ public final class EarkeepActivity extends NativeActivity {
 
         /** What one press takes is for Android to say: all of an emoji, but only the accent of a letter. */
         private boolean erase(KeyEvent event) {
+            if (eraseBeyond()) {
+                return true;
+            }
             beginBatchEdit();
             super.finishComposingText();
             ERASER.onKeyDown(EarkeepActivity.this.typing, held.text, KeyEvent.KEYCODE_DEL, event);
@@ -544,87 +547,19 @@ public final class EarkeepActivity extends NativeActivity {
             return true;
         }
 
+        /** Before all that is known here, only the page knows what there is. */
+        private boolean eraseBeyond() {
+            boolean isAtStart = !held.isInput && Selection.getSelectionEnd(held.text) == 0;
+            if (isAtStart) {
+                key(held.turn, "Backspace");
+            }
+            return isAtStart;
+        }
+
         private boolean enter() {
             finishComposingText();
             key(held.turn, "Enter");
             return true;
-        }
-    }
-
-    /** For what is no input: it hears of what is written, and what it makes of that is not known here. */
-    private static final class Connection extends BaseInputConnection {
-        /** What the keyboard may still change. */
-        private String composed = "";
-        /** What it says late, after the keyboard writes elsewhere, is not for the input there. */
-        private final int turn;
-
-        Connection(View view, int turn) {
-            super(view, false);
-            this.turn = turn;
-        }
-
-        @Override
-        public boolean commitText(CharSequence text, int caret) {
-            composed = "";
-            // A line break is the key, which also sends a form.
-            if (text.toString().equals("\n")) {
-                compose(turn, "");
-                return enter();
-            }
-            commit(turn, text.toString());
-            return true;
-        }
-
-        @Override
-        public boolean setComposingText(CharSequence text, int caret) {
-            composed = text.toString();
-            compose(turn, composed);
-            return true;
-        }
-
-        @Override
-        public boolean finishComposingText() {
-            if (!composed.isEmpty()) {
-                commit(turn, composed);
-                composed = "";
-            }
-            return true;
-        }
-
-        @Override
-        public boolean setComposingRegion(int start, int end) {
-            // It does not know the text around the caret, so it cannot take a part of that back.
-            return false;
-        }
-
-        @Override
-        public boolean deleteSurroundingText(int before, int after) {
-            erase(turn, before, after, true);
-            return true;
-        }
-
-        @Override
-        public boolean deleteSurroundingTextInCodePoints(int before, int after) {
-            erase(turn, before, after, false);
-            return true;
-        }
-
-        @Override
-        public boolean performEditorAction(int action) {
-            finishComposingText();
-            return enter();
-        }
-
-        private boolean enter() {
-            sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
-            sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
-            return true;
-        }
-
-        @Override
-        public void closeConnection() {
-            finishComposingText();
-            super.closeConnection();
         }
     }
 }

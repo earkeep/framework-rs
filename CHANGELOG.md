@@ -29,7 +29,7 @@ The first version.
 - A word that is still being composed is in the value of its input, and `on:input` tells of it, as in browsers. A button that waits for a text stayed disabled until the word was finished, and a tap elsewhere lost the word. Where the focus moves, the word stays in the input it was written in, and nothing that the keyboard says late goes to the next one.
 - `inputmode`, `autocapitalize` and `autocorrect` on inputs, and on the `TextField` of the kits, choose the keyboard on the screen and what it does by itself. Number fields and search fields ask for theirs. A focusable `<box>` with `on:commit` takes the last two, also while it has the focus.
 - The size of text that is set in Android and iOS goes for every font size and line height, also while the app runs. Fields, selects and buttons of the kits grow where it would not fit.
-- The keyboard of Android knows the text of the input. It corrects words that are already written, and no longer starts with a capital in the middle of a line.
+- The keyboard of Android knows the text of the input, and what is around the caret of a page that writes by itself. It corrects words that are already written, and no longer starts with a capital in the middle of a line.
 - The page follows the keyboard of Android and iOS while it slides. It was at its new place at once.
 - An address that cannot be opened is no longer written to the log, since what it has in it may be private.
 - `<webview>` and `WebPage`: a page of the web, or one written in the app, in the page of the app, drawn by WebKit on macOS and iOS, WebView2 on Windows, WebKitGTK on Linux and the `WebView` of Android. Menus and dialogs lie over it, and it can exchange texts with the app.

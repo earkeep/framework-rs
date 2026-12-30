@@ -27,30 +27,17 @@ use crate::typed::{Stretch, Typed, utf16_at};
 
 pub use winit::platform::android::activity::AndroidApp;
 
-/// What the keyboard counts text in.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Unit {
-    Utf16,
-    Char,
-}
-
 /// What Java says, on a thread of its own. What is from the keyboard has the [turn](typing_turn) it was written in.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Said {
-    /// Text from the keyboard.
-    Commit(i32, String),
-    /// Text that the keyboard may still change.
-    Compose(i32, String),
-    /// What became of the text of an input, and how much was told with it.
-    Typed(i32, i32, Typed),
+    /// What became of the text of an input or around a caret, how much was told with it, and what it was before.
+    Typed(i32, i32, Typed, Typed),
     /// A key of the keyboard that the page decides about.
     Key(i32, String),
     /// What was chosen in the menu for a text, as the key that does it with Ctrl.
     Menu(&'static str),
     /// The person wants text in another size.
     Scale,
-    /// So much before and after the caret goes away.
-    Erase(i32, usize, usize, Unit),
     /// The bars or the keyboard cover another part of the window.
     Cover,
     /// The app is not seen any more, and waits for an [`answer`].
@@ -210,8 +197,9 @@ fn stretch(text: &str, (a, b): (usize, usize)) -> [i32; 2] {
     [a.min(b), a.max(b)].map(|at| i32::try_from(utf16_at(text, at)).unwrap_or(i32::MAX))
 }
 
-/// Shows the keyboard, or hides it. `written` is the input it writes in, if it is one. Another turn starts.
-pub fn type_text(is_on: bool, typing: Typing, written: Option<&Written>) {
+/// Shows the keyboard, or hides it. `written` is the input it writes in, if it is one, and `held` the text of it, or what
+/// is around the caret of what is none. Another turn starts.
+pub fn type_text(is_on: bool, typing: Typing, written: Option<&Written>, held: &Typed) {
     // `IME_ACTION_NONE`, `_SEARCH` and `_DONE`.
     const NONE: i32 = 1;
     const SEARCH: i32 = 3;
@@ -223,16 +211,14 @@ pub fn type_text(is_on: bool, typing: Typing, written: Option<&Written>) {
         InputMode::Search => SEARCH,
         _ => DONE,
     };
-    let [start, end] = written.map_or([0; 2], |w| stretch(&w.text, w.caret));
+    let [start, end] = stretch(&held.text, held.caret);
     call(|env, activity| {
-        let text = match written {
-            Some(written) => env.new_string(&written.text)?.into(),
-            None => JObject::null(),
-        };
+        let text = env.new_string(&held.text)?;
         let kind = input_type(typing, is_masked, is_multiline);
         let [turn, kind, action, start, end] = [turn, kind, action, start, end].map(JValue::Int);
-        let arguments = [turn, JValue::Bool(is_on), kind, action, JValue::Object(&text), start, end];
-        env.call_method(activity, jni_str!("type"), jni_sig!("(IZIILjava/lang/String;II)V"), &arguments).map(drop)
+        let [is_on, is_input] = [is_on, written.is_some()].map(JValue::Bool);
+        let arguments = [turn, is_on, kind, action, is_input, JValue::Object(&text), start, end];
+        env.call_method(activity, jni_str!("type"), jni_sig!("(IZIIZLjava/lang/String;II)V"), &arguments).map(drop)
     });
 }
 /// The menu for what is selected, beside a part of the window in physical pixels: left, top, right and bottom.
@@ -358,24 +344,6 @@ fn hear(mut env: EnvUnowned, turn: jint, text: JString, said: fn(i32, String) ->
     .resolve::<LogErrorAndDefault>();
 }
 
-#[unsafe(no_mangle)]
-extern "system" fn Java_com_earkeep_framework_EarkeepActivity_commit(
-    env: EnvUnowned,
-    _: JClass,
-    turn: jint,
-    text: JString,
-) {
-    hear(env, turn, text, Said::Commit);
-}
-#[unsafe(no_mangle)]
-extern "system" fn Java_com_earkeep_framework_EarkeepActivity_compose(
-    env: EnvUnowned,
-    _: JClass,
-    turn: jint,
-    text: JString,
-) {
-    hear(env, turn, text, Said::Compose);
-}
 /// Stretches are in UTF-16 there, and `from` is negative when nothing is being composed.
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_earkeep_framework_EarkeepActivity_typed(
@@ -388,6 +356,8 @@ extern "system" fn Java_com_earkeep_framework_EarkeepActivity_typed(
     end: jint,
     from: jint,
     to: jint,
+    last: JString,
+    last_end: jint,
 ) {
     let stretch = |start: jint, end: jint| {
         let [start, end] = [start, end].map(|at| at.max(0) as usize);
@@ -396,7 +366,8 @@ extern "system" fn Java_com_earkeep_framework_EarkeepActivity_typed(
     let composed = (from >= 0).then(|| stretch(from, to));
     env.with_env(|env| -> jni::errors::Result<()> {
         let text = text.try_to_string(env)?;
-        say(Said::Typed(turn, told, Typed::new(&text, stretch(start, end), composed)));
+        let last = Typed::new(&last.try_to_string(env)?, stretch(last_end, last_end), None);
+        say(Said::Typed(turn, told, Typed::new(&text, stretch(start, end), composed), last));
         Ok(())
     })
     .resolve::<LogErrorAndDefault>();
@@ -414,20 +385,6 @@ extern "system" fn Java_com_earkeep_framework_EarkeepActivity_key(
 extern "system" fn Java_com_earkeep_framework_EarkeepActivity_scale(_: EnvUnowned, _: JClass, text: jfloat) {
     *SCALE.lock().unwrap_or_else(PoisonError::into_inner) = text;
     say(Said::Scale);
-}
-#[unsafe(no_mangle)]
-extern "system" fn Java_com_earkeep_framework_EarkeepActivity_erase(
-    _: EnvUnowned,
-    _: JClass,
-    turn: jint,
-    before: jint,
-    after: jint,
-    in_utf16: jboolean,
-) {
-    // More than a field holds is all of it.
-    let count = |n: jint| n.clamp(0, 10_000) as usize;
-    let unit = if in_utf16 { Unit::Utf16 } else { Unit::Char };
-    say(Said::Erase(turn, count(before), count(after), unit));
 }
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_earkeep_framework_EarkeepActivity_cover(
