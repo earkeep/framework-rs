@@ -19,8 +19,9 @@ use objc2_foundation::{NSArray, NSRange, NSString};
 use objc2_ui_kit::{
     NSObjectUIAccessibility, UIColor, UIEditMenuConfiguration, UIEditMenuInteraction, UIEditMenuInteractionDelegate,
     UIEvent, UIInteraction, UIKeyboardType, UIReturnKeyType, UIScrollViewDelegate, UITextAutocapitalizationType,
-    UITextAutocorrectionType, UITextInlinePredictionType, UITextInput, UITextPosition, UITextRange,
-    UITextSelectionRect, UITextSpellCheckingType, UITextView, UITextViewDelegate, UIView, UIViewAutoresizing,
+    UITextAutocorrectionType, UITextInlinePredictionType, UITextInput, UITextInputDelegate, UITextPosition,
+    UITextRange, UITextSelectionRect, UITextSpellCheckingType, UITextView, UITextViewDelegate, UIView,
+    UIViewAutoresizing,
 };
 
 use crate::{
@@ -418,6 +419,7 @@ impl Field {
         if is_other {
             if self.isFirstResponder() {
                 self.reloadInputViews();
+                self.has_changed();
             } else {
                 self.becomeFirstResponder();
             }
@@ -462,6 +464,17 @@ impl Field {
         #[expect(deprecated, reason = "its successor is not in the oldest iOS that apps run on")]
         self.setSelectedRange(NSRange::new(start, end - start));
         self.ivars().last.replace(Typed { text: text.into(), caret, composed: None });
+    }
+
+    /// iOS chose between small and capital letters by what the field was for before, and does not look again where the text
+    /// is the same, as in one empty line after another.
+    fn has_changed(&self) {
+        let Some(keyboard) = self.inputDelegate() else { return };
+        let field: &ProtocolObject<dyn UITextInput> = ProtocolObject::from_ref(&**self);
+        keyboard.textWillChange(Some(field));
+        keyboard.textDidChange(Some(field));
+        keyboard.selectionWillChange(Some(field));
+        keyboard.selectionDidChange(Some(field));
     }
 
     /// Goes away before another one comes, or iOS would leave the keyboard writing here.

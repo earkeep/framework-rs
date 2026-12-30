@@ -1498,6 +1498,7 @@ impl Open {
         let press = |key: &str| {
             tree.key_pressed(earkeep_framework_tree::KeyPress { key: key.into(), ..Default::default() });
         };
+        let is_key = matches!(said, Said::Key(_));
         match said {
             Said::Scene => {
                 crate::ios::show(&self.window);
@@ -1544,6 +1545,12 @@ impl Open {
         }
         if let Some(field) = crate::ios::field(&self.window) {
             field.heard();
+        }
+        // The next letter may come before the next picture, and the keyboard is to be right for it.
+        if is_key {
+            work();
+            tree.update();
+            self.follow_field();
         }
     }
 
