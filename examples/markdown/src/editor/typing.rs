@@ -494,6 +494,11 @@ impl Editor {
             return;
         }
         let Some(at) = self.caret_run() else { return };
+        // Markdown has no empty line at the end of code without a fence: it would be gone with the next save.
+        let is_bare = matches!(self.doc.kind(self.doc.block_of(at.node)), Kind::CodeBlock { fence: None, .. });
+        if is_bare && self.doc.text(at.node)[at.offset..].trim().is_empty() {
+            return;
+        }
         if matches!(self.doc.kind(self.doc.block_of(at.node)), Kind::CodeBlock { .. }) {
             let began = self.caret_index();
             if let Ok(at) = keys::insert_direct(&mut self.doc, at, "\n") {

@@ -297,7 +297,7 @@ impl Editor {
     fn text_of(&self, doc: &Doc) -> String {
         let mut edits = collect_edits(doc);
         if self.metadata_ok && self.entries_changed {
-            edits.push(self.metadata.edit(&self.base));
+            edits.push(self.metadata.edit_after(&self.base, &edits));
         }
         edits.extend(self.front_edit());
         splice::apply(&self.base, &edits).unwrap_or_else(|e| unreachable!("the printer's edits never overlap: {e}"))
@@ -336,7 +336,7 @@ impl Editor {
         }
         let mut extra = vec![];
         if self.entries_changed {
-            extra.push(self.metadata.edit(&self.base));
+            extra.push(self.metadata.edit_after(&self.base, &collect_edits(&self.doc)));
         }
         extra.extend(self.front_edit());
         let done = flush(&self.doc, &self.base, &self.hash, write, &extra, &self.disk)

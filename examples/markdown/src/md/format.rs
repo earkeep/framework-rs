@@ -134,20 +134,17 @@ fn leaves_in(doc: &Doc, range: Span) -> Vec<Id> {
 fn lines_of(doc: &Doc, leaf: Id) -> Option<Vec<Span>> {
     let source = &*doc.source;
     let children = doc.children(leaf);
-    if let Kind::CodeBlock { .. } = doc.kind(leaf) {
+    if let Kind::CodeBlock { fence, .. } = doc.kind(leaf) {
+        // Without one, the indent of the first line is not a part of the block.
+        fence.as_ref()?;
         let run = *children.first()?;
-        let mut at = doc[run].span?.start;
-        let value = doc.text(run);
-        let lines = value.strip_suffix('\n').unwrap_or(value).split('\n');
-        return Some(
-            lines
-                .map(|line| {
-                    let own = Span { start: at, end: at + line.len() };
-                    at = own.end + 1;
-                    own
-                })
-                .collect(),
-        );
+        doc[run].span?;
+        let mut lines = super::print::code_lines(doc, run, doc.text(run));
+        // What follows the last newline is no line.
+        if doc.text(run).ends_with('\n') {
+            lines.pop();
+        }
+        return Some(lines);
     }
     if !doc.kind(leaf).is_parent() {
         return None;
@@ -1035,7 +1032,7 @@ pub fn run_at(doc: &Doc, offset: usize, start: bool) -> Option<(Id, usize)> {
         let strict = if start { offset < own.end } else { offset > own.start };
         if best.is_none() || strict {
             let text = doc.text(node);
-            let places = super::print::places(doc.slice(node), text);
+            let places = super::print::places_of(doc, node, text);
             let local = places.and_then(|p| p.into_iter().rfind(|(_, s)| *s <= offset - own.start)).map(|(v, _)| v);
             best = Some((node, local.unwrap_or(text.floor_char_boundary((offset - own.start).min(text.len())))));
         }

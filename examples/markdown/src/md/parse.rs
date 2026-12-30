@@ -4,6 +4,7 @@ use super::{
     block::{self, Content, join},
     inline::parse_inline,
     node::{Alert, Doc, Id, Kind, ROOT, Span},
+    print::before_code,
 };
 
 /// Only the blocks.
@@ -105,17 +106,42 @@ fn find_alert(doc: &mut Doc, quote: Id) {
     doc[quote].kind = Kind::Blockquote { alert: Some(kind) };
 }
 
-/// Code whose lines are the file's own bytes can be typed into. Lines that lost an indent cannot
-/// be written back, so such code only shows.
+/// Code can be typed into. In a list, in a quote or behind an indent its lines are the ends of the
+/// file's, and what is before them there is written again when it changes. Lines that begin in the
+/// middle of a tab cannot be written back, so such code only shows.
 fn editable_code(doc: &mut Doc, code: Id) {
-    let Kind::CodeBlock { fence: Some(fence), value, .. } = &doc[code].kind else { return };
-    let span = doc[code].span.expect("it was read");
-    let Some(line) = doc.source[span.start..span.end].find('\n').filter(|_| fence.indent == 0) else { return };
-    let start = span.start + line + 1;
-    let end = start + value.len();
-    if end > span.end || doc.source.get(start..end) != Some(value.as_str()) {
+    let Kind::CodeBlock { fence, value, .. } = &doc[code].kind else { return };
+    let (source, span) = (doc.source.clone(), doc[code].span.expect("it was read"));
+    let (is_fenced, count) = (fence.is_some(), value.matches('\n').count());
+    let start = match source[span.start..].find('\n') {
+        Some(line) if is_fenced => span.start + line + 1,
+        None if is_fenced => return,
+        _ => span.start,
+    };
+    let end = source[start..].split_inclusive('\n').take(count).map(str::len).sum::<usize>() + start;
+    // Without a fence after it the last newline is not the code's own.
+    let is_closed = is_fenced && end < span.end;
+    let (mut end, mut value) = (end, value.clone());
+    if !is_closed && value.ends_with('\n') {
+        value.pop();
+        end -= usize::from(source[..end].ends_with('\n'));
+    }
+    if end > span.end || start > end || !is_closed && value.is_empty() {
         return;
     }
-    let run = doc.add(Kind::text(value.clone()), start, end);
+    // Of a line of spaces in a list Markdown has nothing, but it is the indent of what is typed next.
+    let before = before_code(doc, code);
+    let own = |(line, own): (&str, &str)| {
+        let spaces = line.strip_prefix(&*before).filter(|rest| own.is_empty() && rest.trim().is_empty());
+        spaces.unwrap_or(own).to_owned()
+    };
+    if source[start..end].split('\n').count() == value.split('\n').count() {
+        value = source[start..end].split('\n').zip(value.split('\n')).map(own).collect::<Vec<_>>().join("\n");
+    }
+    let (mut lines, mut own) = (source[start..end].split('\n'), value.split('\n'));
+    if !lines.by_ref().zip(own.by_ref()).all(|(line, own)| line.ends_with(own)) || lines.next().is_some() {
+        return;
+    }
+    let run = doc.add(Kind::text(value), start, end);
     doc.set_children(code, vec![run]);
 }

@@ -215,6 +215,12 @@ impl Endmatter {
         format!("---\n{}", self.yaml)
     }
 
+    /// [`edit`](Self::edit) beside the changes of the words, which may take the newlines at their end.
+    pub fn edit_after(&self, text: &str, words: &[Edit]) -> Edit {
+        let edit = self.edit(text);
+        let end = words.iter().map(|words| words.end).max().unwrap_or(0);
+        Edit { start: edit.start.max(end), ..edit }
+    }
     /// What to change in the file to write it.
     pub fn edit(&self, text: &str) -> Edit {
         let edit = |start: usize, text_: String| Edit { start, end: text.len(), text: text_, label: METADATA };

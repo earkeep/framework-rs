@@ -7,7 +7,7 @@ use desk::{Desk, edit, ids, open, suggest};
 use earkeep_framework::{prelude::*, tree::Modifiers};
 use markdown::{
     editor::Mode,
-    md::{Kind, node::Alert},
+    md::{Kind, format::Block, node::Alert, node::ROOT, parse},
 };
 
 const NOTE: &str = "# Plan\n\nWe ship on Thursday.\n";
@@ -996,4 +996,155 @@ fn code_keeps_no_empty_lines_from_the_saves_between_the_keys() {
         }
         assert_eq!(d.last(), file.replace("let a", "let a\n"));
     }
+}
+
+#[test]
+fn code_in_lists_and_quotes_is_written_as_any_other() {
+    // The file, and what it is after `b`, Enter and `c` behind the `a`, with and without saves in between.
+    let cases = [
+        ("```\na\n```\n", "```\nab\nc\n```\n"),
+        ("  ```\n  a\n  ```\n", "  ```\n  ab\n  c\n  ```\n"),
+        ("- one\n\n  ```\n  a\n  ```\n- two\n", "- one\n\n  ```\n  ab\n  c\n  ```\n- two\n"),
+        ("- ```\n  a\n  z\n  ```\n", "- ```\n  ab\n  c\n  z\n  ```\n"),
+        ("10. ```rust\n    a\n    ```\n", "10. ```rust\n    ab\n    c\n    ```\n"),
+        ("> ```\n> a\n> ```\n", "> ```\n> ab\n> c\n> ```\n"),
+        ("> - ```\n>   a\n>   ```\n\nEnd.\n", "> - ```\n>   ab\n>   c\n>   ```\n\nEnd.\n"),
+        ("- > ```\n  > a\n  > ```\n", "- > ```\n  > ab\n  > c\n  > ```\n"),
+        ("One.\n\n    a\n    z\n\nEnd.\n", "One.\n\n    ab\n    c\n    z\n\nEnd.\n"),
+        ("\ta\n\tz\n", "\tab\n\tc\n\tz\n"),
+        ("- one\n\n      a\n      z\n", "- one\n\n      ab\n      c\n      z\n"),
+        ("```\na\n", "```\nab\nc\n"),
+        ("> ```\n> a\n", "> ```\n> ab\n> c\n"),
+    ];
+    for (file, whole) in cases {
+        for saves in [false, true] {
+            let d = edit(file);
+            d.caret_after("a");
+            for key in ["b", "\n", "c"] {
+                d.keys(key);
+                if saves {
+                    d.settle();
+                }
+            }
+            assert_eq!(d.now(), whole, "{file:?}, saves: {saves}");
+            // Back over the start of the line, and all of it taken back.
+            d.times(3, "Backspace");
+            assert_eq!(d.now(), file, "{file:?}, saves: {saves}");
+        }
+    }
+}
+
+#[test]
+fn nested_code_keeps_what_is_before_its_other_lines() {
+    let d = edit("> ```\n>a\n>\n>  b\n> ```\n");
+    d.caret_after(" b");
+    d.keys("c");
+    assert_eq!(d.now(), "> ```\n>a\n>\n>  bc\n> ```\n");
+    d.paste("\n```\n\nd");
+    assert_eq!(d.now(), "> ````\n>a\n>\n>  bc\n> ```\n>\n> d\n> ````\n");
+
+    let d = edit("- ```\n  ```\n");
+    d.caret_in_line(0, 0);
+    d.keys("ab");
+    assert_eq!(d.now(), "- ```\n  ab\n  ```\n");
+
+    let d = edit("> ```\n> ```\n");
+    d.caret_in_line(0, 0);
+    d.keys("\n");
+    assert_eq!(d.now(), "> ```\n>\n> ```\n");
+}
+
+#[test]
+fn a_new_line_of_code_stays_where_the_file_ends_without_one() {
+    for saves in [false, true] {
+        let d = edit("```\na");
+        d.caret_after("a");
+        for key in ["\n", "b"] {
+            d.keys(key);
+            if saves {
+                d.settle();
+            }
+        }
+        assert_eq!(d.now().trim_end(), "```\na\nb");
+    }
+}
+
+/// Words, spaces, new lines and saves in any order: the file has the code that is shown.
+#[test]
+fn nested_code_is_read_as_it_is_shown_after_any_keys() {
+    let code = |doc: &markdown::md::Doc| {
+        let blocks = doc.walk(ROOT).into_iter().filter(|id| matches!(doc.kind(*id), Kind::CodeBlock { .. }));
+        let text = |id| doc.children(id).iter().map(|run| doc.text(*run)).collect::<String>();
+        blocks.map(|id| text(id).trim_end().to_owned()).collect::<Vec<_>>()
+    };
+    let keys =
+        ["x", "`", "*", "Space", "Enter", "Enter", "Backspace", "Delete", "ArrowLeft", "ArrowRight", "ArrowDown"];
+    let files = [
+        "> ```\n> a\n> bc\n> ```\n",
+        "- x\n\n  ```\n  a\n\n  bc\n  ```\n- y\n",
+        "- > ~~~\n  > a\n  >\n  > bc\n  > ~~~\n",
+        "  ```\n  a\n b\n  ```\n\nEnd.\n",
+        "```\na\nbc\n",
+    ];
+    for file in files {
+        for seed in 1..=30_u32 {
+            let d = edit(file);
+            d.caret_after("a");
+            let mut state = seed.wrapping_mul(2_654_435_761);
+            let mut pressed = vec![];
+            for _ in 0..12 {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                match keys.get((state >> 7) as usize % (keys.len() + 2)) {
+                    Some(key) => {
+                        d.press(key);
+                        pressed.push(*key);
+                    }
+                    None => {
+                        d.settle();
+                        pressed.push("a save");
+                    }
+                }
+                let text = d.now();
+                assert_eq!(d.read(|e| code(e.doc())), code(&parse(&text)), "{file:?} after {pressed:?}: {text:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn no_empty_line_starts_at_the_end_of_code_without_a_fence() {
+    let d = edit("    a\n\nEnd.\n");
+    d.caret_after("a");
+    d.keys("\nb");
+    assert_eq!(d.now(), "    ab\n\nEnd.\n");
+}
+
+#[test]
+fn nested_code_becomes_another_block_and_code_without_a_fence_stays() {
+    let make = |file: &str, block| {
+        let d = edit(file);
+        d.caret_after("a");
+        d.change(|e| e.make_block(block));
+        d.now()
+    };
+    assert_eq!(make("> ```\n> a\n> b\n> ```\n", Block::Paragraph), "a\nb\n");
+    let bare = "One.\n\n    a\n    b\n\nEnd.\n";
+    for block in [Block::Paragraph, Block::Heading(2), Block::Quote, Block::Bullet, Block::Code] {
+        assert_eq!(make(bare, block), bare, "{block:?}");
+    }
+}
+
+#[test]
+fn a_note_is_written_beside_code_that_ends_the_file() {
+    let d = edit("Words.\n\n```\na\n\n\n");
+    d.caret_after("a");
+    d.keys("\nb");
+    d.select("Words");
+    d.ui.by_role(Role::Button, "Comment").click();
+    d.keys("hm");
+    d.press("cmd+Enter");
+    d.settle();
+    assert!(d.last().contains("\n\n```\na\nb\n") && d.last().contains("\n---\ncomments:\n"), "{}", d.last());
 }

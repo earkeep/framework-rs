@@ -6,7 +6,7 @@
 
 use super::{
     inline::entity,
-    node::{Doc, Fence, Id, Kind, Mark, ROOT, Tag},
+    node::{Doc, Fence, Id, Kind, Mark, ROOT, Span, Tag},
     opened::{cannot_be_empty, is_blank, is_opened},
     splice::Edit,
 };
@@ -23,13 +23,21 @@ pub fn print_node(doc: &Doc, id: Id) -> String {
     let suffix = |tag: &Tag| tag.id.as_ref().map(|id| format!("{{#{id}}}")).unwrap_or_default();
     match doc.kind(id) {
         Kind::Text { value, original } => {
-            let text = match original {
+            if is_in_code(doc, id) {
+                // It has to end its line, or the closing fence would join it.
+                let ends = value.is_empty() || value.ends_with('\n') || !is_before_fence(doc, id);
+                let value = if ends { value.clone() } else { format!("{value}\n") };
+                let mut text = respell_code(doc, id, original.as_ref().unwrap_or(&value), &value);
+                // At the end of a file that ends without a newline, the first one would be the file's.
+                if doc[id].span.is_some_and(|s| s.end == doc.source.len()) && value.ends_with('\n') {
+                    text.push('\n');
+                }
+                return text;
+            }
+            match original {
                 Some(original) if doc[id].span.is_some() => respell(doc.slice(id), original, value),
                 _ => value.clone(),
-            };
-            // Code has to end its line, or the closing fence would join it.
-            let code = doc.parent(id).is_some_and(|p| matches!(doc.kind(p), Kind::CodeBlock { .. }));
-            if code && !text.is_empty() && !text.ends_with('\n') { text + "\n" } else { text }
+            }
         }
         Kind::CodeSpan { fence, value } => format!("{0}{value}{0}", "`".repeat(*fence)),
         Kind::Critic { mark, tag } => {
@@ -57,32 +65,32 @@ pub fn print_node(doc: &Doc, id: Id) -> String {
             let words = children();
             if words.is_empty() { doc.slice(id).to_owned() } else { format!("{} {words}", "#".repeat(*level as usize)) }
         }
-        Kind::CodeBlock { fence: Some(fence), .. } if doc[id].span.is_some() => {
-            fenced(&print_spanned(doc, id), fence, doc.slice(id))
-        }
+        Kind::CodeBlock { fence: Some(fence), .. } if doc[id].span.is_some() => fenced(doc, id, fence),
         _ => print_spanned(doc, id),
     }
 }
 
-/// Code with a line that would end it gets a longer fence. `source` is the block as it was read.
-fn fenced(block: &str, fence: &Fence, source: &str) -> String {
+/// Code with a line that would end it gets a longer fence.
+fn fenced(doc: &Doc, code: Id, fence: &Fence) -> String {
+    let block = print_spanned(doc, code);
     let run = |line: &str| {
         let rest = line.trim_start_matches(' ');
         let length = rest.len() - rest.trim_start_matches(fence.char).len();
         let is_end = line.len() - rest.len() < 4 && rest[length..].trim_matches([' ', '\t', '\r']).is_empty();
         if is_end { length } else { 0 }
     };
-    let is_closed = source.lines().skip(1).last().is_some_and(|line| run(line) >= fence.length);
+    let texts = doc.children(code).iter().map(|run| doc.text(*run));
+    let longest = texts.flat_map(|text| text.split('\n')).map(run).max().unwrap_or(0);
+    if longest < fence.length {
+        return block;
+    }
+    let is_closed = doc.children(code).last().is_some_and(|run| is_before_fence(doc, *run));
     let mut lines: Vec<String> = block.split('\n').map(str::to_owned).collect();
     let last = lines.iter().rposition(|line| !line.is_empty()).filter(|last| is_closed && *last > 0);
-    let longest = lines[1..last.unwrap_or(lines.len())].iter().map(|line| run(line)).max().unwrap_or(0);
-    if longest >= fence.length {
-        let own = fence.char.to_string();
-        let more = own.repeat(longest + 1 - fence.length);
-        for line in [Some(0), last].into_iter().flatten() {
-            let at = lines[line].find(fence.char).unwrap_or(0);
-            lines[line].insert_str(at, &more);
-        }
+    let more = fence.char.to_string().repeat(longest + 1 - fence.length);
+    for line in [Some(0), last].into_iter().flatten() {
+        let at = lines[line].find(fence.char).unwrap_or(0);
+        lines[line].insert_str(at, &more);
     }
     lines.join("\n")
 }
@@ -90,6 +98,82 @@ fn fenced(block: &str, fence: &Fence, source: &str) -> String {
 /// What someone typed may look like the end of the marker that it is in.
 fn unclosed(inside: &str, close: &str) -> String {
     inside.replace(close, &format!("{}\\}}", &close[..2]))
+}
+
+/// What a line of code has before it: the `>` of the quotes and the indent of the items that it is
+/// in, and its own indent.
+pub(super) fn before_code(doc: &Doc, code: Id) -> String {
+    let start = doc[code].span.map_or(0, |s| s.start);
+    let before = &doc.source[line_start(&doc.source, start)..start];
+    before.chars().map(|c| if matches!(c, '>' | ' ' | '\t') { c } else { ' ' }).collect()
+}
+
+/// Code with the changed lines behind what is before them in the file. The others stay as they are.
+fn respell_code(doc: &Doc, run: Id, original: &str, value: &str) -> String {
+    let code = doc.parent(run).filter(|_| doc[run].span.is_some());
+    let Some(before) = code.map(|code| before_code(doc, code)).filter(|b| !b.is_empty()) else { return value.into() };
+    // The newline before the fence ends the last line, and starts none.
+    let end = if is_before_fence(doc, run) { "\n" } else { "" };
+    if value.is_empty() {
+        return String::new();
+    }
+    let split = |text: &str| {
+        let own = text.strip_suffix(end).map(|text| text.split('\n').map(str::to_owned).collect::<Vec<_>>());
+        own.unwrap_or_default()
+    };
+    let (old, new, mut lines) = (split(original), split(value), split(doc.slice(run)));
+    if old.len() != lines.len() {
+        return value.into();
+    }
+    let most = old.len().min(new.len());
+    let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let tail = old.iter().rev().zip(new.iter().rev()).take_while(|(a, b)| a == b).count().min(most - head);
+    // Code without a fence starts behind what is before its first line, which may become another one.
+    let is_behind = doc[run].span.is_some_and(|s| line_start(&doc.source, s.start) != s.start);
+    if let Some(first) = lines.first_mut().filter(|_| is_behind) {
+        first.insert_str(0, &before);
+    }
+    let changed = |line: &String| match () {
+        _ if line.is_empty() => before.trim_end().to_owned(),
+        _ => format!("{before}{line}"),
+    };
+    let middle = new[head..new.len() - tail].iter().map(changed);
+    let (first, last) = (lines[..head].iter().cloned(), lines[lines.len() - tail..].iter().cloned());
+    let mut all: Vec<String> = first.chain(middle).chain(last).collect();
+    if is_behind {
+        all[0].clone_from(&new[0]);
+    }
+    all.join("\n") + end
+}
+
+/// Where the lines of a run of code are in the source, as it was read.
+pub fn code_lines(doc: &Doc, run: Id, original: &str) -> Vec<Span> {
+    let mut at = doc[run].span.map_or(0, |s| s.start);
+    let lines = doc.slice(run).split('\n').zip(original.split('\n'));
+    lines
+        .map(|(line, own)| {
+            let end = at + line.len();
+            at = end + 1;
+            Span { start: end - own.len().min(line.len()), end }
+        })
+        .collect()
+}
+
+/// [`places`] of a run that was read as `original`.
+pub fn places_of(doc: &Doc, run: Id, original: &str) -> Option<Vec<(usize, usize)>> {
+    if !is_in_code(doc, run) {
+        return places(doc.slice(run), original);
+    }
+    let start = doc[run].span?.start;
+    let mut seen = 0;
+    let mut out = vec![];
+    for line in code_lines(doc, run, original) {
+        let text = &doc.source[line.start..line.end];
+        let ends = text.char_indices().map(|(i, _)| i).chain([text.len()]);
+        out.extend(ends.map(|i| (seen + i, line.start - start + i)));
+        seen += text.len() + 1;
+    }
+    Some(out)
 }
 
 /// Pairs of places, in what a run shows and in the bytes it was read from, where one character ends
@@ -336,6 +420,10 @@ pub fn collect_edits(doc: &Doc) -> Vec<Edit> {
     edits
 }
 
+fn is_in_code(doc: &Doc, run: Id) -> bool {
+    doc.parent(run).is_some_and(|p| matches!(doc.kind(p), Kind::CodeBlock { .. }))
+}
+
 /// Whether code goes on after a run, with the fence that closes it.
 fn is_before_fence(doc: &Doc, run: Id) -> bool {
     let end = |id: Id| doc[id].span.map(|s| s.end);
@@ -374,7 +462,7 @@ fn collect(doc: &Doc, id: Id, edits: &mut Vec<Edit>) {
             let stay = span.end - end;
             let has = text.len() - text.trim_end_matches('\n').len();
             text.truncate(text.len() - has.min(stay));
-            if has < stay && is_before_fence(doc, id) {
+            if has < stay && is_in_code(doc, id) {
                 // Each of the others would be an empty line of the code.
                 end = span.end - has;
             }

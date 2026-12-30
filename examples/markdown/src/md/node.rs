@@ -128,8 +128,8 @@ pub enum Kind {
         /// `None` for code that is only indented.
         fence: Option<Fence>,
         info: String,
-        /// The code. A fenced block whose lines are the file's own bytes also has it as one text
-        /// child, which can be typed into.
+        /// The code. It also has it as one text child, which can be typed into, unless a tab in the
+        /// file is only partly its own.
         value: String,
     },
     Blockquote {

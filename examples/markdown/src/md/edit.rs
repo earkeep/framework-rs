@@ -6,7 +6,7 @@
 
 use super::{
     node::{Doc, Id, Kind, Mark, ROOT, Span, Tag},
-    print::places,
+    print::places_of,
 };
 
 /// Between two characters of a run.
@@ -148,7 +148,7 @@ fn keep_spelling(doc: &mut Doc, id: Id) {
 fn source_at(doc: &Doc, id: Id, offset: usize) -> Option<usize> {
     let span = doc[id].span?;
     let Kind::Text { value, original } = doc.kind(id) else { return None };
-    let places = places(doc.slice(id), original.as_ref().unwrap_or(value));
+    let places = places_of(doc, id, original.as_ref().unwrap_or(value));
     let found = places.and_then(|p| p.into_iter().find(|(v, _)| *v >= offset)).map(|(_, s)| s);
     Some(span.start + found.unwrap_or(offset.min(span.end - span.start)))
 }
