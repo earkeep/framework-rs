@@ -60,6 +60,8 @@ pub trait PageViewModel {
     fn rows(&self) -> Vec<Shown>;
     fn mode(&self) -> Mode;
     fn slash(&self) -> Option<Slash>;
+    /// The keyboard corrects no words there.
+    fn is_in_code(&self) -> bool;
     fn image(&self, src: &str) -> Option<Picture>;
     /// The page was asked to take the focus; it differs each time.
     fn wanted(&self) -> u32;
@@ -242,6 +244,9 @@ impl PageViewModel for PageVm {
         self.model.read(|e| e.mode()).unwrap_or(Mode::View)
     }
     #[computed]
+    fn is_in_code(&self) -> bool {
+        self.model.read(|e| e.is_in_code()).unwrap_or(false)
+    }
     fn slash(&self) -> Option<Slash> {
         self.model.read(|e| e.slash().cloned()).flatten()
     }
@@ -375,6 +380,7 @@ impl View for Page {
                         style={[TEXT, if vm.mode() == Mode::View { READING } else { WRITING }]}
                         ref={self.text} focusable role="group" label="Document"
                         on:keydown={|e| if e.target == e.current() { vm.press(e, &self.places) }}
+                        autocorrect={!vm.is_in_code()} autocapitalize={vm.is_in_code().then_some(Capitals::None)}
                         on:commit={|e| vm.typed(e.value())}
                         on:focus={vm.focused}
                         on:pointerdown={|e| {

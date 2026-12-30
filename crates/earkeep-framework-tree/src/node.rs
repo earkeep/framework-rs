@@ -208,7 +208,7 @@ pub enum Capitals {
     Characters,
 }
 
-/// What an input asks of the keyboard on the screen.
+/// What an input, or a page that writes by itself, asks of the keyboard on the screen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Typing {
     pub mode: InputMode,

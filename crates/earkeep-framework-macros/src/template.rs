@@ -9,7 +9,7 @@ use crate::{
 
 /// Name, tag, and the attributes that only make sense there.
 const ELEMENTS: &[(&str, &str, &[&str])] = &[
-    ("box", "Box", &[]),
+    ("box", "Box", &["autocapitalize", "autocorrect"]),
     ("text", "Text", &["caret", "selected"]),
     ("span", "Span", &[]),
     ("button", "Button", &["disabled"]),

@@ -876,7 +876,7 @@ fn an_input_says_what_it_takes() {
     let input = p.el(p.0.root(), Tag::Input, "width: 200px; height: 40px");
     p.0.frame();
     p.0.focus(Some(input));
-    let typing = || p.0.written().unwrap().typing;
+    let typing = || p.0.typing();
     assert_eq!((typing().mode, typing().capitals(), typing().corrects()), (InputMode::Text, Capitals::Sentences, true));
 
     // No sentence, and no words. What is asked for wins.
@@ -889,6 +889,15 @@ fn an_input_says_what_it_takes() {
         p.0.reset(input, kind);
     }
     assert_eq!(typing(), Typing::default());
+
+    // A page that writes by itself asks as well, also while it has the focus.
+    let page = p.el(p.0.root(), Tag::Box, "width: 200px; height: 40px");
+    p.0.set(page, Attr::Focusable(true));
+    p.0.focus(Some(page));
+    assert_eq!((p.0.written(), typing()), (None, Typing::default()));
+    p.0.set(page, Attr::Corrects(Some(false)));
+    p.0.set(page, Attr::Capitals(Some(Capitals::None)));
+    assert_eq!((typing().capitals(), typing().corrects()), (Capitals::None, false));
 }
 
 #[test]

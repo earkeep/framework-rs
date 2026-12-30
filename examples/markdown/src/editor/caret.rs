@@ -106,6 +106,9 @@ impl Editor {
     pub fn caret_line(&self) -> Option<(Id, usize)> {
         offset_in_line(&self.doc, self.focus()?)
     }
+    pub fn is_in_code(&self) -> bool {
+        self.caret_line().is_some_and(|(line, _)| matches!(self.doc.kind(line), Kind::CodeBlock { .. }))
+    }
     /// The line's text before the caret, and after it.
     pub(super) fn split_line(&self) -> Option<(Id, String, String)> {
         let (line, at) = self.caret_line()?;

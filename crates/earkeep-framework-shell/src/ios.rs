@@ -13,7 +13,7 @@ use std::{
 
 use block2::RcBlock;
 use earkeep_framework_scene::Rect;
-use earkeep_framework_tree::{AroundCaret, NodeId, Written};
+use earkeep_framework_tree::{AroundCaret, NodeId, Typing, Written};
 use objc2::{
     ClassType, MainThreadMarker, MainThreadOnly, define_class, msg_send,
     rc::Retained,
@@ -200,16 +200,17 @@ pub fn text_scale() -> f32 {
     (scaled / USUAL) as f32
 }
 
-/// Has iOS write in the input with the focus, which is `written`.
+/// Has iOS write in the input with the focus, which is `written`, as `typing` asks.
 pub fn follow(
     window: &Window,
+    typing: Typing,
     written: Option<Written>,
     around: Option<AroundCaret>,
     caret: Rect,
     places: impl Fn((usize, usize)) -> Option<Rect> + 'static,
 ) {
     if let Some(view) = view(window) {
-        field::follow(&view, written, around, caret, places);
+        field::follow(&view, typing, written, around, caret, places);
     }
 }
 /// What iOS writes in.

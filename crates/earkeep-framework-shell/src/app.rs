@@ -421,7 +421,7 @@ struct Open {
     editing: bool,
     /// What has the focus, and the input in it, when the keyboard was last told.
     #[cfg(not(target_os = "ios"))]
-    typing_in: Option<(Option<NodeId>, Option<(NodeId, bool, Typing)>)>,
+    typing_in: Option<(Option<NodeId>, Option<(NodeId, bool)>, Typing)>,
     /// What the keyboard has as the text of the input, and how much it has told.
     #[cfg(target_os = "android")]
     held: (Typed, i32),
@@ -1257,8 +1257,10 @@ impl Open {
     #[cfg(not(target_os = "ios"))]
     fn update_ime(&mut self) {
         let area = self.tree.caret_area();
-        let typing_in =
-            area.is_some().then(|| (self.tree.focused(), self.tree.written().map(|w| (w.id, w.is_masked, w.typing))));
+        let typing_in = area.is_some().then(|| {
+            let input = self.tree.written().map(|w| (w.id, w.is_masked));
+            (self.tree.focused(), input, self.tree.typing())
+        });
         // A word that it still composes for another input, or that the page has settled, would be written again.
         if typing_in != self.typing_in || self.composes && !self.tree.is_composing() {
             self.typing_in = typing_in;
@@ -1451,7 +1453,8 @@ impl Open {
                     let at = tree.place_of_written(range)?;
                     Some(Rect::new(page.x + at.x, page.y + at.y, at.w, at.h))
                 };
-                crate::ios::follow(&self.window, self.tree.written(), self.tree.around_caret(), area, places);
+                let (typing, written) = (self.tree.typing(), self.tree.written());
+                crate::ios::follow(&self.window, typing, written, self.tree.around_caret(), area, places);
             }
             None => field.leave(),
         }
@@ -1549,7 +1552,7 @@ impl Open {
         // The keyboard starts anew, and what it says of the word before is not heard.
         self.tree.settle();
         let written = self.tree.written();
-        crate::android::type_text(self.editing, written.as_ref());
+        crate::android::type_text(self.editing, self.tree.typing(), written.as_ref());
         self.held = (written.map_or_else(Default::default, held), 0);
     }
     /// Tells the keyboard what the page has made of the text, unless it has the same.

@@ -211,14 +211,13 @@ fn stretch(text: &str, (a, b): (usize, usize)) -> [i32; 2] {
 }
 
 /// Shows the keyboard, or hides it. `written` is the input it writes in, if it is one. Another turn starts.
-pub fn type_text(is_on: bool, written: Option<&Written>) {
+pub fn type_text(is_on: bool, typing: Typing, written: Option<&Written>) {
     // `IME_ACTION_NONE`, `_SEARCH` and `_DONE`.
     const NONE: i32 = 1;
     const SEARCH: i32 = 3;
     const DONE: i32 = 6;
     let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
-    let (typing, is_masked, is_multiline) =
-        written.map_or_else(Default::default, |w| (w.typing, w.is_masked, w.is_multiline));
+    let (is_masked, is_multiline) = written.map_or_else(Default::default, |w| (w.is_masked, w.is_multiline));
     let action = match typing.mode {
         _ if is_multiline => NONE,
         InputMode::Search => SEARCH,

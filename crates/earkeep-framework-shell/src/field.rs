@@ -216,6 +216,7 @@ pub fn of(view: &UIView) -> Option<Retained<Field>> {
 /// Has the field over a window's view hold what the input with the focus does.
 pub fn follow(
     view: &UIView,
+    typing: Typing,
     written: Option<Written>,
     around: Option<AroundCaret>,
     caret: Rect,
@@ -224,12 +225,12 @@ pub fn follow(
     let Some(field) = of(view) else { return };
     let is_masked = written.as_ref().is_some_and(|w| w.is_masked);
     if field.ivars().purpose.borrow().is_masked == is_masked {
-        return field.follow(written, around, caret, places);
+        return field.follow(typing, written, around, caret, places);
     }
     // iOS goes on taking a field for a part of a login once it was one for a password, and corrects nothing in it.
     field.discard();
     if let Some(new) = make(view) {
-        new.follow(written, around, caret, places);
+        new.follow(typing, written, around, caret, places);
     }
 }
 
@@ -353,6 +354,7 @@ impl Field {
     /// Takes over the input that has the focus, where its caret is, and has the keyboard shown.
     fn follow(
         &self,
+        typing: Typing,
         written: Option<Written>,
         around: Option<AroundCaret>,
         caret: Rect,
@@ -365,19 +367,20 @@ impl Field {
         }
         state.caret.set(rect(caret));
         state.places.replace(Some(Box::new(places)));
-        let purpose = written.as_ref().map_or_else(Purpose::default, |w| Purpose {
-            id: Some(w.id),
-            is_masked: w.is_masked,
-            is_multiline: w.is_multiline,
-            typing: w.typing,
-        });
+        let purpose = Purpose {
+            id: written.as_ref().map(|w| w.id),
+            is_masked: written.as_ref().is_some_and(|w| w.is_masked),
+            is_multiline: written.as_ref().is_some_and(|w| w.is_multiline),
+            typing,
+        };
         let is_other = *state.purpose.borrow() != purpose || !self.isFirstResponder();
-        if state.unheard.get() > 0 && !is_other {
+        // Where only the wishes are others, as when the caret of a page goes into code, what was written is still for it.
+        let is_elsewhere = state.purpose.borrow().id != purpose.id || !self.isFirstResponder();
+        if state.unheard.get() > 0 && !is_elsewhere {
             return;
         }
         state.is_told.set(true);
         if is_other {
-            let typing = purpose.typing;
             let correction = if purpose.is_masked || !typing.corrects() {
                 UITextAutocorrectionType::No
             } else {

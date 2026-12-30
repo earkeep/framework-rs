@@ -26,8 +26,6 @@ pub struct Written {
     pub is_composing: bool,
     pub is_masked: bool,
     pub is_multiline: bool,
-    /// What it asks of the keyboard on the screen.
-    pub typing: Typing,
 }
 
 /// How many letters as people see them `wanted` reaches into, how much further the last one goes, and that one.
@@ -778,8 +776,17 @@ impl Tree {
             let editor = node.editor.as_ref().filter(|_| !node.attrs.read_only)?;
             let (is_masked, is_multiline) = (node.attrs.masked, node.tag == Tag::TextArea);
             let (text, caret, is_composing) = (editor.settled_text(), editor.caret_chars(), editor.is_composing());
-            Some(Written { id, text, caret, is_composing, is_masked, is_multiline, typing: node.attrs.typing })
+            Some(Written { id, text, caret, is_composing, is_masked, is_multiline })
         })
+    }
+
+    /// What the element with the focus asks of the keyboard on the screen, be it an input or a page that writes by itself.
+    pub fn typing(&self) -> Typing {
+        let Some(id) = self.focused() else { return Typing::default() };
+        if let Some((inner, _)) = self.embedded(id, Point::default()) {
+            return inner.typing();
+        }
+        self.read(|s| s.nodes[id].attrs.typing)
     }
 
     /// What is around the caret of what is no input, for a system that goes by the words before it. `None` without a caret.

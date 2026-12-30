@@ -962,6 +962,21 @@ fn a_keyboard_on_the_screen_takes_an_emoji_and_nothing_more() {
 }
 
 #[test]
+fn the_keyboard_corrects_nothing_in_code() {
+    let d = edit("Words.\n\n```\nlet ab\n```\n");
+    let corrects = || d.ui.tree().typing().corrects();
+    d.caret_after("Words.");
+    d.settle();
+    assert!(corrects());
+    d.caret_after("let ab");
+    d.settle();
+    assert!(!corrects());
+    d.caret_after("Words.");
+    d.settle();
+    assert!(corrects());
+}
+
+#[test]
 fn code_keeps_no_empty_lines_from_the_saves_between_the_keys() {
     for (file, whole) in [
         ("```\nlet a\n```\n", "```\nlet a\nb\n\nc\n```\n"),
